@@ -1,0 +1,25 @@
+{
+  "name": "@farabi/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FARABİ Modular Monolith API & PostgreSQL 16 Drizzle ORM layer",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx ../../database/seeds/seed.ts"
+  },
+  "dependencies": {
+    "@farabi/shared": "workspace:*",
+    "drizzle-orm": "^0.39.3",
+    "pg": "^8.13.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "@types/pg": "^8.11.11",
+    "drizzle-kit": "^0.30.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}
