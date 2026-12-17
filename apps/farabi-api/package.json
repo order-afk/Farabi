@@ -5,6 +5,7 @@
   "description": "FARABİ Modular Monolith API & PostgreSQL 16 Drizzle ORM layer",
   "type": "module",
   "scripts": {
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

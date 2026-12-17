@@ -1,0 +1,62 @@
+name: Web & API CI
+
+on:
+  pull_request:
+    paths:
+      - "apps/farabi-api/**"
+      - "apps/farabi-web/**"
+      - "packages/**"
+      - "skills/**"
+      - "scripts/**"
+      - "eslint.config.mjs"
+      - "tsconfig.base.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/web-api-ci.yml"
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint-typecheck-test-build:
+    name: Skills, Lint, Typecheck, Test & Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify synchronized agent skills
+        run: pnpm run skills:check
+
+      - name: Run ESLint
+        run: pnpm lint
+
+      - name: Run TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: Run shared package unit tests
+        run: pnpm --filter @farabi/shared test
+
+      - name: Build all workspaces
+        run: pnpm -r --if-present build
