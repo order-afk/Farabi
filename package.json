@@ -12,12 +12,17 @@
     "dev:api": "pnpm --filter @farabi/api dev",
     "dev:web": "pnpm --filter @farabi/web dev",
     "build": "pnpm -r --if-present build",
-    "lint": "pnpm -r --if-present lint",
+    "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:check": "node scripts/sync-skills.mjs --check",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "eslint": "^9",
+    "typescript-eslint": "^8"
   }
 }

@@ -25,6 +25,7 @@ export type ParsedBarcode =
     };
 
 const INVISIBLE_AND_WHITESPACE_RE =
+  // eslint-disable-next-line no-control-regex -- Intentionally strips ASCII control characters from USB HID scanner input
   /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\uFEFF\s]+/g;
 
 function computeEan13CheckDigit(twelveDigits: string): number {

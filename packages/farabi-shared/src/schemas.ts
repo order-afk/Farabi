@@ -76,7 +76,7 @@ export const paginationQuerySchema = z.object({
   page: z.preprocess(
     coercePositiveIntParam,
     z
-      .number({ invalid_type_error: "Sayfa numarası geçerli bir sayı olmalıdır." })
+      .number({ error: "Sayfa numarası geçerli bir sayı olmalıdır." })
       .int("Sayfa numarası tam sayı olmalıdır.")
       .min(1, "Sayfa numarası en az 1 olmalıdır.")
       .default(1),
@@ -84,7 +84,7 @@ export const paginationQuerySchema = z.object({
   limit: z.preprocess(
     coercePositiveIntParam,
     z
-      .number({ invalid_type_error: "Sayfa boyutu geçerli bir sayı olmalıdır." })
+      .number({ error: "Sayfa boyutu geçerli bir sayı olmalıdır." })
       .int("Sayfa boyutu tam sayı olmalıdır.")
       .min(1, "Sayfa boyutu en az 1 olmalıdır.")
       .max(100, "Sayfa boyutu en fazla 100 olabilir.")
@@ -106,7 +106,7 @@ export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>;
 
 export const barcodeScanInputSchema = z.object({
   code: z
-    .string({ required_error: "Barkod alanı zorunludur." })
+    .string({ error: "Barkod alanı zorunludur." })
     .trim()
     .min(1, "Barkod alanı boş olamaz.")
     .max(256, "Barkod uzunluğu en fazla 256 karakter olabilir."),
@@ -141,7 +141,7 @@ export const mebExcelRowSchema = z.object({
       normalizeNullishToUndefined,
       z
         .string({
-          invalid_type_error:
+          error:
             "ISBN sütunu sayı olarak değil Metin (Text) biçiminde olmalıdır; baştaki sıfırların silinmemesi için sütunu Metin yapın.",
         })
         .optional(),
@@ -157,7 +157,7 @@ export const mebExcelRowSchema = z.object({
       const normalized = normalizeMebIsbn(trimmed);
       if (normalized === null) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Geçersiz ISBN-13 veya ISBN-10 kontrol basamağı.",
         });
         return z.NEVER;
@@ -169,7 +169,7 @@ export const mebExcelRowSchema = z.object({
       normalizeNullishToUndefined,
       z
         .string({
-          invalid_type_error:
+          error:
             "Demirbaş sütunu sayı olarak değil Metin (Text) biçiminde olmalıdır; baştaki sıfırların silinmemesi için sütunu Metin yapın.",
         })
         .optional(),
@@ -184,7 +184,7 @@ export const mebExcelRowSchema = z.object({
       }
       if (/\s/.test(trimmed) || !isValidAssetCode(trimmed)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message:
             "Demirbaş numarası geçerli bir demirbaş barkodu olmalıdır (1-32 karakter, harf/rakam/tek tire; ISBN veya kart kodu olamaz).",
         });
@@ -195,7 +195,7 @@ export const mebExcelRowSchema = z.object({
   "Basım yılı": z.preprocess(
     coercePositiveIntParam,
     z
-      .number({ invalid_type_error: "Basım yılı geçerli bir yıl olmalıdır." })
+      .number({ error: "Basım yılı geçerli bir yıl olmalıdır." })
       .int("Basım yılı tam sayı olmalıdır.")
       .min(1500, "Basım yılı 1500 veya sonrasında olmalıdır.")
       .max(
@@ -204,20 +204,20 @@ export const mebExcelRowSchema = z.object({
       ),
   ),
   Başlık: z
-    .string({ required_error: "Kitap başlığı zorunludur." })
+    .string({ error: "Kitap başlığı zorunludur." })
     .trim()
     .min(1, "Kitap başlığı boş olamaz.")
     .max(500, "Kitap başlığı en fazla 500 karakter olabilir."),
   "Basım sayısı": z.preprocess(
     coercePositiveIntParam,
     z
-      .number({ invalid_type_error: "Basım sayısı geçerli bir tam sayı olmalıdır." })
+      .number({ error: "Basım sayısı geçerli bir tam sayı olmalıdır." })
       .int("Basım sayısı tam sayı olmalıdır.")
       .min(1, "Basım sayısı en az 1 olmalıdır.")
       .max(1000, "Basım sayısı en fazla 1000 olabilir."),
   ),
   Yayınevi: z
-    .string({ required_error: "Yayınevi alanı zorunludur." })
+    .string({ error: "Yayınevi alanı zorunludur." })
     .trim()
     .min(1, "Yayınevi alanı boş olamaz.")
     .max(255, "Yayınevi alanı en fazla 255 karakter olabilir."),
