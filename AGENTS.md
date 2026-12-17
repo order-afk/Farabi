@@ -26,4 +26,6 @@ Read the relevant skill file before making changes in its area:
 - Auth, RBAC, KVKK & security: `skills/security-privacy/SKILL.md`
 - Vitest, Playwright & Maestro automation: `skills/test-automation/SKILL.md`
 
-> Whenever you edit any file under `skills/`, run `pnpm run skills:sync` to keep `.github/skills/` and `.claude/skills/` synchronized.
+- Cloud-session AI routing & token efficiency protocol: `docs/AI_ROUTING.md`
+
+> Whenever you edit any file under `skills/`, run `pnpm run skills:sync` to keep `.github/skills/`, `.claude/skills/`, and `.agent/skills/` synchronized.

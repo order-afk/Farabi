@@ -1,0 +1,42 @@
+# Dependencies & Package Managers
+node_modules/
+.pnpm-store/
+
+# Build Outputs & Caches
+dist/
+build/
+.vite/
+*.tsbuildinfo
+.turbo/
+coverage/
+
+# Playwright & Test Artifacts
+playwright-report/
+test-results/
+blob-report/
+
+# Environment Variables
+.env*
+!.env.example
+
+# Android / Capacitor Build Outputs & Signing Keys
+*.apk
+*.aab
+*.keystore
+*.jks
+.gradle/
+apps/farabi-mobile/android/app/build/
+apps/farabi-mobile/android/.gradle/
+apps/farabi-mobile/android/local.properties
+
+# Database Dumps & Backups
+*.sql.gz
+*.dump
+*.bak
+backups/
+pgdata/
+
+# Logs & OS Files
+*.log
+.DS_Store
+Thumbs.db
