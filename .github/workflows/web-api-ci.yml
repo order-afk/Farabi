@@ -52,7 +52,7 @@ jobs:
       DATABASE_URL: postgresql://farabi:farabi_ci_pass@127.0.0.1:5432/farabi_test
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
