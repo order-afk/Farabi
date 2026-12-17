@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MEB_DEFAULT_SETTINGS } from "./constants";
-import { isbn10ToIsbn13, isValidEan13 } from "./barcode";
+import { isbn10ToIsbn13, isValidAssetCode, isValidEan13 } from "./barcode";
 
 export const schoolSettingsSchema = z.object({
   loanDays: z
@@ -114,18 +114,8 @@ export const barcodeScanInputSchema = z.object({
 
 export type BarcodeScanInput = z.infer<typeof barcodeScanInputSchema>;
 
-function normalizeExcelOptionalString(value: unknown): string | undefined {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return String(Math.trunc(value));
-  }
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed.length === 0 ? undefined : trimmed;
-  }
-  return String(value);
+function normalizeNullishToUndefined(value: unknown): unknown {
+  return value === null || value === undefined ? undefined : value;
 }
 
 function normalizeMebIsbn(raw: string): string | null {
@@ -147,12 +137,24 @@ const MAX_PUBLICATION_YEAR = new Date().getFullYear() + 1;
  */
 export const mebExcelRowSchema = z.object({
   ISBN: z
-    .preprocess(normalizeExcelOptionalString, z.string().optional())
+    .preprocess(
+      normalizeNullishToUndefined,
+      z
+        .string({
+          invalid_type_error:
+            "ISBN sütunu sayı olarak değil Metin (Text) biçiminde olmalıdır; baştaki sıfırların silinmemesi için sütunu Metin yapın.",
+        })
+        .optional(),
+    )
     .transform((val, ctx) => {
       if (val === undefined) {
         return undefined;
       }
-      const normalized = normalizeMebIsbn(val);
+      const trimmed = val.trim();
+      if (trimmed.length === 0) {
+        return undefined;
+      }
+      const normalized = normalizeMebIsbn(trimmed);
       if (normalized === null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -163,25 +165,32 @@ export const mebExcelRowSchema = z.object({
       return normalized;
     }),
   Demirbaş: z
-    .preprocess(normalizeExcelOptionalString, z.string().optional())
+    .preprocess(
+      normalizeNullishToUndefined,
+      z
+        .string({
+          invalid_type_error:
+            "Demirbaş sütunu sayı olarak değil Metin (Text) biçiminde olmalıdır; baştaki sıfırların silinmemesi için sütunu Metin yapın.",
+        })
+        .optional(),
+    )
     .transform((val, ctx) => {
       if (val === undefined) {
         return undefined;
       }
-      const upper = val.toUpperCase();
-      if (
-        upper.length > 32 ||
-        !/^[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?$/.test(upper) ||
-        /--/.test(upper)
-      ) {
+      const trimmed = val.trim();
+      if (trimmed.length === 0) {
+        return undefined;
+      }
+      if (/\s/.test(trimmed) || !isValidAssetCode(trimmed)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message:
-            "Demirbaş numarası 1-32 karakter olmalı ve yalnızca harf, rakam veya tek tire içermelidir.",
+            "Demirbaş numarası geçerli bir demirbaş barkodu olmalıdır (1-32 karakter, harf/rakam/tek tire; ISBN veya kart kodu olamaz).",
         });
         return z.NEVER;
       }
-      return upper;
+      return trimmed.toUpperCase();
     }),
   "Basım yılı": z.preprocess(
     coercePositiveIntParam,

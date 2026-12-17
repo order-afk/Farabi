@@ -191,9 +191,12 @@ function validateSyntheticSeedBarcodes(): void {
 export async function runPilotSeed(): Promise<void> {
   validateSyntheticSeedBarcodes();
 
-  const connectionString =
-    process.env.DATABASE_URL ??
-    "postgresql://farabi:change_me_local_dev@127.0.0.1:5432/farabi";
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL environment variable is required to run the pilot seed.",
+    );
+  }
 
   const { pool, db } = createDbClient(connectionString);
 

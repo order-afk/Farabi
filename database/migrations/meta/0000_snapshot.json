@@ -1,5 +1,5 @@
 {
-  "id": "cac8725a-e564-4a71-87a4-d969b44ae5b5",
+  "id": "fc44aaca-80cc-49f7-8944-40a0b5e501db",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -384,27 +384,31 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "copies_school_material_id_school_materials_id_fk": {
-          "name": "copies_school_material_id_school_materials_id_fk",
+        "copies_school_material_fk": {
+          "name": "copies_school_material_fk",
           "tableFrom": "copies",
           "tableTo": "school_materials",
           "columnsFrom": [
+            "school_id",
             "school_material_id"
           ],
           "columnsTo": [
+            "school_id",
             "id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "copies_unit_id_library_units_id_fk": {
-          "name": "copies_unit_id_library_units_id_fk",
+        "copies_school_unit_fk": {
+          "name": "copies_school_unit_fk",
           "tableFrom": "copies",
           "tableTo": "library_units",
           "columnsFrom": [
+            "school_id",
             "unit_id"
           ],
           "columnsTo": [
+            "school_id",
             "id"
           ],
           "onDelete": "restrict",
@@ -412,9 +416,23 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "copies_school_id_id_unique": {
+          "name": "copies_school_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "copies_asset_number_upper_chk": {
+          "name": "copies_asset_number_upper_chk",
+          "value": "\"copies\".\"asset_number\" = upper(\"copies\".\"asset_number\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.damage_reports": {
@@ -516,19 +534,6 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "damage_reports_copy_id_copies_id_fk": {
-          "name": "damage_reports_copy_id_copies_id_fk",
-          "tableFrom": "damage_reports",
-          "tableTo": "copies",
-          "columnsFrom": [
-            "copy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "damage_reports_reported_by_users_id_fk": {
           "name": "damage_reports_reported_by_users_id_fk",
           "tableFrom": "damage_reports",
@@ -553,6 +558,21 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "damage_reports_school_copy_fk": {
+          "name": "damage_reports_school_copy_fk",
+          "tableFrom": "damage_reports",
+          "tableTo": "copies",
+          "columnsFrom": [
+            "school_id",
+            "copy_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -655,32 +675,6 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "inventory_scans_session_id_inventory_sessions_id_fk": {
-          "name": "inventory_scans_session_id_inventory_sessions_id_fk",
-          "tableFrom": "inventory_scans",
-          "tableTo": "inventory_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "inventory_scans_copy_id_copies_id_fk": {
-          "name": "inventory_scans_copy_id_copies_id_fk",
-          "tableFrom": "inventory_scans",
-          "tableTo": "copies",
-          "columnsFrom": [
-            "copy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "inventory_scans_scanned_by_users_id_fk": {
           "name": "inventory_scans_scanned_by_users_id_fk",
           "tableFrom": "inventory_scans",
@@ -689,6 +683,36 @@
             "scanned_by"
           ],
           "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "inventory_scans_school_session_fk": {
+          "name": "inventory_scans_school_session_fk",
+          "tableFrom": "inventory_scans",
+          "tableTo": "inventory_sessions",
+          "columnsFrom": [
+            "school_id",
+            "session_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "inventory_scans_school_copy_fk": {
+          "name": "inventory_scans_school_copy_fk",
+          "tableFrom": "inventory_scans",
+          "tableTo": "copies",
+          "columnsFrom": [
+            "school_id",
+            "copy_id"
+          ],
+          "columnsTo": [
+            "school_id",
             "id"
           ],
           "onDelete": "restrict",
@@ -789,19 +813,6 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "inventory_sessions_unit_id_library_units_id_fk": {
-          "name": "inventory_sessions_unit_id_library_units_id_fk",
-          "tableFrom": "inventory_sessions",
-          "tableTo": "library_units",
-          "columnsFrom": [
-            "unit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "inventory_sessions_started_by_users_id_fk": {
           "name": "inventory_sessions_started_by_users_id_fk",
           "tableFrom": "inventory_sessions",
@@ -814,10 +825,34 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "inventory_sessions_school_unit_fk": {
+          "name": "inventory_sessions_school_unit_fk",
+          "tableFrom": "inventory_sessions",
+          "tableTo": "library_units",
+          "columnsFrom": [
+            "school_id",
+            "unit_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "inventory_sessions_school_id_id_unique": {
+          "name": "inventory_sessions_school_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -917,19 +952,6 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "library_cards_student_id_students_id_fk": {
-          "name": "library_cards_student_id_students_id_fk",
-          "tableFrom": "library_cards",
-          "tableTo": "students",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "library_cards_revoked_by_users_id_fk": {
           "name": "library_cards_revoked_by_users_id_fk",
           "tableFrom": "library_cards",
@@ -941,6 +963,21 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "library_cards_school_student_fk": {
+          "name": "library_cards_school_student_fk",
+          "tableFrom": "library_cards",
+          "tableTo": "students",
+          "columnsFrom": [
+            "school_id",
+            "student_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -1022,6 +1059,14 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "library_units_school_id_id_unique": {
+          "name": "library_units_school_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        },
         "library_units_school_id_name_unique": {
           "name": "library_units_school_id_name_unique",
           "nullsNotDistinct": false,
@@ -1189,32 +1234,6 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "loans_copy_id_copies_id_fk": {
-          "name": "loans_copy_id_copies_id_fk",
-          "tableFrom": "loans",
-          "tableTo": "copies",
-          "columnsFrom": [
-            "copy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "loans_student_id_students_id_fk": {
-          "name": "loans_student_id_students_id_fk",
-          "tableFrom": "loans",
-          "tableTo": "students",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "loans_borrower_user_id_users_id_fk": {
           "name": "loans_borrower_user_id_users_id_fk",
           "tableFrom": "loans",
@@ -1253,6 +1272,36 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "loans_school_copy_fk": {
+          "name": "loans_school_copy_fk",
+          "tableFrom": "loans",
+          "tableTo": "copies",
+          "columnsFrom": [
+            "school_id",
+            "copy_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "loans_school_student_fk": {
+          "name": "loans_school_student_fk",
+          "tableFrom": "loans",
+          "tableTo": "students",
+          "columnsFrom": [
+            "school_id",
+            "student_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1262,6 +1311,14 @@
         "loans_borrower_present_chk": {
           "name": "loans_borrower_present_chk",
           "value": "\"loans\".\"student_id\" IS NOT NULL OR \"loans\".\"borrower_user_id\" IS NOT NULL"
+        },
+        "loans_renewal_count_non_negative_chk": {
+          "name": "loans_renewal_count_non_negative_chk",
+          "value": "\"loans\".\"renewal_count\" >= 0"
+        },
+        "loans_due_after_loaned_chk": {
+          "name": "loans_due_after_loaned_chk",
+          "value": "\"loans\".\"due_at\" > \"loans\".\"loaned_at\""
         }
       },
       "isRLSEnabled": false
@@ -1556,6 +1613,34 @@
         }
       },
       "indexes": {
+        "reservations_school_material_student_active_uidx": {
+          "name": "reservations_school_material_student_active_uidx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "school_material_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "student_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"reservations\".\"status\" IN ('waiting', 'ready')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "reservations_school_material_status_created_idx": {
           "name": "reservations_school_material_status_created_idx",
           "columns": [
@@ -1604,50 +1689,61 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "reservations_school_material_id_school_materials_id_fk": {
-          "name": "reservations_school_material_id_school_materials_id_fk",
+        "reservations_school_material_fk": {
+          "name": "reservations_school_material_fk",
           "tableFrom": "reservations",
           "tableTo": "school_materials",
           "columnsFrom": [
+            "school_id",
             "school_material_id"
           ],
           "columnsTo": [
+            "school_id",
             "id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "reservations_student_id_students_id_fk": {
-          "name": "reservations_student_id_students_id_fk",
+        "reservations_school_student_fk": {
+          "name": "reservations_school_student_fk",
           "tableFrom": "reservations",
           "tableTo": "students",
           "columnsFrom": [
+            "school_id",
             "student_id"
           ],
           "columnsTo": [
+            "school_id",
             "id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "reservations_assigned_copy_id_copies_id_fk": {
-          "name": "reservations_assigned_copy_id_copies_id_fk",
+        "reservations_school_assigned_copy_fk": {
+          "name": "reservations_school_assigned_copy_fk",
           "tableFrom": "reservations",
           "tableTo": "copies",
           "columnsFrom": [
+            "school_id",
             "assigned_copy_id"
           ],
           "columnsTo": [
+            "school_id",
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "reservations_queue_position_positive_chk": {
+          "name": "reservations_queue_position_positive_chk",
+          "value": "\"reservations\".\"queue_position\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.school_materials": {
@@ -1747,7 +1843,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "school_materials_school_id_id_unique": {
+          "name": "school_materials_school_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1954,6 +2059,14 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "students_school_id_id_unique": {
+          "name": "students_school_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        },
         "students_school_id_school_number_unique": {
           "name": "students_school_id_school_number_unique",
           "nullsNotDistinct": false,
@@ -2024,7 +2137,24 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "users_email_lower_uidx": {
+          "name": "users_email_lower_uidx",
+          "columns": [
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"users\".\"email\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -2034,17 +2164,15 @@
           "columns": [
             "username"
           ]
-        },
-        "users_email_unique": {
-          "name": "users_email_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "users_email_lower_chk": {
+          "name": "users_email_lower_chk",
+          "value": "\"users\".\"email\" IS NULL OR \"users\".\"email\" = lower(\"users\".\"email\")"
+        }
+      },
       "isRLSEnabled": false
     }
   },

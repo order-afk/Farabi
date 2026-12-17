@@ -92,18 +92,78 @@ describe("mebExcelRowSchema", () => {
     expect(parsed.Demirbaş).toBeUndefined();
   });
 
-  it("accepts numeric ISBN and numeric Demirbaş cells from spreadsheet parsers", () => {
-    const parsed = mebExcelRowSchema.parse({
-      ISBN: 9789750719387,
-      Demirbaş: 142,
+  it("accepts string numeric/short asset codes (preserving leading zeros) and normalizes lowercase to uppercase", () => {
+    for (const [input, expected] of [
+      ["00404", "00404"],
+      ["12345", "12345"],
+      ["ab1", "AB1"],
+      ["7", "7"],
+      ["000123", "000123"],
+    ] as const) {
+      const parsed = mebExcelRowSchema.parse({
+        ISBN: "0306406152",
+        Demirbaş: input,
+        "Basım yılı": 2024,
+        Başlık: "Klasik Eser",
+        "Basım sayısı": 2,
+        Yayınevi: "Örnek Yayınevi",
+      });
+
+      expect(parsed.ISBN).toBe("9780306406157");
+      expect(parsed.Demirbaş).toBe(expected);
+    }
+  });
+
+  it("rejects raw numeric ISBN and Demirbaş Excel cells with a Turkish Text/Metin message", () => {
+    const numericIsbnResult = mebExcelRowSchema.safeParse({
+      ISBN: 306406152,
+      Demirbaş: "000123",
       "Basım yılı": 2024,
-      Başlık: "Klasik Eser",
-      "Basım sayısı": 2,
+      Başlık: "Sayısal ISBN",
+      "Basım sayısı": 1,
       Yayınevi: "Örnek Yayınevi",
     });
+    expect(numericIsbnResult.success).toBe(false);
+    if (!numericIsbnResult.success) {
+      expect(numericIsbnResult.error.issues[0]?.message).toContain("Metin");
+    }
 
-    expect(parsed.ISBN).toBe("9789750719387");
-    expect(parsed.Demirbaş).toBe("142");
+    const numericAssetResult = mebExcelRowSchema.safeParse({
+      ISBN: "9789750719387",
+      Demirbaş: 123,
+      "Basım yılı": 2024,
+      Başlık: "Sayısal Demirbaş",
+      "Basım sayısı": 1,
+      Yayınevi: "Örnek Yayınevi",
+    });
+    expect(numericAssetResult.success).toBe(false);
+    if (!numericAssetResult.success) {
+      expect(numericAssetResult.error.issues[0]?.message).toContain("Metin");
+    }
+  });
+
+  it("rejects Demirbaş values that parseBarcode classifies as ISBN or UNKNOWN (e.g., 12345-6789X)", () => {
+    expect(() =>
+      mebExcelRowSchema.parse({
+        ISBN: "9780306406157",
+        Demirbaş: "12345-6789X",
+        "Basım yılı": 2020,
+        Başlık: "ISBN Gibi Demirbaş",
+        "Basım sayısı": 1,
+        Yayınevi: "Test",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      mebExcelRowSchema.parse({
+        ISBN: "9780306406157",
+        Demirbaş: "9780306406158",
+        "Basım yılı": 2020,
+        Başlık: "Bozuk ISBN Demirbaş",
+        "Basım sayısı": 1,
+        Yayınevi: "Test",
+      }),
+    ).toThrow();
   });
 
   it("rejects corrupted ISBNs, invalid publication years, empty titles, and malformed Demirbaş", () => {

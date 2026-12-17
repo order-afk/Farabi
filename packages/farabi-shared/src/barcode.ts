@@ -135,7 +135,7 @@ export function parseBarcode(rawInput: string): ParsedBarcode {
       kind: "UNKNOWN",
       normalized: dehyphenated,
       raw: rawInput,
-      reason: "Geçersiz ISBN-13 kontrol basamağı.",
+      reason: "INVALID_ISBN13_CHECKSUM",
     };
   }
 
@@ -168,14 +168,13 @@ export function parseBarcode(rawInput: string): ParsedBarcode {
     };
   }
 
-  // 4. Alphanumeric school asset code (length 4-32, [A-Z0-9-], contains at least one letter)
+  // 4. Plain numeric or alphanumeric school asset code (length 1-32, [A-Z0-9-], at least one [A-Z0-9])
   const upperAsset = cleaned.toUpperCase();
   if (
-    upperAsset.length >= 4 &&
+    upperAsset.length >= 1 &&
     upperAsset.length <= 32 &&
-    /^[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])$/.test(upperAsset) &&
-    !/--/.test(upperAsset) &&
-    /[A-Z]/.test(upperAsset)
+    /^[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?$/.test(upperAsset) &&
+    !/--/.test(upperAsset)
   ) {
     return {
       kind: "ASSET_CODE",
@@ -191,4 +190,11 @@ export function parseBarcode(rawInput: string): ParsedBarcode {
     raw: rawInput,
     reason: "Tanımlanamayan barkod formatı.",
   };
+}
+
+/**
+ * Returns true if and only if the input is classified as a valid ASSET_CODE by parseBarcode.
+ */
+export function isValidAssetCode(value: string): boolean {
+  return parseBarcode(value).kind === "ASSET_CODE";
 }

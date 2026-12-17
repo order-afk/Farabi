@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isbn10ToIsbn13, isValidEan13, parseBarcode } from "./barcode";
+import {
+  isbn10ToIsbn13,
+  isValidAssetCode,
+  isValidEan13,
+  parseBarcode,
+} from "./barcode";
 
 describe("isValidEan13", () => {
   it("accepts valid 978 and 979 EAN-13 codes", () => {
@@ -58,19 +63,37 @@ describe("parseBarcode", () => {
     });
   });
 
-  it("rejects corrupted ISBN-13 and non-book EAN-13 barcodes as UNKNOWN instead of ASSET_CODE", () => {
+  it("rejects corrupted ISBN-13 with INVALID_ISBN13_CHECKSUM and non-book EAN-13 as UNKNOWN", () => {
     const badIsbn13 = parseBarcode("9780306406158");
-    expect(badIsbn13.kind).toBe("UNKNOWN");
+    expect(badIsbn13).toEqual({
+      kind: "UNKNOWN",
+      normalized: "9780306406158",
+      raw: "9780306406158",
+      reason: "INVALID_ISBN13_CHECKSUM",
+    });
+
+    const badHyphenatedIsbn13 = parseBarcode("978-975-07-1938-0");
+    expect(badHyphenatedIsbn13.kind).toBe("UNKNOWN");
+    if (badHyphenatedIsbn13.kind === "UNKNOWN") {
+      expect(badHyphenatedIsbn13.reason).toBe("INVALID_ISBN13_CHECKSUM");
+    }
 
     const retailEan13 = parseBarcode("8690504012343");
     expect(retailEan13.kind).toBe("UNKNOWN");
   });
 
-  it("converts valid ISBN-10 (with X check digit) to ISBN_13 with convertedFromIsbn10 flag", () => {
+  it("converts valid ISBN-10 (including 12345-6789X) to ISBN_13 with convertedFromIsbn10 flag", () => {
     expect(parseBarcode("0-8044-2957-X")).toEqual({
       kind: "ISBN_13",
       normalized: "9780804429573",
       raw: "0-8044-2957-X",
+      convertedFromIsbn10: true,
+    });
+
+    expect(parseBarcode("12345-6789X")).toEqual({
+      kind: "ISBN_13",
+      normalized: "9781234567897",
+      raw: "12345-6789X",
       convertedFromIsbn10: true,
     });
   });
@@ -80,7 +103,31 @@ describe("parseBarcode", () => {
     expect(parseBarcode("0306406159").kind).toBe("UNKNOWN");
   });
 
-  it("classifies alphanumeric school asset codes and normalizes to uppercase", () => {
+  it("classifies plain numeric, short, and alphanumeric school asset codes and normalizes to uppercase", () => {
+    expect(parseBarcode("00404")).toEqual({
+      kind: "ASSET_CODE",
+      normalized: "00404",
+      raw: "00404",
+    });
+
+    expect(parseBarcode("12345")).toEqual({
+      kind: "ASSET_CODE",
+      normalized: "12345",
+      raw: "12345",
+    });
+
+    expect(parseBarcode("ab1")).toEqual({
+      kind: "ASSET_CODE",
+      normalized: "AB1",
+      raw: "ab1",
+    });
+
+    expect(parseBarcode("7")).toEqual({
+      kind: "ASSET_CODE",
+      normalized: "7",
+      raw: "7",
+    });
+
     expect(parseBarcode("FRB-000142")).toEqual({
       kind: "ASSET_CODE",
       normalized: "FRB-000142",
@@ -95,7 +142,7 @@ describe("parseBarcode", () => {
   });
 
   it("strips surrounding whitespace and invisible USB HID control characters", () => {
-    const raw = "\u0002\u200B  FRB-000001 \r\n\u0003";
+    const raw = "\u0002\u200B  frb-000001 \r\n\u0003";
     expect(parseBarcode(raw)).toEqual({
       kind: "ASSET_CODE",
       normalized: "FRB-000001",
@@ -103,11 +150,30 @@ describe("parseBarcode", () => {
     });
   });
 
-  it("rejects empty strings, pure digits, and unrecognized garbage input as UNKNOWN", () => {
+  it("rejects empty strings, hyphen-only strings, and unrecognized garbage input as UNKNOWN", () => {
     expect(parseBarcode("   \r\n\u0000 ").kind).toBe("UNKNOWN");
-    expect(parseBarcode("12345678").kind).toBe("UNKNOWN");
-    expect(parseBarcode("AB").kind).toBe("UNKNOWN");
     expect(parseBarcode("----").kind).toBe("UNKNOWN");
+    expect(parseBarcode("-INVALID--CODE-").kind).toBe("UNKNOWN");
     expect(parseBarcode("http://example.com/?q=123").kind).toBe("UNKNOWN");
+  });
+});
+
+describe("isValidAssetCode", () => {
+  it("accepts real numeric, short, and alphanumeric asset codes", () => {
+    expect(isValidAssetCode("00404")).toBe(true);
+    expect(isValidAssetCode("12345")).toBe(true);
+    expect(isValidAssetCode("AB1")).toBe(true);
+    expect(isValidAssetCode("7")).toBe(true);
+    expect(isValidAssetCode("frb-000142")).toBe(true);
+    expect(isValidAssetCode("FRT-TAEK234556")).toBe(true);
+  });
+
+  it("rejects ISBNs, corrupted ISBN-13s, student cards, and malformed strings", () => {
+    expect(isValidAssetCode("12345-6789X")).toBe(false);
+    expect(isValidAssetCode("9780306406157")).toBe(false);
+    expect(isValidAssetCode("9780306406158")).toBe(false);
+    expect(isValidAssetCode("frb_card_9f8A7b6C5d4E3f2a_1B-2c")).toBe(false);
+    expect(isValidAssetCode("----")).toBe(false);
+    expect(isValidAssetCode("-INVALID--CODE-")).toBe(false);
   });
 });

@@ -24,13 +24,13 @@ Store per-school configurable defaults in `schools.settings_json` with these MEB
 
 ## 3. Copy Status vs. Physical Condition
 Keep availability and physical condition strictly separate:
-- **`loan_status`:** `available` | `loaned` | `lost` | `withdrawn` (circulation state).
+- **`loan_status`:** `available` | `loaned` | `reserved` | `lost` | `withdrawn` (circulation state).
 - **`condition`:** `good` | `damaged` | `under_repair` (physical state).
 - **`damage_reports`:** Log condition transitions, reporter user ID, `copy_id`, notes, and timestamp whenever a book is flagged as `damaged` or sent `under_repair`. Copies `under_repair` or `lost` cannot be loaned.
 
 ## 4. Material-Level FIFO Reservations
-- **`reservations`:** Queued at the `school_material_id` level (not `copy_id`), ordered strictly FIFO by `created_at` (`status`: `pending` | `ready` | `fulfilled` | `cancelled` | `expired`).
-- When any copy of a reserved `school_material_id` is returned in `good` condition, notify/assign the oldest `pending` reservation (`ready`) and hold it for the configured pickup window before advancing the queue.
+- **`reservations`:** Queued at the `school_material_id` level (not `copy_id`), ordered strictly FIFO by `created_at` (`status`: `waiting` | `ready` | `fulfilled` | `cancelled` | `expired`).
+- When any copy of a reserved `school_material_id` is returned in `good` condition, notify/assign the oldest `waiting` reservation (`ready`) and hold it for the configured pickup window before advancing the queue.
 
 ## 5. MEB 6-Column Excel Import/Export Bridge
 - **Exact column order & headers:**

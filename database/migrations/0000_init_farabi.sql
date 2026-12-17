@@ -44,7 +44,9 @@ CREATE TABLE "copies" (
 	"notes" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"deleted_at" timestamp with time zone
+	"deleted_at" timestamp with time zone,
+	CONSTRAINT "copies_school_id_id_unique" UNIQUE("school_id","id"),
+	CONSTRAINT "copies_asset_number_upper_chk" CHECK ("copies"."asset_number" = upper("copies"."asset_number"))
 );
 --> statement-breakpoint
 CREATE TABLE "damage_reports" (
@@ -77,7 +79,8 @@ CREATE TABLE "inventory_sessions" (
 	"started_by" uuid NOT NULL,
 	"status" "inventory_session_status" DEFAULT 'in_progress' NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"completed_at" timestamp with time zone
+	"completed_at" timestamp with time zone,
+	CONSTRAINT "inventory_sessions_school_id_id_unique" UNIQUE("school_id","id")
 );
 --> statement-breakpoint
 CREATE TABLE "library_cards" (
@@ -99,6 +102,7 @@ CREATE TABLE "library_units" (
 	"unit_type" "library_unit_type" DEFAULT 'main' NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "library_units_school_id_id_unique" UNIQUE("school_id","id"),
 	CONSTRAINT "library_units_school_id_name_unique" UNIQUE("school_id","name")
 );
 --> statement-breakpoint
@@ -115,7 +119,9 @@ CREATE TABLE "loans" (
 	"due_at" timestamp with time zone NOT NULL,
 	"returned_at" timestamp with time zone,
 	"renewal_count" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "loans_borrower_present_chk" CHECK ("loans"."student_id" IS NOT NULL OR "loans"."borrower_user_id" IS NOT NULL)
+	CONSTRAINT "loans_borrower_present_chk" CHECK ("loans"."student_id" IS NOT NULL OR "loans"."borrower_user_id" IS NOT NULL),
+	CONSTRAINT "loans_renewal_count_non_negative_chk" CHECK ("loans"."renewal_count" >= 0),
+	CONSTRAINT "loans_due_after_loaned_chk" CHECK ("loans"."due_at" > "loans"."loaned_at")
 );
 --> statement-breakpoint
 CREATE TABLE "memberships" (
@@ -149,7 +155,8 @@ CREATE TABLE "reservations" (
 	"queue_position" integer NOT NULL,
 	"status" "reservation_status" DEFAULT 'waiting' NOT NULL,
 	"expires_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "reservations_queue_position_positive_chk" CHECK ("reservations"."queue_position" > 0)
 );
 --> statement-breakpoint
 CREATE TABLE "school_materials" (
@@ -158,7 +165,8 @@ CREATE TABLE "school_materials" (
 	"catalog_record_id" uuid NOT NULL,
 	"is_loanable" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"deleted_at" timestamp with time zone
+	"deleted_at" timestamp with time zone,
+	CONSTRAINT "school_materials_school_id_id_unique" UNIQUE("school_id","id")
 );
 --> statement-breakpoint
 CREATE TABLE "schools" (
@@ -186,6 +194,7 @@ CREATE TABLE "students" (
 	"is_active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "students_school_id_id_unique" UNIQUE("school_id","id"),
 	CONSTRAINT "students_school_id_school_number_unique" UNIQUE("school_id","school_number")
 );
 --> statement-breakpoint
@@ -199,43 +208,43 @@ CREATE TABLE "users" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "users_username_unique" UNIQUE("username"),
-	CONSTRAINT "users_email_unique" UNIQUE("email")
+	CONSTRAINT "users_email_lower_chk" CHECK ("users"."email" IS NULL OR "users"."email" = lower("users"."email"))
 );
 --> statement-breakpoint
 ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_actor_user_id_users_id_fk" FOREIGN KEY ("actor_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "copies" ADD CONSTRAINT "copies_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "copies" ADD CONSTRAINT "copies_school_material_id_school_materials_id_fk" FOREIGN KEY ("school_material_id") REFERENCES "public"."school_materials"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "copies" ADD CONSTRAINT "copies_unit_id_library_units_id_fk" FOREIGN KEY ("unit_id") REFERENCES "public"."library_units"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "copies" ADD CONSTRAINT "copies_school_material_fk" FOREIGN KEY ("school_id","school_material_id") REFERENCES "public"."school_materials"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "copies" ADD CONSTRAINT "copies_school_unit_fk" FOREIGN KEY ("school_id","unit_id") REFERENCES "public"."library_units"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "damage_reports" ADD CONSTRAINT "damage_reports_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "damage_reports" ADD CONSTRAINT "damage_reports_copy_id_copies_id_fk" FOREIGN KEY ("copy_id") REFERENCES "public"."copies"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "damage_reports" ADD CONSTRAINT "damage_reports_reported_by_users_id_fk" FOREIGN KEY ("reported_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "damage_reports" ADD CONSTRAINT "damage_reports_resolved_by_users_id_fk" FOREIGN KEY ("resolved_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "damage_reports" ADD CONSTRAINT "damage_reports_school_copy_fk" FOREIGN KEY ("school_id","copy_id") REFERENCES "public"."copies"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_scans" ADD CONSTRAINT "inventory_scans_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "inventory_scans" ADD CONSTRAINT "inventory_scans_session_id_inventory_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."inventory_sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "inventory_scans" ADD CONSTRAINT "inventory_scans_copy_id_copies_id_fk" FOREIGN KEY ("copy_id") REFERENCES "public"."copies"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_scans" ADD CONSTRAINT "inventory_scans_scanned_by_users_id_fk" FOREIGN KEY ("scanned_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "inventory_scans" ADD CONSTRAINT "inventory_scans_school_session_fk" FOREIGN KEY ("school_id","session_id") REFERENCES "public"."inventory_sessions"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "inventory_scans" ADD CONSTRAINT "inventory_scans_school_copy_fk" FOREIGN KEY ("school_id","copy_id") REFERENCES "public"."copies"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_sessions" ADD CONSTRAINT "inventory_sessions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "inventory_sessions" ADD CONSTRAINT "inventory_sessions_unit_id_library_units_id_fk" FOREIGN KEY ("unit_id") REFERENCES "public"."library_units"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_sessions" ADD CONSTRAINT "inventory_sessions_started_by_users_id_fk" FOREIGN KEY ("started_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "inventory_sessions" ADD CONSTRAINT "inventory_sessions_school_unit_fk" FOREIGN KEY ("school_id","unit_id") REFERENCES "public"."library_units"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "library_cards" ADD CONSTRAINT "library_cards_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "library_cards" ADD CONSTRAINT "library_cards_student_id_students_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "library_cards" ADD CONSTRAINT "library_cards_revoked_by_users_id_fk" FOREIGN KEY ("revoked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "library_cards" ADD CONSTRAINT "library_cards_school_student_fk" FOREIGN KEY ("school_id","student_id") REFERENCES "public"."students"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "library_units" ADD CONSTRAINT "library_units_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "loans" ADD CONSTRAINT "loans_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "loans" ADD CONSTRAINT "loans_copy_id_copies_id_fk" FOREIGN KEY ("copy_id") REFERENCES "public"."copies"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "loans" ADD CONSTRAINT "loans_student_id_students_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "loans" ADD CONSTRAINT "loans_borrower_user_id_users_id_fk" FOREIGN KEY ("borrower_user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "loans" ADD CONSTRAINT "loans_checked_out_by_users_id_fk" FOREIGN KEY ("checked_out_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "loans" ADD CONSTRAINT "loans_returned_to_users_id_fk" FOREIGN KEY ("returned_to") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "loans" ADD CONSTRAINT "loans_school_copy_fk" FOREIGN KEY ("school_id","copy_id") REFERENCES "public"."copies"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "loans" ADD CONSTRAINT "loans_school_student_fk" FOREIGN KEY ("school_id","student_id") REFERENCES "public"."students"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reservations" ADD CONSTRAINT "reservations_school_material_id_school_materials_id_fk" FOREIGN KEY ("school_material_id") REFERENCES "public"."school_materials"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reservations" ADD CONSTRAINT "reservations_student_id_students_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reservations" ADD CONSTRAINT "reservations_assigned_copy_id_copies_id_fk" FOREIGN KEY ("assigned_copy_id") REFERENCES "public"."copies"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservations" ADD CONSTRAINT "reservations_school_material_fk" FOREIGN KEY ("school_id","school_material_id") REFERENCES "public"."school_materials"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservations" ADD CONSTRAINT "reservations_school_student_fk" FOREIGN KEY ("school_id","student_id") REFERENCES "public"."students"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservations" ADD CONSTRAINT "reservations_school_assigned_copy_fk" FOREIGN KEY ("school_id","assigned_copy_id") REFERENCES "public"."copies"("school_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "school_materials" ADD CONSTRAINT "school_materials_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "school_materials" ADD CONSTRAINT "school_materials_catalog_record_id_catalog_records_id_fk" FOREIGN KEY ("catalog_record_id") REFERENCES "public"."catalog_records"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "students" ADD CONSTRAINT "students_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -255,6 +264,8 @@ CREATE INDEX "loans_school_student_idx" ON "loans" USING btree ("school_id","stu
 CREATE INDEX "loans_school_due_at_idx" ON "loans" USING btree ("school_id","due_at");--> statement-breakpoint
 CREATE INDEX "memberships_user_id_idx" ON "memberships" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "refresh_tokens_school_user_idx" ON "refresh_tokens" USING btree ("school_id","user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "reservations_school_material_student_active_uidx" ON "reservations" USING btree ("school_id","school_material_id","student_id") WHERE "reservations"."status" IN ('waiting', 'ready');--> statement-breakpoint
 CREATE INDEX "reservations_school_material_status_created_idx" ON "reservations" USING btree ("school_id","school_material_id","status","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "school_materials_school_catalog_active_uidx" ON "school_materials" USING btree ("school_id","catalog_record_id") WHERE "school_materials"."deleted_at" IS NULL;--> statement-breakpoint
-CREATE INDEX "students_school_id_idx" ON "students" USING btree ("school_id");
+CREATE INDEX "students_school_id_idx" ON "students" USING btree ("school_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "users_email_lower_uidx" ON "users" USING btree (lower("email")) WHERE "users"."email" IS NOT NULL;

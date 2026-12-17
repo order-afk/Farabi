@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -73,20 +74,32 @@ export const schools = pgTable("schools", {
 });
 
 // 2. users
-export const users = pgTable("users", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  username: text("username").notNull().unique(),
-  email: text("email").unique(),
-  passwordHash: text("password_hash").notNull(),
-  fullName: text("full_name").notNull(),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    username: text("username").notNull().unique(),
+    email: text("email"),
+    passwordHash: text("password_hash").notNull(),
+    fullName: text("full_name").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("users_email_lower_uidx")
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.email} IS NOT NULL`),
+    check(
+      "users_email_lower_chk",
+      sql`${t.email} IS NULL OR ${t.email} = lower(${t.email})`,
+    ),
+  ],
+);
 
 // 3. memberships
 export const memberships = pgTable(
@@ -163,6 +176,7 @@ export const students = pgTable(
       .defaultNow(),
   },
   (t) => [
+    unique("students_school_id_id_unique").on(t.schoolId, t.id),
     unique("students_school_id_school_number_unique").on(
       t.schoolId,
       t.schoolNumber,
@@ -179,9 +193,7 @@ export const libraryCards = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    studentId: uuid("student_id")
-      .notNull()
-      .references(() => students.id, { onDelete: "restrict" }),
+    studentId: uuid("student_id").notNull(),
     cardToken: text("card_token").notNull().unique(),
     status: cardStatusEnum("status").notNull().default("active"),
     issuedAt: timestamp("issued_at", { withTimezone: true })
@@ -193,6 +205,11 @@ export const libraryCards = pgTable(
     }),
   },
   (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+      name: "library_cards_school_student_fk",
+    }).onDelete("restrict"),
     uniqueIndex("library_cards_school_student_active_uidx")
       .on(t.schoolId, t.studentId)
       .where(sql`${t.status} = 'active'`),
@@ -215,6 +232,7 @@ export const libraryUnits = pgTable(
       .defaultNow(),
   },
   (t) => [
+    unique("library_units_school_id_id_unique").on(t.schoolId, t.id),
     unique("library_units_school_id_name_unique").on(t.schoolId, t.name),
   ],
 );
@@ -262,13 +280,14 @@ export const schoolMaterials = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
+    unique("school_materials_school_id_id_unique").on(t.schoolId, t.id),
     uniqueIndex("school_materials_school_catalog_active_uidx")
       .on(t.schoolId, t.catalogRecordId)
       .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 
-// 10. copies — physical book instances identified by alphanumeric asset_number
+// 10. copies — physical book instances identified by uppercase asset_number
 export const copies = pgTable(
   "copies",
   {
@@ -276,12 +295,8 @@ export const copies = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    schoolMaterialId: uuid("school_material_id")
-      .notNull()
-      .references(() => schoolMaterials.id, { onDelete: "restrict" }),
-    unitId: uuid("unit_id")
-      .notNull()
-      .references(() => libraryUnits.id, { onDelete: "restrict" }),
+    schoolMaterialId: uuid("school_material_id").notNull(),
+    unitId: uuid("unit_id").notNull(),
     assetNumber: text("asset_number").notNull(),
     loanStatus: copyLoanStatusEnum("loan_status").notNull().default("available"),
     condition: copyConditionEnum("condition").notNull().default("good"),
@@ -295,6 +310,21 @@ export const copies = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
+    unique("copies_school_id_id_unique").on(t.schoolId, t.id),
+    foreignKey({
+      columns: [t.schoolId, t.schoolMaterialId],
+      foreignColumns: [schoolMaterials.schoolId, schoolMaterials.id],
+      name: "copies_school_material_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.schoolId, t.unitId],
+      foreignColumns: [libraryUnits.schoolId, libraryUnits.id],
+      name: "copies_school_unit_fk",
+    }).onDelete("restrict"),
+    check(
+      "copies_asset_number_upper_chk",
+      sql`${t.assetNumber} = upper(${t.assetNumber})`,
+    ),
     uniqueIndex("copies_school_asset_active_uidx")
       .on(t.schoolId, t.assetNumber)
       .where(sql`${t.deletedAt} IS NULL`),
@@ -310,12 +340,8 @@ export const loans = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    copyId: uuid("copy_id")
-      .notNull()
-      .references(() => copies.id, { onDelete: "restrict" }),
-    studentId: uuid("student_id").references(() => students.id, {
-      onDelete: "restrict",
-    }),
+    copyId: uuid("copy_id").notNull(),
+    studentId: uuid("student_id"),
     borrowerUserId: uuid("borrower_user_id").references(() => users.id, {
       onDelete: "restrict",
     }),
@@ -334,6 +360,16 @@ export const loans = pgTable(
     renewalCount: integer("renewal_count").notNull().default(0),
   },
   (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.copyId],
+      foreignColumns: [copies.schoolId, copies.id],
+      name: "loans_school_copy_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+      name: "loans_school_student_fk",
+    }).onDelete("restrict"),
     uniqueIndex("loans_active_copy_uidx")
       .on(t.copyId)
       .where(sql`${t.returnedAt} IS NULL`),
@@ -341,6 +377,11 @@ export const loans = pgTable(
       "loans_borrower_present_chk",
       sql`${t.studentId} IS NOT NULL OR ${t.borrowerUserId} IS NOT NULL`,
     ),
+    check(
+      "loans_renewal_count_non_negative_chk",
+      sql`${t.renewalCount} >= 0`,
+    ),
+    check("loans_due_after_loaned_chk", sql`${t.dueAt} > ${t.loanedAt}`),
     index("loans_school_student_idx").on(t.schoolId, t.studentId),
     index("loans_school_due_at_idx").on(t.schoolId, t.dueAt),
   ],
@@ -354,15 +395,9 @@ export const reservations = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    schoolMaterialId: uuid("school_material_id")
-      .notNull()
-      .references(() => schoolMaterials.id, { onDelete: "restrict" }),
-    studentId: uuid("student_id")
-      .notNull()
-      .references(() => students.id, { onDelete: "restrict" }),
-    assignedCopyId: uuid("assigned_copy_id").references(() => copies.id, {
-      onDelete: "set null",
-    }),
+    schoolMaterialId: uuid("school_material_id").notNull(),
+    studentId: uuid("student_id").notNull(),
+    assignedCopyId: uuid("assigned_copy_id"),
     queuePosition: integer("queue_position").notNull(),
     status: reservationStatusEnum("status").notNull().default("waiting"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
@@ -371,6 +406,28 @@ export const reservations = pgTable(
       .defaultNow(),
   },
   (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.schoolMaterialId],
+      foreignColumns: [schoolMaterials.schoolId, schoolMaterials.id],
+      name: "reservations_school_material_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+      name: "reservations_school_student_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.schoolId, t.assignedCopyId],
+      foreignColumns: [copies.schoolId, copies.id],
+      name: "reservations_school_assigned_copy_fk",
+    }).onDelete("restrict"),
+    check(
+      "reservations_queue_position_positive_chk",
+      sql`${t.queuePosition} > 0`,
+    ),
+    uniqueIndex("reservations_school_material_student_active_uidx")
+      .on(t.schoolId, t.schoolMaterialId, t.studentId)
+      .where(sql`${t.status} IN ('waiting', 'ready')`),
     index("reservations_school_material_status_created_idx").on(
       t.schoolId,
       t.schoolMaterialId,
@@ -388,9 +445,7 @@ export const inventorySessions = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    unitId: uuid("unit_id").references(() => libraryUnits.id, {
-      onDelete: "restrict",
-    }),
+    unitId: uuid("unit_id"),
     startedBy: uuid("started_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -403,6 +458,12 @@ export const inventorySessions = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (t) => [
+    unique("inventory_sessions_school_id_id_unique").on(t.schoolId, t.id),
+    foreignKey({
+      columns: [t.schoolId, t.unitId],
+      foreignColumns: [libraryUnits.schoolId, libraryUnits.id],
+      name: "inventory_sessions_school_unit_fk",
+    }).onDelete("restrict"),
     index("inventory_sessions_school_status_idx").on(t.schoolId, t.status),
   ],
 );
@@ -415,12 +476,8 @@ export const inventoryScans = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    sessionId: uuid("session_id")
-      .notNull()
-      .references(() => inventorySessions.id, { onDelete: "cascade" }),
-    copyId: uuid("copy_id").references(() => copies.id, {
-      onDelete: "set null",
-    }),
+    sessionId: uuid("session_id").notNull(),
+    copyId: uuid("copy_id"),
     scannedCode: text("scanned_code").notNull(),
     result: inventoryScanResultEnum("result").notNull(),
     scannedBy: uuid("scanned_by")
@@ -431,6 +488,16 @@ export const inventoryScans = pgTable(
       .defaultNow(),
   },
   (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.sessionId],
+      foreignColumns: [inventorySessions.schoolId, inventorySessions.id],
+      name: "inventory_scans_school_session_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.schoolId, t.copyId],
+      foreignColumns: [copies.schoolId, copies.id],
+      name: "inventory_scans_school_copy_fk",
+    }).onDelete("restrict"),
     index("inventory_scans_school_session_idx").on(t.schoolId, t.sessionId),
   ],
 );
@@ -443,9 +510,7 @@ export const damageReports = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "restrict" }),
-    copyId: uuid("copy_id")
-      .notNull()
-      .references(() => copies.id, { onDelete: "restrict" }),
+    copyId: uuid("copy_id").notNull(),
     reportedBy: uuid("reported_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -460,6 +525,11 @@ export const damageReports = pgTable(
       .defaultNow(),
   },
   (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.copyId],
+      foreignColumns: [copies.schoolId, copies.id],
+      name: "damage_reports_school_copy_fk",
+    }).onDelete("restrict"),
     index("damage_reports_school_copy_idx").on(t.schoolId, t.copyId),
   ],
 );
