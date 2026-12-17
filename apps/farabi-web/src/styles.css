@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Legacy PC performance budget (2.96 GB RAM / 64 MB VRAM / HDD):
+ * - Zero backdrop-filter / blur effects
+ * - Zero continuous CSS animations
+ * - High-contrast WCAG AA (>= 4.5:1) Light & Dark color tokens via CSS color-scheme
+ */
+:root {
+  color-scheme: light dark;
+
+  --surface-page: light-dark(#f8fafc, #0f172a);
+  --surface-card: light-dark(#ffffff, #1e293b);
+  --surface-subtle: light-dark(#f1f5f9, #0b1324);
+  --border-default: light-dark(#cbd5e1, #475569);
+  --text-primary: light-dark(#0f172a, #f8fafc);
+  --text-secondary: light-dark(#334155, #cbd5e1);
+  --brand-bg: light-dark(#1d4ed8, #2563eb);
+  --brand-bg-hover: light-dark(#1e40af, #1d4ed8);
+  --brand-fg: #ffffff;
+  --badge-bg: light-dark(#e0e7ff, #1e3a8a);
+  --badge-fg: light-dark(#1e3a8a, #e0e7ff);
+  --alert-bg: light-dark(#fef2f2, #450a0a);
+  --alert-border: light-dark(#b91c1c, #ef4444);
+  --alert-fg: light-dark(#991b1b, #fecaca);
+  --focus-ring: light-dark(#1d4ed8, #60a5fa);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
