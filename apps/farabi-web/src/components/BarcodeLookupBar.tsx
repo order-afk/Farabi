@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
@@ -9,19 +9,25 @@ import { lookupBarcode } from "../lib/inventory-client";
 
 interface BarcodeLookupBarProps {
   onOpenMaterial: (schoolMaterialId: string) => void;
+  enabled?: boolean;
 }
 
-export function BarcodeLookupBar({ onOpenMaterial }: BarcodeLookupBarProps) {
+export function BarcodeLookupBar({
+  onOpenMaterial,
+  enabled = true,
+}: BarcodeLookupBarProps) {
   const [codeInput, setCodeInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<BarcodeLookupResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   const runLookup = useCallback(async (rawCode: string) => {
     const trimmed = rawCode.trim();
-    if (!trimmed) {
+    if (!trimmed || inFlightRef.current) {
       return;
     }
+    inFlightRef.current = true;
     setLoading(true);
     setErrorMessage(null);
     setResult(null);
@@ -35,12 +41,13 @@ export function BarcodeLookupBar({ onOpenMaterial }: BarcodeLookupBarProps) {
           : "Barkod sorgulanırken bir hata oluştu.",
       );
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }, []);
 
   useBarcodeScanner({
-    enabled: true,
+    enabled,
     onScan: (scannedCode) => {
       setCodeInput(scannedCode);
       void runLookup(scannedCode);
@@ -262,7 +269,7 @@ export function BarcodeLookupBar({ onOpenMaterial }: BarcodeLookupBarProps) {
                 color: "var(--alert-fg)",
               }}
             >
-              <strong>Uyarı:</strong> {result.message} ({result.rawCode})
+              <strong>Uyarı:</strong> {result.message}
             </div>
           )}
         </div>

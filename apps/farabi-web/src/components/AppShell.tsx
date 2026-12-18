@@ -8,7 +8,11 @@ import { BarcodeLookupBar } from "./BarcodeLookupBar";
 import { ThemeToggle } from "./ThemeToggle";
 
 const CatalogPage = lazy(() => import("./CatalogPage"));
+const CirculationDeskPage = lazy(() => import("./CirculationDeskPage"));
+const LoansPage = lazy(() => import("./LoansPage"));
 const MaterialDetailPage = lazy(() => import("./MaterialDetailPage"));
+const ReservationsPage = lazy(() => import("./ReservationsPage"));
+const StudentLoansPage = lazy(() => import("./StudentLoansPage"));
 const UnitsPage = lazy(() => import("./UnitsPage"));
 
 interface AppShellProps {
@@ -27,20 +31,35 @@ const MUTATION_ROLES: ReadonlySet<UserRole> = new Set([
   "librarian",
 ]);
 
-const LIBRARIAN_NAV_ITEMS = [
-  { id: "desk", label: "Ödünç / İade Masası" },
-  { id: "catalog", label: "Katalog ve Nüshalar" },
-  { id: "units", label: "Kütüphane Birimleri" },
-  { id: "students", label: "Öğrenciler ve Kartlar" },
-  { id: "inventory", label: "Sayım ve Raporlar" },
-] as const;
+interface NavItem {
+  readonly id: string;
+  readonly label: string;
+}
 
-const STUDENT_NAV_ITEMS = [
-  { id: "browse", label: "Katalog Tarama" },
-  { id: "loans", label: "Ödünç Aldıklarım" },
-  { id: "reservations", label: "Rezervasyonlarım" },
-  { id: "card", label: "Dijital Kütüphane Kartım" },
-] as const;
+function getNavItemsForRole(role: UserRole): ReadonlyArray<NavItem> {
+  if (DESK_ROLES.has(role)) {
+    const items: NavItem[] = [
+      { id: "circulation", label: "Dolaşım Masası" },
+      { id: "loans", label: "Ödünçler" },
+      { id: "reservations", label: "Rezervasyonlar" },
+      { id: "catalog", label: "Katalog" },
+    ];
+    if (MUTATION_ROLES.has(role)) {
+      items.push({ id: "units", label: "Birimler" });
+    }
+    return items;
+  }
+
+  if (role === "student") {
+    return [
+      { id: "browse", label: "Katalog" },
+      { id: "my-loans", label: "Ödünçlerim ve Rezervasyonlarım" },
+    ];
+  }
+
+  // teacher: read-only catalog access only
+  return [{ id: "browse", label: "Katalog" }];
+}
 
 function formatTurkishToday(): string {
   return new Intl.DateTimeFormat("tr-TR", {
@@ -53,8 +72,11 @@ function formatTurkishToday(): string {
 export function AppShell({ user, onLogout }: AppShellProps) {
   const isLibrarianMode = DESK_ROLES.has(user.role);
   const canMutateInventory = MUTATION_ROLES.has(user.role);
-  const navItems = isLibrarianMode ? LIBRARIAN_NAV_ITEMS : STUDENT_NAV_ITEMS;
-  const [activeSection, setActiveSection] = useState<string>(navItems[0].id);
+  const isStudent = user.role === "student";
+  const navItems = getNavItemsForRole(user.role);
+  const [activeSection, setActiveSection] = useState<string>(
+    navItems[0]?.id ?? "browse",
+  );
   const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(
     null,
   );
@@ -88,9 +110,22 @@ export function AppShell({ user, onLogout }: AppShellProps) {
           schoolMaterialId={selectedMaterialId}
           isDeskRole={isLibrarianMode}
           canMutate={canMutateInventory}
+          isStudent={isStudent}
           onBack={() => setSelectedMaterialId(null)}
         />
       );
+    }
+
+    if (activeSection === "circulation" && isLibrarianMode) {
+      return <CirculationDeskPage />;
+    }
+
+    if (activeSection === "loans" && isLibrarianMode) {
+      return <LoansPage />;
+    }
+
+    if (activeSection === "reservations" && isLibrarianMode) {
+      return <ReservationsPage />;
     }
 
     if (activeSection === "catalog" || activeSection === "browse") {
@@ -102,29 +137,19 @@ export function AppShell({ user, onLogout }: AppShellProps) {
       );
     }
 
-    if (activeSection === "units" && isLibrarianMode) {
+    if (activeSection === "units" && canMutateInventory) {
       return <UnitsPage canMutate={canMutateInventory} />;
     }
 
+    if (activeSection === "my-loans" && isStudent) {
+      return <StudentLoansPage />;
+    }
+
     return (
-      <div>
-        <h1 className="text-lg font-bold mb-2">
-          {navItems.find((item) => item.id === activeSection)?.label}
-        </h1>
-        {isLibrarianMode ? (
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Klavye ve barkod okuyucu öncelikli banko ekranı hazırdır. Yukarıdaki
-            Hızlı Barkod Sorgu alanından ISBN, demirbaş kodu veya öğrenci kartı
-            okutabilir; sol menüden Katalog ve Nüshalar veya Kütüphane Birimleri
-            ekranlarına geçebilirsiniz.
-          </p>
-        ) : (
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Bu modül bir sonraki sürümde aktif edilecektir. Katalog Tarama
-            sekmesinden okul kütüphanesindeki kitapları inceleyebilirsiniz.
-          </p>
-        )}
-      </div>
+      <CatalogPage
+        canMutate={canMutateInventory}
+        onSelectMaterial={handleOpenMaterial}
+      />
     );
   };
 
@@ -197,11 +222,13 @@ export function AppShell({ user, onLogout }: AppShellProps) {
 
       <div className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
         <nav
-          aria-label={
+          aria-label={`${
             isLibrarianMode
-              ? "Kütüphaneci Modu Gezinme Menüsü"
-              : "Öğrenci Modu Gezinme Menüsü"
-          }
+              ? "Kütüphaneci Modu"
+              : isStudent
+                ? "Öğrenci Modu"
+                : "Öğretmen Modu"
+          } Gezinme Menüsü`}
           data-testid={
             isLibrarianMode ? "nav-librarian-mode" : "nav-student-mode"
           }
@@ -215,7 +242,11 @@ export function AppShell({ user, onLogout }: AppShellProps) {
             className="text-xs font-bold uppercase tracking-wider mb-3"
             style={{ color: "var(--text-secondary)" }}
           >
-            {isLibrarianMode ? "Kütüphaneci Modu" : "Öğrenci Modu"}
+            {isLibrarianMode
+              ? "Kütüphaneci Modu"
+              : isStudent
+                ? "Öğrenci Modu"
+                : "Öğretmen Modu"}
           </p>
           <ul className="space-y-1.5">
             {navItems.map((item) => {
@@ -255,7 +286,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
             borderColor: "var(--border-default)",
           }}
         >
-          {isLibrarianMode && (
+          {isLibrarianMode && activeSection !== "circulation" && (
             <BarcodeLookupBar onOpenMaterial={handleOpenMaterial} />
           )}
 

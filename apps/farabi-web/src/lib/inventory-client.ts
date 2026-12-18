@@ -1,5 +1,4 @@
 import {
-  apiErrorEnvelopeSchema,
   barcodeLookupResponseSchema,
   copyDetailDtoSchema,
   libraryUnitDtoSchema,
@@ -23,106 +22,15 @@ import {
   type UpdateLibraryUnitInput,
   type UpdateMaterialInput,
 } from "@farabi/shared";
-import { getAccessToken, restoreSession } from "./auth-client";
+import {
+  ApiClientError,
+  authorizedFetch,
+  extractError,
+  requestJson,
+  toQueryString,
+} from "./api-client";
 
-interface ParseableSchema<T> {
-  parse(data: unknown): T;
-}
-
-export class ApiClientError extends Error {
-  public readonly status: number;
-  public readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = "ApiClientError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-async function extractError(
-  res: Response,
-  fallbackMessage: string,
-): Promise<ApiClientError> {
-  try {
-    const json: unknown = await res.json();
-    const parsed = apiErrorEnvelopeSchema.safeParse(json);
-    if (parsed.success) {
-      return new ApiClientError(
-        res.status,
-        parsed.data.error.code,
-        parsed.data.error.message,
-      );
-    }
-  } catch {
-    // Ignore malformed JSON responses and fall back to Turkish message.
-  }
-  return new ApiClientError(res.status, "REQUEST_FAILED", fallbackMessage);
-}
-
-async function authorizedFetch(
-  url: string,
-  init: RequestInit = {},
-): Promise<Response> {
-  const buildHeaders = (): Headers => {
-    const headers = new Headers(init.headers);
-    const token = getAccessToken();
-    if (token) {
-      headers.set("authorization", `Bearer ${token}`);
-    }
-    if (init.body !== undefined && !headers.has("content-type")) {
-      headers.set("content-type", "application/json");
-    }
-    return headers;
-  };
-
-  let res = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers: buildHeaders(),
-  });
-
-  if (res.status === 401) {
-    const refreshedUser = await restoreSession();
-    if (refreshedUser && getAccessToken()) {
-      res = await fetch(url, {
-        ...init,
-        credentials: "include",
-        headers: buildHeaders(),
-      });
-    }
-  }
-
-  return res;
-}
-
-async function requestJson<T>(
-  url: string,
-  schema: ParseableSchema<T>,
-  fallbackError: string,
-  init: RequestInit = {},
-): Promise<T> {
-  const res = await authorizedFetch(url, init);
-  if (!res.ok) {
-    throw await extractError(res, fallbackError);
-  }
-  const json: unknown = await res.json();
-  return schema.parse(json);
-}
-
-function toQueryString(
-  params: Record<string, string | number | boolean | undefined>,
-): string {
-  const qs = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== "") {
-      qs.set(key, String(value));
-    }
-  }
-  const serialized = qs.toString();
-  return serialized ? `?${serialized}` : "";
-}
+export { ApiClientError };
 
 // ============================================================================
 // Units

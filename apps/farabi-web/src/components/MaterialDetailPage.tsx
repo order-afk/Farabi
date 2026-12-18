@@ -6,6 +6,8 @@ import {
   type LibraryUnitDto,
   type MaterialDetailDto,
 } from "@farabi/shared";
+import { formatApiError } from "../lib/api-client";
+import { createReservation } from "../lib/circulation-client";
 import {
   createCopy,
   deleteCopy,
@@ -18,6 +20,7 @@ interface MaterialDetailPageProps {
   schoolMaterialId: string;
   isDeskRole: boolean;
   canMutate: boolean;
+  isStudent?: boolean;
   onBack: () => void;
 }
 
@@ -25,6 +28,7 @@ export default function MaterialDetailPage({
   schoolMaterialId,
   isDeskRole,
   canMutate,
+  isStudent = false,
   onBack,
 }: MaterialDetailPageProps) {
   const [material, setMaterial] = useState<MaterialDetailDto | null>(null);
@@ -32,6 +36,8 @@ export default function MaterialDetailPage({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [reserving, setReserving] = useState(false);
 
   // Add Copy form state
   const [selectedUnitId, setSelectedUnitId] = useState("");
@@ -110,6 +116,7 @@ export default function MaterialDetailPage({
 
   const handleDeleteMaterial = async () => {
     setActionError(null);
+    setActionSuccess(null);
     try {
       await deleteMaterial(schoolMaterialId);
       onBack();
@@ -117,6 +124,22 @@ export default function MaterialDetailPage({
       setActionError(
         err instanceof Error ? err.message : "Materyal silinemedi.",
       );
+    }
+  };
+
+  const handleReserve = async () => {
+    setReserving(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const result = await createReservation({ schoolMaterialId });
+      setActionSuccess(
+        `Rezervasyon sırasına eklendiniz (Sıra: #${result.reservation.queuePosition}). Kitap iade edildiğinde sizin için ayrılacaktır.`,
+      );
+    } catch (err) {
+      setActionError(formatApiError(err, "Rezervasyon oluşturulamadı."));
+    } finally {
+      setReserving(false);
     }
   };
 
@@ -190,6 +213,21 @@ export default function MaterialDetailPage({
           </button>
         )}
       </div>
+
+      {actionSuccess && (
+        <div
+          role="status"
+          data-testid="material-action-success"
+          className="rounded border p-3 text-sm"
+          style={{
+            backgroundColor: "var(--success-bg)",
+            borderColor: "var(--success-border)",
+            color: "var(--success-fg)",
+          }}
+        >
+          {actionSuccess}
+        </div>
+      )}
 
       {actionError && (
         <div
@@ -276,6 +314,31 @@ export default function MaterialDetailPage({
             </dd>
           </div>
         </dl>
+
+        {isStudent && material.isLoanable && material.availableCopies === 0 && (
+          <div
+            className="mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-3"
+            style={{ borderColor: "var(--border-default)" }}
+          >
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+              Şu anda tüm nüshalar ödünçtedir. Sıraya girerek kitap iade
+              edildiğinde öncelikli olarak teslim alabilirsiniz.
+            </p>
+            <button
+              type="button"
+              disabled={reserving}
+              onClick={handleReserve}
+              data-testid="student-reserve-button"
+              className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--brand-bg)",
+                color: "var(--brand-fg)",
+              }}
+            >
+              {reserving ? "İşleniyor..." : "Sıraya Gir (Rezerve Et)"}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Physical Copies Section (Desk roles only) */}
