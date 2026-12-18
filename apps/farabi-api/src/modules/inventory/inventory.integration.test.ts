@@ -724,15 +724,15 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
   });
 
   it("redacts rawCode to [GİZLENDİ] on 11-digit numeric strings and malformed card token prefixes", async () => {
-    const tcknRes = await app.inject({
+    const elevenDigitRes = await app.inject({
       method: "GET",
       url: "/api/v1/barcode/lookup?code=12345678901",
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
-    expect(tcknRes.statusCode).toBe(200);
-    const tcknBody = tcknRes.json<{ kind: string; rawCode: string }>();
-    expect(tcknBody.kind).toBe("UNKNOWN");
-    expect(tcknBody.rawCode).toBe("[GİZLENDİ]");
+    expect(elevenDigitRes.statusCode).toBe(200);
+    const elevenDigitBody = elevenDigitRes.json<{ kind: string; rawCode: string }>();
+    expect(elevenDigitBody.kind).toBe("UNKNOWN");
+    expect(elevenDigitBody.rawCode).toBe("[GİZLENDİ]");
 
     const malformedFrbRes = await app.inject({
       method: "GET",
