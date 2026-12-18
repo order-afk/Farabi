@@ -13,6 +13,7 @@ const LoansPage = lazy(() => import("./LoansPage"));
 const MaterialDetailPage = lazy(() => import("./MaterialDetailPage"));
 const ReservationsPage = lazy(() => import("./ReservationsPage"));
 const StudentLoansPage = lazy(() => import("./StudentLoansPage"));
+const TransferAndLabelsPage = lazy(() => import("./TransferAndLabelsPage"));
 const UnitsPage = lazy(() => import("./UnitsPage"));
 
 interface AppShellProps {
@@ -46,6 +47,7 @@ function getNavItemsForRole(role: UserRole): ReadonlyArray<NavItem> {
     ];
     if (MUTATION_ROLES.has(role)) {
       items.push({ id: "units", label: "Birimler" });
+      items.push({ id: "transfer", label: "Veri & Etiket" });
     }
     return items;
   }
@@ -139,6 +141,10 @@ export function AppShell({ user, onLogout }: AppShellProps) {
 
     if (activeSection === "units" && canMutateInventory) {
       return <UnitsPage canMutate={canMutateInventory} />;
+    }
+
+    if (activeSection === "transfer" && canMutateInventory) {
+      return <TransferAndLabelsPage />;
     }
 
     if (activeSection === "my-loans" && isStudent) {

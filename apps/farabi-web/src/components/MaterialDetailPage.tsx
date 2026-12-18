@@ -15,6 +15,10 @@ import {
   getMaterialDetail,
   listUnits,
 } from "../lib/inventory-client";
+import {
+  downloadLabelsPdf,
+  triggerBrowserDownload,
+} from "../lib/transfer-client";
 
 interface MaterialDetailPageProps {
   schoolMaterialId: string;
@@ -38,6 +42,7 @@ export default function MaterialDetailPage({
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [reserving, setReserving] = useState(false);
+  const [downloadingLabels, setDownloadingLabels] = useState(false);
 
   // Add Copy form state
   const [selectedUnitId, setSelectedUnitId] = useState("");
@@ -143,6 +148,25 @@ export default function MaterialDetailPage({
     }
   };
 
+  const handleDownloadMaterialLabels = async () => {
+    setDownloadingLabels(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const file = await downloadLabelsPdf({
+        schoolMaterialId,
+        layout: "a4_3x8",
+        includeSpineLabel: true,
+      });
+      triggerBrowserDownload(file);
+      setActionSuccess(`"${file.filename}" etiket PDF dosyası indirildi.`);
+    } catch (err) {
+      setActionError(formatApiError(err, "Etiket PDF dosyası indirilemedi."));
+    } finally {
+      setDownloadingLabels(false);
+    }
+  };
+
   if (loading) {
     return (
       <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -198,19 +222,35 @@ export default function MaterialDetailPage({
           ← Kataloğa Dön
         </button>
         {canMutate && (
-          <button
-            type="button"
-            onClick={handleDeleteMaterial}
-            data-testid="delete-material-button"
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
-            }}
-          >
-            Materyali Pasife Al
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadMaterialLabels}
+              disabled={downloadingLabels || material.totalCopies === 0}
+              data-testid="material-labels-pdf-button"
+              className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--surface-page)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {downloadingLabels ? "PDF Hazırlanıyor..." : "Etiket PDF İndir"}
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteMaterial}
+              data-testid="delete-material-button"
+              className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: "var(--alert-bg)",
+                borderColor: "var(--alert-border)",
+                color: "var(--alert-fg)",
+              }}
+            >
+              Materyali Pasife Al
+            </button>
+          </div>
         )}
       </div>
 
