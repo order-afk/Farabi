@@ -9,9 +9,13 @@ import { lookupBarcode } from "../lib/inventory-client";
 
 interface BarcodeLookupBarProps {
   onOpenMaterial: (schoolMaterialId: string) => void;
+  enabled?: boolean;
 }
 
-export function BarcodeLookupBar({ onOpenMaterial }: BarcodeLookupBarProps) {
+export function BarcodeLookupBar({
+  onOpenMaterial,
+  enabled = true,
+}: BarcodeLookupBarProps) {
   const [codeInput, setCodeInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<BarcodeLookupResponse | null>(null);
@@ -40,7 +44,7 @@ export function BarcodeLookupBar({ onOpenMaterial }: BarcodeLookupBarProps) {
   }, []);
 
   useBarcodeScanner({
-    enabled: true,
+    enabled,
     onScan: (scannedCode) => {
       setCodeInput(scannedCode);
       void runLookup(scannedCode);

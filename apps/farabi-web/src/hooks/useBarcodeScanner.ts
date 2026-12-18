@@ -3,8 +3,9 @@ import { useEffect, useRef } from "react";
 export interface UseBarcodeScannerOptions {
   /**
    * Enable or disable the global USB HID keyboard listener.
+   * Defaults to true.
    */
-  enabled: boolean;
+  enabled?: boolean;
   /**
    * Callback invoked with the captured barcode string when a rapid burst ends with Enter/Tab.
    */
@@ -40,7 +41,7 @@ function isEditableElement(target: EventTarget | null): boolean {
  * form-field entry inside <input>, <textarea>, or <select> elements.
  */
 export function useBarcodeScanner({
-  enabled,
+  enabled = true,
   onScan,
   interKeyMs = 50,
   minLength = 5,

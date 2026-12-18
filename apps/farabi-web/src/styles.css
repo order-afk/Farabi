@@ -23,6 +23,12 @@
   --alert-bg: light-dark(#fef2f2, #450a0a);
   --alert-border: light-dark(#b91c1c, #ef4444);
   --alert-fg: light-dark(#991b1b, #fecaca);
+  --success-bg: light-dark(#f0fdf4, #052e16);
+  --success-border: light-dark(#15803d, #22c55e);
+  --success-fg: light-dark(#14532d, #bbf7d0);
+  --warning-bg: light-dark(#fffbeb, #451a03);
+  --warning-border: light-dark(#b45309, #f59e0b);
+  --warning-fg: light-dark(#78350f, #fde68a);
   --focus-ring: light-dark(#1d4ed8, #60a5fa);
 }
 
@@ -50,6 +56,7 @@ body {
 
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
