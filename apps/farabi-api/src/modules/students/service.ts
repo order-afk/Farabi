@@ -551,6 +551,25 @@ export async function updateStudent(
         );
       }
 
+      let revokedCardsCount = 0;
+      if (input.isActive === false) {
+        const revokedRows = await tx
+          .update(libraryCards)
+          .set({
+            status: "revoked",
+            revokedAt: updateValues.updatedAt,
+          })
+          .where(
+            and(
+              eq(libraryCards.schoolId, auth.schoolId),
+              eq(libraryCards.studentId, updated.id),
+              eq(libraryCards.status, "active"),
+            ),
+          )
+          .returning({ id: libraryCards.id });
+        revokedCardsCount = revokedRows.length;
+      }
+
       await writeAuditLog(tx, {
         schoolId: auth.schoolId,
         actorUserId: auth.userId,
@@ -560,6 +579,7 @@ export async function updateStudent(
         metadataJson: {
           studentId: updated.id,
           changedFields,
+          ...(input.isActive === false ? { revokedCardsCount } : {}),
         },
       });
 
@@ -851,6 +871,16 @@ export async function getMyLibraryCard(
     section: student.section,
   };
 
+  if (!student.isActive) {
+    return {
+      status: "revoked",
+      student: studentInfo,
+      revokedAt: null,
+      message:
+        "Öğrenci kaydınız pasif durumda olduğu için dijital kütüphane kartınız kullanıma kapalıdır.",
+    };
+  }
+
   const cardRows = await db
     .select({
       id: libraryCards.id,
@@ -1088,23 +1118,62 @@ export async function generateStudentCardsPdf(
       color: textPrimary,
     });
 
-    // School number & class row
-    const schoolNoText = `Okul No: ${truncateText(item.schoolNumber, 20)}`;
-    const classText = `Sınıf / Şube: ${truncateText(`${item.grade}-${item.section}`, 18)}`;
+    // School number & class row (dynamically measured to prevent overlap)
+    const rowFontSize = 7.5;
+    const minRowGapPt = 6;
+    const availableRowWidth = cardWidthPt - 20;
+    const maxClassWidth = (availableRowWidth - minRowGapPt) * 0.5;
+    const fitToWidth = (
+      prefix: string,
+      value: string,
+      maxWidth: number,
+    ): string => {
+      const full = `${prefix}${value}`;
+      if (fontRegular.widthOfTextAtSize(full, rowFontSize) <= maxWidth) {
+        return full;
+      }
+      let trimmed = value.trim();
+      while (trimmed.length > 0) {
+        trimmed = trimmed.slice(0, -1);
+        const candidate = `${prefix}${trimmed}…`;
+        if (fontRegular.widthOfTextAtSize(candidate, rowFontSize) <= maxWidth) {
+          return candidate;
+        }
+      }
+      return `${prefix}…`;
+    };
+
+    const classText = fitToWidth(
+      "Sınıf / Şube: ",
+      `${item.grade}-${item.section}`,
+      maxClassWidth,
+    );
+    const classTextWidth = fontRegular.widthOfTextAtSize(
+      classText,
+      rowFontSize,
+    );
+    const maxSchoolNoWidth = Math.max(
+      0,
+      availableRowWidth - minRowGapPt - classTextWidth,
+    );
+    const schoolNoText = fitToWidth(
+      "Okul No: ",
+      item.schoolNumber,
+      maxSchoolNoWidth,
+    );
 
     currentPage.drawText(schoolNoText, {
       x: x + 10,
       y: yTop - headerHeightPt - 33,
-      size: 8.5,
+      size: rowFontSize,
       font: fontRegular,
       color: textMuted,
     });
 
-    const classTextWidth = fontRegular.widthOfTextAtSize(classText, 8.5);
     currentPage.drawText(classText, {
       x: x + cardWidthPt - 10 - classTextWidth,
       y: yTop - headerHeightPt - 33,
-      size: 8.5,
+      size: rowFontSize,
       font: fontRegular,
       color: textMuted,
     });

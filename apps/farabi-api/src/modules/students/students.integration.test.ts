@@ -618,6 +618,101 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
     }
   });
 
+  it("auto-revokes active cards on student deactivation and blocks active cardToken in GET /api/v1/me/library-card", async () => {
+    const regUsername = `synthetic.deact.stu.${suffix}`;
+    const passwordHash = await hashPassword(SEED_PASSWORD);
+    const [regUser] = await db
+      .insert(users)
+      .values({
+        username: regUsername,
+        passwordHash,
+        fullName: "Pasife Alınacak Sentetik Öğrenci",
+        isActive: true,
+      })
+      .returning({ id: users.id });
+    const regUserId = regUser!.id;
+
+    let regStudentId: string | undefined;
+    try {
+      await db.insert(memberships).values({
+        schoolId: schoolAId,
+        userId: regUserId,
+        role: "student",
+        isActive: true,
+      });
+
+      const [regStudent] = await db
+        .insert(students)
+        .values({
+          schoolId: schoolAId,
+          userId: regUserId,
+          schoolNumber: `T-${suffix}-DEACT`,
+          firstName: "Sentetik",
+          lastName: "Pasif",
+          grade: "10",
+          section: "D",
+          isActive: true,
+        })
+        .returning({ id: students.id });
+      regStudentId = regStudent!.id;
+
+      const issueRes = await app.inject({
+        method: "POST",
+        url: `/api/v1/students/${regStudentId}/cards/issue`,
+        headers: { authorization: `Bearer ${librarianTokenA}` },
+      });
+      expect(issueRes.statusCode).toBe(201);
+      const issued = issueRes.json<IssuedCardResponse>();
+      issuedRawTokens.push(issued.cardToken);
+
+      const regStudentToken = await loginAs(regUsername);
+
+      // Deactivate student via PATCH /api/v1/students/:id
+      const deactivateRes = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/students/${regStudentId}`,
+        headers: { authorization: `Bearer ${librarianTokenA}` },
+        payload: { isActive: false },
+      });
+      expect(deactivateRes.statusCode).toBe(200);
+      expect(deactivateRes.json<StudentDetailDto>().activeCard).toBeNull();
+
+      // Previous card must immediately fail /api/v1/barcode/lookup with 403 CARD_REVOKED
+      const lookupRes = await app.inject({
+        method: "GET",
+        url: `/api/v1/barcode/lookup?code=${encodeURIComponent(issued.cardToken)}`,
+        headers: { authorization: `Bearer ${librarianTokenA}` },
+      });
+      expect(lookupRes.statusCode).toBe(403);
+      expect(lookupRes.json<{ error: { code: string } }>().error.code).toBe(
+        "CARD_REVOKED",
+      );
+
+      // GET /api/v1/me/library-card must NOT return status "active" or any cardToken
+      const selfCardRes = await app.inject({
+        method: "GET",
+        url: "/api/v1/me/library-card",
+        headers: { authorization: `Bearer ${regStudentToken}` },
+      });
+      expect(selfCardRes.statusCode).toBe(200);
+      const selfCard = selfCardRes.json<MyLibraryCardResponse>();
+      expect(selfCard.status).not.toBe("active");
+      expect("cardToken" in selfCard).toBe(false);
+    } finally {
+      if (regStudentId) {
+        await db
+          .delete(libraryCards)
+          .where(eq(libraryCards.studentId, regStudentId));
+        await db.delete(students).where(eq(students.id, regStudentId));
+      }
+      await db
+        .delete(refreshTokens)
+        .where(eq(refreshTokens.userId, regUserId));
+      await db.delete(memberships).where(eq(memberships.userId, regUserId));
+      await db.delete(users).where(eq(users.id, regUserId));
+    }
+  });
+
   it("generates printable A4 student card PDF with Turkish UTF-8 glyphs and enforces tenant isolation", async () => {
     const createRes = await app.inject({
       method: "POST",
