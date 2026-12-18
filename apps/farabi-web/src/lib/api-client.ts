@@ -51,7 +51,11 @@ export async function authorizedFetch(
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
-    if (init.body !== undefined && !headers.has("content-type")) {
+    if (
+      init.body !== undefined &&
+      !(init.body instanceof FormData) &&
+      !headers.has("content-type")
+    ) {
       headers.set("content-type", "application/json");
     }
     return headers;
