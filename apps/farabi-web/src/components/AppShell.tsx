@@ -13,6 +13,7 @@ const LoansPage = lazy(() => import("./LoansPage"));
 const MaterialDetailPage = lazy(() => import("./MaterialDetailPage"));
 const ReservationsPage = lazy(() => import("./ReservationsPage"));
 const StudentLoansPage = lazy(() => import("./StudentLoansPage"));
+const StudentsPage = lazy(() => import("./StudentsPage"));
 const TransferAndLabelsPage = lazy(() => import("./TransferAndLabelsPage"));
 const UnitsPage = lazy(() => import("./UnitsPage"));
 
@@ -46,6 +47,7 @@ function getNavItemsForRole(role: UserRole): ReadonlyArray<NavItem> {
       { id: "catalog", label: "Katalog" },
     ];
     if (MUTATION_ROLES.has(role)) {
+      items.push({ id: "students", label: "Öğrenciler" });
       items.push({ id: "units", label: "Birimler" });
       items.push({ id: "transfer", label: "Veri & Etiket" });
     }
@@ -137,6 +139,10 @@ export function AppShell({ user, onLogout }: AppShellProps) {
           onSelectMaterial={handleOpenMaterial}
         />
       );
+    }
+
+    if (activeSection === "students" && canMutateInventory) {
+      return <StudentsPage />;
     }
 
     if (activeSection === "units" && canMutateInventory) {

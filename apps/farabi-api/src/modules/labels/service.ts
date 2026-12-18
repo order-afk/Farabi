@@ -1,8 +1,4 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import fontkit from "@pdf-lib/fontkit";
-import bwipjs from "bwip-js";
 import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { PDFDocument, rgb } from "pdf-lib";
 import {
@@ -19,10 +15,15 @@ import {
 } from "../../db/index";
 import { AppError } from "../../errors";
 import { writeAuditLog } from "../inventory-helpers";
-
-const MM_TO_PT = 72 / 25.4;
-const A4_WIDTH_PT = 210 * MM_TO_PT;
-const A4_HEIGHT_PT = 297 * MM_TO_PT;
+import {
+  A4_HEIGHT_PT,
+  A4_WIDTH_PT,
+  MM_TO_PT,
+  formatIsoDate,
+  loadBundledFonts,
+  renderCode128Png,
+  truncateText,
+} from "./pdf-helpers";
 
 interface LayoutMetrics {
   cols: number;
@@ -60,37 +61,6 @@ const LAYOUT_METRICS: Record<LabelPdfLayout, LayoutMetrics> = {
   },
 };
 
-let cachedRegularFontBytes: Buffer | null = null;
-let cachedBoldFontBytes: Buffer | null = null;
-
-async function loadBundledFonts(): Promise<{
-  regular: Buffer;
-  bold: Buffer;
-}> {
-  if (cachedRegularFontBytes && cachedBoldFontBytes) {
-    return { regular: cachedRegularFontBytes, bold: cachedBoldFontBytes };
-  }
-
-  const currentDir = path.dirname(fileURLToPath(import.meta.url));
-  const fontsDir = path.resolve(currentDir, "../../../assets/fonts");
-
-  const [regular, bold] = await Promise.all([
-    fs.readFile(path.join(fontsDir, "DejaVuSans.ttf")),
-    fs.readFile(path.join(fontsDir, "DejaVuSans-Bold.ttf")),
-  ]);
-
-  cachedRegularFontBytes = regular;
-  cachedBoldFontBytes = bold;
-  return { regular, bold };
-}
-
-function formatIsoDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function extractAuthorCutter(author: string | null): string {
   if (!author) {
     return "---";
@@ -107,14 +77,6 @@ function extractAuthorCutter(author: string | null): string {
     return "---";
   }
   return surname.toLocaleUpperCase("tr-TR").slice(0, 3);
-}
-
-function truncateText(text: string, maxChars: number): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= maxChars) {
-    return clean;
-  }
-  return `${clean.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
 }
 
 export async function generateLabelsPdf(
@@ -346,13 +308,9 @@ export async function generateLabelsPdf(
     );
 
     // Code 128 barcode PNG via bwip-js
-    const barcodePng = await bwipjs.toBuffer({
-      bcid: "code128",
-      text: copy.assetNumber,
+    const barcodePng = await renderCode128Png(copy.assetNumber, {
       scale: 2,
       height: 10,
-      includetext: false,
-      backgroundcolor: "FFFFFF",
     });
 
     const barcodeImage = await pdfDoc.embedPng(barcodePng);

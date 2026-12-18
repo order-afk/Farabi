@@ -1,0 +1,1045 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import type { StudentDetailDto } from "@farabi/shared";
+import { formatApiError } from "../lib/api-client";
+import {
+  createStudent,
+  downloadStudentCardsPdf,
+  issueStudentCard,
+  listStudents,
+  revokeStudentCard,
+  updateStudent,
+} from "../lib/students-client";
+import { triggerBrowserDownload } from "../lib/transfer-client";
+
+const PAGE_SIZE = 25;
+
+type ActiveFilter = "all" | "true" | "false";
+
+interface IssuedBannerState {
+  studentId: string;
+  studentName: string;
+  schoolNumber: string;
+  maskedToken: string;
+  issuedAt: string;
+}
+
+function formatTurkishDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+export default function StudentsPage() {
+  const [students, setStudents] = useState<StudentDetailDto[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("");
+  const [activeFilter, setActiveFilter] = useState<ActiveFilter>("all");
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [issuedBanner, setIssuedBanner] = useState<IssuedBannerState | null>(
+    null,
+  );
+
+  // Create form state
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newSchoolNumber, setNewSchoolNumber] = useState("");
+  const [newFullName, setNewFullName] = useState("");
+  const [newGrade, setNewGrade] = useState("");
+  const [newSection, setNewSection] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  // Edit panel state
+  const [editingStudent, setEditingStudent] = useState<StudentDetailDto | null>(
+    null,
+  );
+  const [editSchoolNumber, setEditSchoolNumber] = useState("");
+  const [editFullName, setEditFullName] = useState("");
+  const [editGrade, setEditGrade] = useState("");
+  const [editSection, setEditSection] = useState("");
+  const [editIsActive, setEditIsActive] = useState(true);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Row / PDF busy indicators
+  const [busyStudentId, setBusyStudentId] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  // Synchronous action locks to prevent double-submit on slow HDD/legacy PCs
+  const createLockRef = useRef(false);
+  const editLockRef = useRef(false);
+  const cardActionLockRef = useRef(false);
+  const pdfLockRef = useRef(false);
+
+  const loadStudents = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const response = await listStudents({
+        page,
+        limit: PAGE_SIZE,
+        q: appliedQuery || undefined,
+        grade: gradeFilter.trim() || undefined,
+        section: sectionFilter.trim() || undefined,
+        isActive: activeFilter,
+      });
+      setStudents(response.items);
+      setTotal(response.meta.total);
+      setTotalPages(response.meta.totalPages);
+      setSelectedIds((prev) => {
+        if (prev.size === 0) {
+          return prev;
+        }
+        const visibleIds = new Set(response.items.map((s) => s.id));
+        const next = new Set<string>();
+        for (const id of prev) {
+          if (visibleIds.has(id)) {
+            next.add(id);
+          }
+        }
+        return next;
+      });
+    } catch (err) {
+      setErrorMessage(formatApiError(err, "Öğrenci listesi yüklenemedi."));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, appliedQuery, gradeFilter, sectionFilter, activeFilter]);
+
+  useEffect(() => {
+    void loadStudents();
+  }, [loadStudents]);
+
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPage(1);
+    setAppliedQuery(searchInput.trim());
+  };
+
+  const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (createLockRef.current) {
+      return;
+    }
+    createLockRef.current = true;
+    setCreating(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const created = await createStudent({
+        schoolNumber: newSchoolNumber.trim(),
+        fullName: newFullName.trim(),
+        grade: newGrade.trim(),
+        section: newSection.trim(),
+      });
+      setNewSchoolNumber("");
+      setNewFullName("");
+      setNewGrade("");
+      setNewSection("");
+      setShowCreateForm(false);
+      setStatusMessage(
+        `${created.fullName} (${created.schoolNumber}) öğrenci kaydı eklendi.`,
+      );
+      setPage(1);
+      await loadStudents();
+    } catch (err) {
+      setErrorMessage(formatApiError(err, "Öğrenci kaydı oluşturulamadı."));
+    } finally {
+      createLockRef.current = false;
+      setCreating(false);
+    }
+  };
+
+  const openEditPanel = (student: StudentDetailDto) => {
+    setEditingStudent(student);
+    setEditSchoolNumber(student.schoolNumber);
+    setEditFullName(student.fullName);
+    setEditGrade(student.grade);
+    setEditSection(student.section);
+    setEditIsActive(student.isActive);
+    setErrorMessage(null);
+    setStatusMessage(null);
+  };
+
+  const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingStudent || editLockRef.current) {
+      return;
+    }
+    editLockRef.current = true;
+    setSavingEdit(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const updated = await updateStudent(editingStudent.id, {
+        schoolNumber: editSchoolNumber.trim(),
+        fullName: editFullName.trim(),
+        grade: editGrade.trim(),
+        section: editSection.trim(),
+        isActive: editIsActive,
+      });
+      setEditingStudent(null);
+      setStatusMessage(
+        `${updated.fullName} (${updated.schoolNumber}) bilgileri güncellendi.`,
+      );
+      await loadStudents();
+    } catch (err) {
+      setErrorMessage(
+        formatApiError(err, "Öğrenci bilgileri güncellenemedi."),
+      );
+    } finally {
+      editLockRef.current = false;
+      setSavingEdit(false);
+    }
+  };
+
+  const handleIssueCard = async (student: StudentDetailDto) => {
+    if (cardActionLockRef.current) {
+      return;
+    }
+    cardActionLockRef.current = true;
+    setBusyStudentId(student.id);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const issued = await issueStudentCard(student.id);
+      setIssuedBanner({
+        studentId: student.id,
+        studentName: student.fullName,
+        schoolNumber: student.schoolNumber,
+        maskedToken: issued.card.maskedToken,
+        issuedAt: issued.card.issuedAt,
+      });
+      await loadStudents();
+    } catch (err) {
+      setErrorMessage(
+        formatApiError(err, "Öğrenci kütüphane kartı üretilemedi."),
+      );
+    } finally {
+      cardActionLockRef.current = false;
+      setBusyStudentId(null);
+    }
+  };
+
+  const handleRevokeCard = async (student: StudentDetailDto) => {
+    if (!student.activeCard || cardActionLockRef.current) {
+      return;
+    }
+    cardActionLockRef.current = true;
+    setBusyStudentId(student.id);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await revokeStudentCard(student.id, student.activeCard.id);
+      if (issuedBanner?.studentId === student.id) {
+        setIssuedBanner(null);
+      }
+      setStatusMessage(
+        `${student.fullName} (${student.schoolNumber}) adlı öğrencinin kütüphane kartı iptal edildi.`,
+      );
+      await loadStudents();
+    } catch (err) {
+      setErrorMessage(
+        formatApiError(err, "Öğrenci kütüphane kartı iptal edilemedi."),
+      );
+    } finally {
+      cardActionLockRef.current = false;
+      setBusyStudentId(null);
+    }
+  };
+
+  const handleDownloadCardsPdf = async (specificStudentIds?: string[]) => {
+    if (pdfLockRef.current) {
+      return;
+    }
+    pdfLockRef.current = true;
+    setDownloadingPdf(true);
+    setErrorMessage(null);
+    try {
+      const payload =
+        specificStudentIds && specificStudentIds.length > 0
+          ? { studentIds: specificStudentIds }
+          : selectedIds.size > 0
+            ? { studentIds: [...selectedIds] }
+            : {
+                grade: gradeFilter.trim() || undefined,
+                section: sectionFilter.trim() || undefined,
+              };
+
+      const file = await downloadStudentCardsPdf(payload);
+      triggerBrowserDownload(file);
+      setStatusMessage(`Kart PDF dosyası indirildi: ${file.filename}`);
+    } catch (err) {
+      setErrorMessage(
+        formatApiError(
+          err,
+          "Öğrenci kütüphane kartı PDF dosyası oluşturulamadı.",
+        ),
+      );
+    } finally {
+      pdfLockRef.current = false;
+      setDownloadingPdf(false);
+    }
+  };
+
+  const toggleSelectStudent = (studentId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(studentId)) {
+        next.delete(studentId);
+      } else {
+        next.add(studentId);
+      }
+      return next;
+    });
+  };
+
+  const allVisibleSelected =
+    students.length > 0 && students.every((s) => selectedIds.has(s.id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(students.map((s) => s.id)));
+    }
+  };
+
+  return (
+    <section aria-label="Öğrenciler ve Kütüphane Kartları" className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold">Öğrenciler</h1>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            Öğrenci kayıtları, kütüphane kartı üretimi/iptali ve yazdırılabilir
+            A4 kart çıktısı.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={downloadingPdf}
+            onClick={() => void handleDownloadCardsPdf()}
+            data-testid="students-cards-pdf-btn"
+            className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {downloadingPdf
+              ? "PDF Hazırlanıyor..."
+              : selectedIds.size > 0
+                ? `Seçili Kart PDF İndir (${selectedIds.size})`
+                : "Seçili / Sınıf Kart PDF İndir"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateForm((prev) => !prev);
+              setErrorMessage(null);
+              setStatusMessage(null);
+            }}
+            data-testid="student-create-toggle"
+            className="rounded px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--brand-bg)",
+              color: "var(--brand-fg)",
+            }}
+          >
+            {showCreateForm ? "Formu Kapat" : "+ Yeni Öğrenci"}
+          </button>
+        </div>
+      </div>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          data-testid="students-error"
+          className="rounded border p-3 text-sm"
+          style={{
+            backgroundColor: "var(--alert-bg)",
+            borderColor: "var(--alert-border)",
+            color: "var(--alert-fg)",
+          }}
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          data-testid="students-status"
+          className="rounded border p-3 text-sm"
+          style={{
+            backgroundColor: "var(--success-bg)",
+            borderColor: "var(--success-border)",
+            color: "var(--success-fg)",
+          }}
+        >
+          {statusMessage}
+        </div>
+      )}
+
+      {issuedBanner && (
+        <div
+          role="status"
+          data-testid="card-issued-banner"
+          className="rounded border p-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+          style={{
+            backgroundColor: "var(--success-bg)",
+            borderColor: "var(--success-border)",
+            color: "var(--success-fg)",
+          }}
+        >
+          <div>
+            <strong>Yeni kart üretildi:</strong> {issuedBanner.studentName} (
+            {issuedBanner.schoolNumber}) • Maskeli Kart:{" "}
+            <code>{issuedBanner.maskedToken}</code> • Tarih:{" "}
+            {formatTurkishDate(issuedBanner.issuedAt)}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={downloadingPdf}
+              onClick={() =>
+                void handleDownloadCardsPdf([issuedBanner.studentId])
+              }
+              data-testid="banner-download-card-pdf-btn"
+              className="rounded border px-3 py-1 text-xs font-bold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--success-border)",
+                color: "var(--text-primary)",
+              }}
+            >
+              Kart PDF İndir
+            </button>
+            <button
+              type="button"
+              onClick={() => setIssuedBanner(null)}
+              className="rounded border px-2 py-1 text-xs cursor-pointer"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              Kapat
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showCreateForm && (
+        <form
+          onSubmit={handleCreateSubmit}
+          aria-label="Yeni Öğrenci Kaydı"
+          className="rounded border p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            borderColor: "var(--border-default)",
+          }}
+        >
+          <div>
+            <label
+              htmlFor="new-student-number"
+              className="block text-xs font-semibold mb-1"
+            >
+              Okul No *
+            </label>
+            <input
+              id="new-student-number"
+              type="text"
+              required
+              maxLength={32}
+              value={newSchoolNumber}
+              onChange={(e) => setNewSchoolNumber(e.target.value)}
+              placeholder="Örn. 2026-101"
+              data-testid="student-school-number-input"
+              className="w-full rounded border px-3 py-1.5 text-sm"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-1">
+            <label
+              htmlFor="new-student-name"
+              className="block text-xs font-semibold mb-1"
+            >
+              Ad Soyad *
+            </label>
+            <input
+              id="new-student-name"
+              type="text"
+              required
+              minLength={2}
+              maxLength={120}
+              value={newFullName}
+              onChange={(e) => setNewFullName(e.target.value)}
+              placeholder="Örn. Ayşe Çelik"
+              data-testid="student-fullname-input"
+              className="w-full rounded border px-3 py-1.5 text-sm"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="new-student-grade"
+              className="block text-xs font-semibold mb-1"
+            >
+              Sınıf *
+            </label>
+            <input
+              id="new-student-grade"
+              type="text"
+              required
+              maxLength={16}
+              value={newGrade}
+              onChange={(e) => setNewGrade(e.target.value)}
+              placeholder="Örn. 10"
+              data-testid="student-grade-input"
+              className="w-full rounded border px-3 py-1.5 text-sm"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="new-student-section"
+              className="block text-xs font-semibold mb-1"
+            >
+              Şube *
+            </label>
+            <input
+              id="new-student-section"
+              type="text"
+              required
+              maxLength={16}
+              value={newSection}
+              onChange={(e) => setNewSection(e.target.value)}
+              placeholder="Örn. A"
+              data-testid="student-section-input"
+              className="w-full rounded border px-3 py-1.5 text-sm"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={creating}
+            data-testid="student-create-submit"
+            className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+            style={{
+              backgroundColor: "var(--brand-bg)",
+              color: "var(--brand-fg)",
+            }}
+          >
+            {creating ? "Kaydediliyor..." : "Öğrenciyi Kaydet"}
+          </button>
+        </form>
+      )}
+
+      {editingStudent && (
+        <form
+          onSubmit={handleEditSubmit}
+          aria-label="Öğrenci Düzenle"
+          data-testid="student-edit-form"
+          className="rounded border p-4 space-y-3"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            borderColor: "var(--border-default)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold">
+              Düzenle: {editingStudent.fullName} ({editingStudent.schoolNumber})
+            </h2>
+            <button
+              type="button"
+              onClick={() => setEditingStudent(null)}
+              className="rounded border px-2.5 py-1 text-xs cursor-pointer"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              Vazgeç
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Okul No *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={32}
+                value={editSchoolNumber}
+                onChange={(e) => setEditSchoolNumber(e.target.value)}
+                data-testid="edit-student-school-number"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Ad Soyad *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={120}
+                value={editFullName}
+                onChange={(e) => setEditFullName(e.target.value)}
+                data-testid="edit-student-fullname"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Sınıf *</label>
+              <input
+                type="text"
+                required
+                maxLength={16}
+                value={editGrade}
+                onChange={(e) => setEditGrade(e.target.value)}
+                data-testid="edit-student-grade"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Şube *</label>
+              <input
+                type="text"
+                required
+                maxLength={16}
+                value={editSection}
+                onChange={(e) => setEditSection(e.target.value)}
+                data-testid="edit-student-section"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editIsActive}
+                onChange={(e) => setEditIsActive(e.target.checked)}
+                data-testid="edit-student-active-checkbox"
+              />
+              <span>Öğrenci kaydı aktif</span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={savingEdit}
+              data-testid="edit-student-save-btn"
+              className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--brand-bg)",
+                color: "var(--brand-fg)",
+              }}
+            >
+              {savingEdit ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <form
+        onSubmit={handleSearchSubmit}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <div className="flex-1 min-w-48">
+          <label
+            htmlFor="students-search-input"
+            className="block text-xs font-semibold mb-1"
+          >
+            Öğrenci Ara
+          </label>
+          <input
+            id="students-search-input"
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Ad soyad veya okul numarası..."
+            data-testid="students-search"
+            className="w-full rounded border px-3 py-1.5 text-sm"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          />
+        </div>
+
+        <div className="w-24">
+          <label
+            htmlFor="students-grade-filter"
+            className="block text-xs font-semibold mb-1"
+          >
+            Sınıf
+          </label>
+          <input
+            id="students-grade-filter"
+            type="text"
+            value={gradeFilter}
+            onChange={(e) => {
+              setPage(1);
+              setGradeFilter(e.target.value);
+            }}
+            placeholder="Tümü"
+            data-testid="students-grade-filter"
+            className="w-full rounded border px-2.5 py-1.5 text-sm"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          />
+        </div>
+
+        <div className="w-24">
+          <label
+            htmlFor="students-section-filter"
+            className="block text-xs font-semibold mb-1"
+          >
+            Şube
+          </label>
+          <input
+            id="students-section-filter"
+            type="text"
+            value={sectionFilter}
+            onChange={(e) => {
+              setPage(1);
+              setSectionFilter(e.target.value);
+            }}
+            placeholder="Tümü"
+            data-testid="students-section-filter"
+            className="w-full rounded border px-2.5 py-1.5 text-sm"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="students-active-filter"
+            className="block text-xs font-semibold mb-1"
+          >
+            Durum
+          </label>
+          <select
+            id="students-active-filter"
+            value={activeFilter}
+            onChange={(e) => {
+              setPage(1);
+              setActiveFilter(e.target.value as ActiveFilter);
+            }}
+            data-testid="students-active-filter"
+            className="rounded border px-2.5 py-1.5 text-sm"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <option value="all">Tümü</option>
+            <option value="true">Aktif</option>
+            <option value="false">Pasif</option>
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          className="rounded border px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
+          style={{
+            backgroundColor: "var(--surface-page)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          Ara
+        </button>
+      </form>
+
+      <div
+        className="overflow-x-auto rounded border"
+        style={{ borderColor: "var(--border-default)" }}
+      >
+        <table
+          data-testid="students-table"
+          className="w-full text-left text-sm border-collapse"
+        >
+          <thead>
+            <tr
+              className="border-b text-xs uppercase"
+              style={{
+                backgroundColor: "var(--surface-subtle)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <th className="px-2 py-2 w-8">
+                <input
+                  type="checkbox"
+                  aria-label="Tüm öğrencileri seç"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAllVisible}
+                />
+              </th>
+              <th className="px-3 py-2 font-bold">Okul No</th>
+              <th className="px-3 py-2 font-bold">Ad Soyad</th>
+              <th className="px-3 py-2 font-bold">Sınıf / Şube</th>
+              <th className="px-3 py-2 font-bold">Aktif Ödünç</th>
+              <th className="px-3 py-2 font-bold">Kart Durumu</th>
+              <th className="px-3 py-2 font-bold text-right">İşlemler</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="px-3 py-5 text-center text-sm"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Öğrenciler yükleniyor...
+                </td>
+              </tr>
+            ) : students.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="px-3 py-5 text-center text-sm"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Kriterlere uygun öğrenci kaydı bulunamadı.
+                </td>
+              </tr>
+            ) : (
+              students.map((student) => {
+                const isBusy = busyStudentId === student.id;
+                const hasActiveCard = student.activeCard !== null;
+                return (
+                  <tr
+                    key={student.id}
+                    className="border-t"
+                    style={{ borderColor: "var(--border-default)" }}
+                  >
+                    <td className="px-2 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`${student.fullName} seç`}
+                        checked={selectedIds.has(student.id)}
+                        onChange={() => toggleSelectStudent(student.id)}
+                      />
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs">
+                      {student.schoolNumber}
+                    </td>
+                    <td className="px-3 py-2 font-semibold">
+                      {student.fullName}
+                      {!student.isActive && (
+                        <span
+                          className="ml-2 rounded px-1.5 py-0.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: "var(--warning-bg)",
+                            color: "var(--warning-fg)",
+                          }}
+                        >
+                          Pasif
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2">
+                      {student.grade}-{student.section}
+                    </td>
+                    <td className="px-3 py-2">{student.activeLoanCount}</td>
+                    <td className="px-3 py-2">
+                      <span
+                        className="rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap"
+                        style={
+                          hasActiveCard
+                            ? {
+                                backgroundColor: "var(--success-bg)",
+                                color: "var(--success-fg)",
+                              }
+                            : {
+                                backgroundColor: "var(--warning-bg)",
+                                color: "var(--warning-fg)",
+                              }
+                        }
+                      >
+                        {hasActiveCard
+                          ? `Aktif Kart (${student.activeCard!.maskedToken})`
+                          : "Kart Yok / İptal"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy || !student.isActive}
+                          onClick={() => void handleIssueCard(student)}
+                          data-testid="issue-card-btn"
+                          className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          style={{
+                            backgroundColor: "var(--surface-page)",
+                            borderColor: "var(--border-default)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          Kart Üret / Yenile
+                        </button>
+
+                        {hasActiveCard && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleRevokeCard(student)}
+                            data-testid="revoke-card-btn"
+                            className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            style={{
+                              backgroundColor: "var(--alert-bg)",
+                              borderColor: "var(--alert-border)",
+                              color: "var(--alert-fg)",
+                            }}
+                          >
+                            Kartı İptal Et
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => openEditPanel(student)}
+                          data-testid="edit-student-btn"
+                          className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          style={{
+                            backgroundColor: "var(--surface-page)",
+                            borderColor: "var(--border-default)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          Düzenle / Pasife Al
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span style={{ color: "var(--text-secondary)" }}>
+          Toplam {total} öğrenci • Sayfa {page} / {Math.max(1, totalPages)}
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1 || loading}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="rounded border px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            Önceki
+          </button>
+          <button
+            type="button"
+            disabled={page >= totalPages || loading}
+            onClick={() => setPage((p) => p + 1)}
+            className="rounded border px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            Sonraki
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
