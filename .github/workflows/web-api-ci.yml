@@ -6,6 +6,10 @@ on:
       - "apps/farabi-api/**"
       - "apps/farabi-web/**"
       - "packages/**"
+      - "database/**"
+      - "tests/e2e/**"
+      - "playwright.config.ts"
+      - "tsconfig.e2e.json"
       - "skills/**"
       - "scripts/**"
       - "eslint.config.mjs"
@@ -27,9 +31,25 @@ concurrency:
 
 jobs:
   lint-typecheck-test-build:
-    name: Skills, Lint, Typecheck, Test & Build
+    name: Skills, Lint, Typecheck, Integration, Build & E2E
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: farabi
+          POSTGRES_PASSWORD: farabi_ci_pass
+          POSTGRES_DB: farabi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U farabi -d farabi_test"
+          --health-interval=3s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://farabi:farabi_ci_pass@127.0.0.1:5432/farabi_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -58,5 +78,30 @@ jobs:
       - name: Run shared package unit tests
         run: pnpm --filter @farabi/shared test
 
-      - name: Build all workspaces
+      - name: Apply PostgreSQL 16 migrations and synthetic seed
+        run: |
+          for migration in $(LC_ALL=C printf '%s\n' database/migrations/*.sql | sort); do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          pnpm --filter @farabi/api db:seed
+
+      - name: Run Fastify API PostgreSQL 16 integration tests
+        run: pnpm --filter @farabi/api test
+
+      - name: Build all workspaces (@farabi/web production bundle)
         run: pnpm -r --if-present build
+
+      - name: Install Playwright Chromium browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright Chromium E2E smoke test (API + Web preview)
+        run: pnpm run test:e2e
+
+      - name: Upload Playwright HTML report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore

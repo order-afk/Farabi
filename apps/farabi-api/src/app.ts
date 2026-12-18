@@ -1,0 +1,194 @@
+import cookie from "@fastify/cookie";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import type pg from "pg";
+import { ZodError } from "zod";
+import {
+  loadConfig,
+  LOGGER_REDACT_PATHS,
+  type ApiConfig,
+} from "./config";
+import {
+  createDbClient,
+  sql,
+  type FarabiDatabase,
+} from "./db/index";
+import {
+  AppError,
+  formatErrorEnvelope,
+  zodErrorToAppError,
+} from "./errors";
+import { registerAuthRoutes } from "./modules/auth/routes";
+import { createAuthGuards } from "./plugins/auth-guard";
+
+export interface BuildAppOptions {
+  config?: ApiConfig;
+  db?: FarabiDatabase;
+  pool?: pg.Pool;
+  logger?: boolean;
+}
+
+export async function buildApp(
+  opts: BuildAppOptions = {},
+): Promise<FastifyInstance> {
+  const config = opts.config ?? loadConfig();
+
+  const ownsPool = !opts.db;
+  let pool: pg.Pool | undefined = opts.pool;
+  let db: FarabiDatabase;
+
+  if (opts.db) {
+    db = opts.db;
+  } else {
+    const client = createDbClient(config.databaseUrl);
+    db = client.db;
+    pool = client.pool;
+  }
+
+  const enableLogger = opts.logger ?? config.nodeEnv !== "test";
+
+  const app = Fastify({
+    trustProxy: config.trustProxy,
+    logger: enableLogger
+      ? {
+          level: config.nodeEnv === "development" ? "debug" : "info",
+          redact: {
+            paths: [...LOGGER_REDACT_PATHS],
+            censor: "[REDACTED]",
+          },
+        }
+      : false,
+  });
+
+  if (ownsPool && pool) {
+    const ownedPool = pool;
+    app.addHook("onClose", async () => {
+      await ownedPool.end();
+    });
+  }
+
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+  });
+
+  const allowedOrigins = new Set(config.corsOrigins);
+  await app.register(cors, {
+    credentials: true,
+    origin(origin, cb) {
+      // Allow non-browser / same-origin requests with no Origin header.
+      if (!origin || allowedOrigins.has(origin)) {
+        cb(null, true);
+        return;
+      }
+      cb(
+        new AppError(
+          403,
+          "CORS_ORIGIN_DENIED",
+          "Bu kaynak adresinden API erişimine izin verilmiyor.",
+        ),
+        false,
+      );
+    },
+  });
+
+  await app.register(cookie);
+
+  await app.register(rateLimit, {
+    global: false,
+  });
+
+  app.setNotFoundHandler((_req, reply) => {
+    return reply
+      .code(404)
+      .send(
+        formatErrorEnvelope("NOT_FOUND", "İstenen API uç noktası bulunamadı."),
+      );
+  });
+
+  app.setErrorHandler((err: FastifyError | Error, req, reply) => {
+    if (err instanceof AppError) {
+      return reply
+        .code(err.statusCode)
+        .send(formatErrorEnvelope(err.code, err.message, err.details));
+    }
+
+    if (err instanceof ZodError) {
+      const appErr = zodErrorToAppError(err);
+      return reply
+        .code(appErr.statusCode)
+        .send(formatErrorEnvelope(appErr.code, appErr.message, appErr.details));
+    }
+
+    const statusCode =
+      "statusCode" in err && typeof err.statusCode === "number"
+        ? err.statusCode
+        : 500;
+
+    if (statusCode === 429) {
+      return reply
+        .code(429)
+        .send(
+          formatErrorEnvelope(
+            "RATE_LIMITED",
+            "Çok fazla deneme yapıldı. Lütfen kısa bir süre bekleyip tekrar deneyin.",
+          ),
+        );
+    }
+
+    if (statusCode >= 400 && statusCode < 500) {
+      return reply
+        .code(statusCode)
+        .send(
+          formatErrorEnvelope(
+            "BAD_REQUEST",
+            "Geçersiz istek gönderildi. Lütfen girdiğiniz bilgileri kontrol edin.",
+          ),
+        );
+    }
+
+    req.log.error({ err }, "Unhandled API error");
+    return reply
+      .code(500)
+      .send(
+        formatErrorEnvelope(
+          "INTERNAL_SERVER_ERROR",
+          "Sunucu tarafında beklenmeyen bir hata oluştu.",
+        ),
+      );
+  });
+
+  app.get("/health", async (req, reply) => {
+    try {
+      await db.execute(sql`SELECT 1`);
+      return reply.code(200).send({ status: "ok", db: "up" });
+    } catch (err) {
+      req.log.error({ err }, "PostgreSQL health check failed");
+      return reply.code(503).send({ status: "degraded", db: "down" });
+    }
+  });
+
+  const guards = createAuthGuards({ db, config });
+
+  await registerAuthRoutes(app, { db, config, guards });
+
+  app.get(
+    "/api/v1/admin/ping",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      return reply.code(200).send({
+        status: "ok",
+        schoolId: req.auth?.schoolId,
+        role: req.auth?.role,
+      });
+    },
+  );
+
+  return app;
+}

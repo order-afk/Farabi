@@ -21,13 +21,13 @@ import {
   type LibraryUnitType,
   type UserRole,
 } from "../../apps/farabi-api/src/db/index";
+import { hashPassword } from "../../apps/farabi-api/src/modules/auth/crypto";
 
 /**
- * Non-authentic Argon2id-formatted placeholder string for local development seed records.
- * Commit 3 authentication services must replace or reject this placeholder until real Argon2id hashes are set.
+ * Synthetic development-only fallback password for local/CI testing.
+ * Never execute this seed script against a production environment.
  */
-const DEV_ONLY_PLACEHOLDER_PASSWORD_HASH =
-  "$argon2id$v=19$m=65536,t=3,p=4$DEVONLYSYNTHETICSALT00$DEVONLYPLACEHOLDERHASHNOTVALIDFORLOGIN00000";
+const SYNTHETIC_DEV_FALLBACK_PASSWORD = "FarabiDev2026!";
 
 const PILOT_SCHOOL = {
   code: "DZC-FARABI-AL",
@@ -41,7 +41,7 @@ const PILOT_UNITS: ReadonlyArray<{ name: string; unitType: LibraryUnitType }> = 
   { name: "Depo", unitType: "storage" },
 ];
 
-const SYNTHETIC_STAFF: ReadonlyArray<{
+const SYNTHETIC_ACCOUNTS: ReadonlyArray<{
   username: string;
   email: string | null;
   fullName: string;
@@ -65,6 +65,12 @@ const SYNTHETIC_STAFF: ReadonlyArray<{
     fullName: "Sentetik Nöbetçi Öğrenci (Demo)",
     role: "student_assistant",
   },
+  {
+    username: "synthetic.student",
+    email: null,
+    fullName: "SentetikÖğrenciBir DenemeAlfa (Demo)",
+    role: "student",
+  },
 ];
 
 const SYNTHETIC_STUDENTS: ReadonlyArray<{
@@ -74,6 +80,7 @@ const SYNTHETIC_STUDENTS: ReadonlyArray<{
   grade: string;
   section: string;
   cardToken: string;
+  linkedUsername?: string;
 }> = [
   {
     schoolNumber: "SYN-0901",
@@ -82,6 +89,7 @@ const SYNTHETIC_STUDENTS: ReadonlyArray<{
     grade: "9",
     section: "A",
     cardToken: "frb_card_synthetic_pilot_card_0001_alfa",
+    linkedUsername: "synthetic.student",
   },
   {
     schoolNumber: "SYN-1002",
@@ -189,6 +197,12 @@ function validateSyntheticSeedBarcodes(): void {
 }
 
 export async function runPilotSeed(): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Refusing to execute synthetic development seed when NODE_ENV=production.",
+    );
+  }
+
   validateSyntheticSeedBarcodes();
 
   const connectionString = process.env.DATABASE_URL?.trim();
@@ -197,6 +211,13 @@ export async function runPilotSeed(): Promise<void> {
       "DATABASE_URL environment variable is required to run the pilot seed.",
     );
   }
+
+  const rawSeedPassword =
+    process.env.SEED_DEFAULT_PASSWORD &&
+    process.env.SEED_DEFAULT_PASSWORD.length > 0
+      ? process.env.SEED_DEFAULT_PASSWORD
+      : SYNTHETIC_DEV_FALLBACK_PASSWORD;
+  const syntheticPasswordHash = await hashPassword(rawSeedPassword);
 
   const { pool, db } = createDbClient(connectionString);
 
@@ -255,14 +276,15 @@ export async function runPilotSeed(): Promise<void> {
         unitIdsByName.set(unit.name, upsertedUnit.id);
       }
 
-      // 3. Upsert synthetic staff accounts and school memberships
-      for (const account of SYNTHETIC_STAFF) {
+      // 3. Upsert synthetic accounts (dev-only Argon2id hashes) and school memberships
+      const userIdsByUsername = new Map<string, string>();
+      for (const account of SYNTHETIC_ACCOUNTS) {
         const [user] = await tx
           .insert(users)
           .values({
             username: account.username,
             email: account.email,
-            passwordHash: DEV_ONLY_PLACEHOLDER_PASSWORD_HASH,
+            passwordHash: syntheticPasswordHash,
             fullName: account.fullName,
             isActive: true,
           })
@@ -270,6 +292,7 @@ export async function runPilotSeed(): Promise<void> {
             target: users.username,
             set: {
               email: account.email,
+              passwordHash: syntheticPasswordHash,
               fullName: account.fullName,
               isActive: true,
               updatedAt: new Date(),
@@ -280,6 +303,7 @@ export async function runPilotSeed(): Promise<void> {
         if (!user) {
           throw new Error(`Failed to upsert synthetic user: ${account.username}`);
         }
+        userIdsByUsername.set(account.username, user.id);
 
         await tx
           .insert(memberships)
@@ -301,10 +325,15 @@ export async function runPilotSeed(): Promise<void> {
 
       // 4. Upsert synthetic students and active revocable library cards
       for (const studentSpec of SYNTHETIC_STUDENTS) {
+        const linkedUserId = studentSpec.linkedUsername
+          ? (userIdsByUsername.get(studentSpec.linkedUsername) ?? null)
+          : null;
+
         const [student] = await tx
           .insert(students)
           .values({
             schoolId: school.id,
+            userId: linkedUserId,
             schoolNumber: studentSpec.schoolNumber,
             firstName: studentSpec.firstName,
             lastName: studentSpec.lastName,
@@ -315,6 +344,7 @@ export async function runPilotSeed(): Promise<void> {
           .onConflictDoUpdate({
             target: [students.schoolId, students.schoolNumber],
             set: {
+              userId: linkedUserId,
               firstName: studentSpec.firstName,
               lastName: studentSpec.lastName,
               grade: studentSpec.grade,

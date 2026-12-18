@@ -6,6 +6,9 @@ export default tseslint.config(
     ignores: [
       "**/dist/**",
       "**/node_modules/**",
+      "playwright-report/**",
+      "test-results/**",
+      "blob-report/**",
       "database/migrations/**",
       ".github/**",
       ".claude/**",
