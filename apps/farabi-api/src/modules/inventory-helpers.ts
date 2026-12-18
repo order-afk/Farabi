@@ -1,0 +1,237 @@
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { CopyDetailDto, MaterialSummaryDto } from "@farabi/shared";
+import {
+  auditLogs,
+  catalogRecords,
+  copies,
+  libraryUnits,
+  schoolMaterials,
+  type FarabiDatabase,
+} from "../db/index";
+import { AppError } from "../errors";
+
+const uuidSchema = z.string().uuid();
+
+export type DbOrTx = Pick<
+  FarabiDatabase,
+  "select" | "insert" | "update" | "delete" | "execute"
+>;
+
+export function parseUuidParam(raw: string, entityLabelTr: string): string {
+  const parsed = uuidSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      `Geçersiz ${entityLabelTr} kimliği.`,
+    );
+  }
+  return parsed.data;
+}
+
+export function isPgUniqueViolation(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) {
+    return false;
+  }
+  if ("code" in err && err.code === "23505") {
+    return true;
+  }
+  if (
+    "cause" in err &&
+    typeof err.cause === "object" &&
+    err.cause !== null &&
+    "code" in err.cause &&
+    err.cause.code === "23505"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function escapeIlikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+export async function writeAuditLog(
+  tx: DbOrTx,
+  entry: {
+    schoolId: string;
+    actorUserId: string;
+    action: string;
+    entityType: string;
+    entityId?: string;
+    metadataJson?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await tx.insert(auditLogs).values({
+    schoolId: entry.schoolId,
+    actorUserId: entry.actorUserId,
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId ?? null,
+    metadataJson: entry.metadataJson ?? {},
+  });
+}
+
+export interface CopyCounts {
+  totalCopies: number;
+  availableCopies: number;
+  loanedCopies: number;
+}
+
+/**
+ * Aggregates active (non-deleted) copy counts per schoolMaterialId, strictly scoped to schoolId.
+ */
+export async function getCopyCountsByMaterialIds(
+  db: DbOrTx,
+  schoolId: string,
+  schoolMaterialIds: readonly string[],
+): Promise<Map<string, CopyCounts>> {
+  const countsMap = new Map<string, CopyCounts>();
+  if (schoolMaterialIds.length === 0) {
+    return countsMap;
+  }
+
+  const rows = await db
+    .select({
+      schoolMaterialId: copies.schoolMaterialId,
+      totalCopies: sql<number>`count(*)::int`,
+      availableCopies: sql<number>`count(*) filter (where ${copies.loanStatus} = 'available')::int`,
+      loanedCopies: sql<number>`count(*) filter (where ${copies.loanStatus} = 'loaned')::int`,
+    })
+    .from(copies)
+    .where(
+      and(
+        eq(copies.schoolId, schoolId),
+        inArray(copies.schoolMaterialId, [...schoolMaterialIds]),
+        isNull(copies.deletedAt),
+      ),
+    )
+    .groupBy(copies.schoolMaterialId);
+
+  for (const row of rows) {
+    countsMap.set(row.schoolMaterialId, {
+      totalCopies: Number(row.totalCopies ?? 0),
+      availableCopies: Number(row.availableCopies ?? 0),
+      loanedCopies: Number(row.loanedCopies ?? 0),
+    });
+  }
+
+  return countsMap;
+}
+
+export interface MaterialJoinedRow {
+  schoolMaterialId: string;
+  catalogRecordId: string;
+  isbn: string | null;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  publicationYear: number | null;
+  editionNumber: number | null;
+  deweyCode: string | null;
+  materialType: MaterialSummaryDto["materialType"];
+  language: string;
+  isLoanable: boolean;
+  createdAt: Date;
+}
+
+export function mapMaterialSummaryDto(
+  row: MaterialJoinedRow,
+  counts?: CopyCounts,
+): MaterialSummaryDto {
+  return {
+    schoolMaterialId: row.schoolMaterialId,
+    catalogRecordId: row.catalogRecordId,
+    isbn: row.isbn,
+    title: row.title,
+    author: row.author,
+    publisher: row.publisher,
+    publicationYear: row.publicationYear,
+    editionNumber: row.editionNumber,
+    deweyCode: row.deweyCode,
+    materialType: row.materialType,
+    language: row.language,
+    isLoanable: row.isLoanable,
+    totalCopies: counts?.totalCopies ?? 0,
+    availableCopies: counts?.availableCopies ?? 0,
+    loanedCopies: counts?.loanedCopies ?? 0,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export interface CopyJoinedRow {
+  id: string;
+  schoolMaterialId: string;
+  unitId: string;
+  unitName: string;
+  assetNumber: string;
+  loanStatus: CopyDetailDto["loanStatus"];
+  condition: CopyDetailDto["condition"];
+  notes: string | null;
+  materialTitle: string;
+  materialAuthor: string | null;
+  materialIsbn: string | null;
+  materialType: CopyDetailDto["materialType"];
+  isLoanable: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export function mapCopyDetailDto(row: CopyJoinedRow): CopyDetailDto {
+  return {
+    id: row.id,
+    schoolMaterialId: row.schoolMaterialId,
+    unitId: row.unitId,
+    unitName: row.unitName,
+    assetNumber: row.assetNumber,
+    loanStatus: row.loanStatus,
+    condition: row.condition,
+    notes: row.notes,
+    materialTitle: row.materialTitle,
+    materialAuthor: row.materialAuthor,
+    materialIsbn: row.materialIsbn,
+    materialType: row.materialType,
+    isLoanable: row.isLoanable,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+  };
+}
+
+export const COPY_DETAIL_SELECT_FIELDS = {
+  id: copies.id,
+  schoolMaterialId: copies.schoolMaterialId,
+  unitId: copies.unitId,
+  unitName: libraryUnits.name,
+  assetNumber: copies.assetNumber,
+  loanStatus: copies.loanStatus,
+  condition: copies.condition,
+  notes: copies.notes,
+  materialTitle: catalogRecords.title,
+  materialAuthor: catalogRecords.author,
+  materialIsbn: catalogRecords.isbn,
+  materialType: catalogRecords.materialType,
+  isLoanable: schoolMaterials.isLoanable,
+  createdAt: copies.createdAt,
+  updatedAt: copies.updatedAt,
+  deletedAt: copies.deletedAt,
+} as const;
+
+export const MATERIAL_SUMMARY_SELECT_FIELDS = {
+  schoolMaterialId: schoolMaterials.id,
+  catalogRecordId: catalogRecords.id,
+  isbn: catalogRecords.isbn,
+  title: catalogRecords.title,
+  author: catalogRecords.author,
+  publisher: catalogRecords.publisher,
+  publicationYear: catalogRecords.publicationYear,
+  editionNumber: catalogRecords.editionNumber,
+  deweyCode: catalogRecords.deweyCode,
+  materialType: catalogRecords.materialType,
+  language: catalogRecords.language,
+  isLoanable: schoolMaterials.isLoanable,
+  createdAt: schoolMaterials.createdAt,
+} as const;
