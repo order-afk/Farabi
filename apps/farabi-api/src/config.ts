@@ -74,6 +74,9 @@ const envSchema = z.object({
   AUTH_RATE_LIMIT_WINDOW_MS: parsePositiveIntegerString("AUTH_RATE_LIMIT_WINDOW_MS")
     .refine((n) => n >= 100, "AUTH_RATE_LIMIT_WINDOW_MS must be >= 100.")
     .optional(),
+}).refine((d) => d.JWT_ACCESS_SECRET !== d.JWT_REFRESH_SECRET, {
+  message: "JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be distinct",
+  path: ["JWT_REFRESH_SECRET"],
 });
 
 export interface ApiConfig {

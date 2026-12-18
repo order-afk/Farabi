@@ -55,6 +55,19 @@ describe("config validation (fail-fast)", () => {
       }),
     ).toThrow(/JWT_ACCESS_SECRET/);
   });
+
+  it("throws when JWT_ACCESS_SECRET and JWT_REFRESH_SECRET are identical", () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "test",
+        DATABASE_URL: "postgres://localhost:5432/farabi",
+        JWT_ACCESS_SECRET: TEST_ACCESS_SECRET,
+        JWT_REFRESH_SECRET: TEST_ACCESS_SECRET,
+        CORS_ORIGINS: "http://localhost:5173",
+        API_PORT: "3000",
+      }),
+    ).toThrow(/JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be distinct/);
+  });
 });
 
 describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
@@ -414,5 +427,48 @@ describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
       },
     });
     expect(assistantPing.statusCode).toBe(403);
+  });
+
+  it("does not force Secure cookie from spoofed x-forwarded-proto when trustProxy is false", async () => {
+    const prodConfig = loadConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: config.databaseUrl,
+      JWT_ACCESS_SECRET: TEST_ACCESS_SECRET,
+      JWT_REFRESH_SECRET: TEST_REFRESH_SECRET,
+      CORS_ORIGINS: "http://localhost:5173",
+      API_PORT: "3000",
+      TRUST_PROXY: "false",
+      AUTH_RATE_LIMIT_MAX: "100",
+      AUTH_RATE_LIMIT_WINDOW_MS: "60000",
+    });
+
+    const prodApp = await buildApp({
+      config: prodConfig,
+      db,
+      pool,
+      logger: false,
+    });
+
+    try {
+      const loginRes = await prodApp.inject({
+        method: "POST",
+        url: "/api/v1/auth/login",
+        headers: {
+          "x-forwarded-proto": "https",
+        },
+        payload: {
+          username: "synthetic.librarian",
+          password: SEED_PASSWORD,
+        },
+      });
+
+      expect(loginRes.statusCode).toBe(200);
+      const { rawHeader } = extractRefreshCookieValue(
+        loginRes.headers["set-cookie"],
+      );
+      expect(rawHeader).not.toContain("Secure");
+    } finally {
+      await prodApp.close();
+    }
   });
 });

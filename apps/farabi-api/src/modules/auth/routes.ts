@@ -34,12 +34,7 @@ function shouldUseSecureCookie(req: FastifyRequest, config: ApiConfig): boolean 
   if (config.cookieSecure !== undefined) {
     return config.cookieSecure;
   }
-  const forwardedProto = req.headers["x-forwarded-proto"];
-  const isHttps =
-    req.protocol === "https" ||
-    forwardedProto === "https" ||
-    (Array.isArray(forwardedProto) && forwardedProto[0] === "https");
-  return config.nodeEnv === "production" && isHttps;
+  return config.nodeEnv === "production" && req.protocol === "https";
 }
 
 function buildRefreshCookieOptions(
