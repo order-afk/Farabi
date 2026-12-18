@@ -33,15 +33,7 @@ export function sanitizeExcelFormulaCell(value: string): string {
   if (value.length === 0) {
     return value;
   }
-  const first = value.charAt(0);
-  if (
-    first === "=" ||
-    first === "+" ||
-    first === "-" ||
-    first === "@" ||
-    first === "\t" ||
-    first === "\r"
-  ) {
+  if (/^[\t\r]|^\s*[=+\-@]/.test(value)) {
     return `'${value}`;
   }
   return value;

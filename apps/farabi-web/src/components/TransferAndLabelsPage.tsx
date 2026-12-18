@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   LABEL_PDF_LAYOUTS,
   LABEL_PDF_LAYOUT_LABELS_TR,
@@ -91,7 +91,12 @@ export default function TransferAndLabelsPage() {
     }
   };
 
+  const commitInFlightRef = useRef(false);
+
   const handleCommit = async () => {
+    if (commitInFlightRef.current) {
+      return;
+    }
     if (!preview) {
       return;
     }
@@ -116,6 +121,7 @@ export default function TransferAndLabelsPage() {
       return;
     }
 
+    commitInFlightRef.current = true;
     setCommitLoading(true);
     setImportError(null);
     setCommitResult(null);
@@ -131,6 +137,7 @@ export default function TransferAndLabelsPage() {
     } catch (err) {
       setImportError(formatApiError(err, "İçe aktarım işlemi başarısız oldu."));
     } finally {
+      commitInFlightRef.current = false;
       setCommitLoading(false);
     }
   };

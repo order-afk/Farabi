@@ -21,6 +21,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { hashPassword } from "../auth/crypto";
+import { sanitizeExcelFormulaCell } from "../meb-transfer/service";
 
 const TEST_ACCESS_SECRET = "test-jwt-access-secret-minimum-32-characters!!";
 const TEST_REFRESH_SECRET = "test-jwt-refresh-secret-minimum-32-characters!!";
@@ -509,6 +510,8 @@ describe("MEB 6-Column Excel Bridge & Offline Label PDF Integration (PostgreSQL 
     expect(formulaRow).toBeDefined();
     expect(String(formulaRow![2])).toBe(`'${formulaTitle}`);
     expect(String(formulaRow![4])).toBe("'+Yayınevi");
+    expect(sanitizeExcelFormulaCell(" =1+1")).toBe("' =1+1");
+    expect(sanitizeExcelFormulaCell("\n+1+1")).toBe("'\n+1+1");
 
     // 4. Generate Turkish UTF-8 Barcode & Spine Label PDF for School A material
     const pdfRes = await app.inject({

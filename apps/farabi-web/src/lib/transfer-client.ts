@@ -56,17 +56,15 @@ export async function previewMebExcel(
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await authorizedFetch("/api/v1/meb/import/preview", {
-    method: "POST",
-    body: formData,
-  });
-
-  if (!res.ok) {
-    throw await extractError(res, "Excel önizlemesi oluşturulamadı.");
-  }
-
-  const json: unknown = await res.json();
-  return mebImportPreviewResponseSchema.parse(json);
+  return requestJson(
+    "/api/v1/meb/import/preview",
+    mebImportPreviewResponseSchema,
+    "Excel önizlemesi oluşturulamadı.",
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
 }
 
 export function commitMebExcelImport(
