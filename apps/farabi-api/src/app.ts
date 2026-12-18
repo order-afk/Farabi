@@ -23,7 +23,9 @@ import {
 import { registerAuthRoutes } from "./modules/auth/routes";
 import { registerBarcodeRoutes } from "./modules/barcode/routes";
 import { registerCatalogRoutes } from "./modules/catalog/routes";
+import { registerCirculationRoutes } from "./modules/circulation/routes";
 import { registerCopyRoutes } from "./modules/copies/routes";
+import { registerReservationRoutes } from "./modules/reservations/routes";
 import { registerUnitRoutes } from "./modules/units/routes";
 import { createAuthGuards } from "./plugins/auth-guard";
 
@@ -180,6 +182,8 @@ export async function buildApp(
   await registerCatalogRoutes(app, { db, guards });
   await registerCopyRoutes(app, { db, guards });
   await registerBarcodeRoutes(app, { db, guards });
+  await registerCirculationRoutes(app, { db, guards });
+  await registerReservationRoutes(app, { db, guards });
 
   app.get(
     "/api/v1/admin/ping",
