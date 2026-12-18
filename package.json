@@ -24,7 +24,7 @@
   "devDependencies": {
     "@eslint/js": "^9",
     "@playwright/test": "^1.66.0",
-    "@types/node": "^22.13.4",
+    "@types/node": "^26.6.12",
     "eslint": "^9",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8"
