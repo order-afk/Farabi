@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { buildApp } from "../../app";
@@ -217,7 +217,13 @@ describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
     const recentLogs = await db
       .select()
       .from(auditLogs)
-      .where(eq(auditLogs.actorUserId, body.user.id))
+      .where(
+        and(
+          eq(auditLogs.schoolId, body.user.schoolId),
+          eq(auditLogs.actorUserId, body.user.id),
+          eq(auditLogs.action, "AUTH_LOGIN"),
+        ),
+      )
       .orderBy(desc(auditLogs.createdAt))
       .limit(1);
     expect(recentLogs[0]?.action).toBe("AUTH_LOGIN");
@@ -293,7 +299,13 @@ describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
     const logs = await db
       .select()
       .from(auditLogs)
-      .where(eq(auditLogs.actorUserId, loginUser.id))
+      .where(
+        and(
+          eq(auditLogs.schoolId, loginUser.schoolId),
+          eq(auditLogs.actorUserId, loginUser.id),
+          eq(auditLogs.action, "AUTH_REFRESH_REUSE_DETECTED"),
+        ),
+      )
       .orderBy(desc(auditLogs.createdAt))
       .limit(1);
     expect(logs[0]?.action).toBe("AUTH_REFRESH_REUSE_DETECTED");
@@ -319,7 +331,9 @@ describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
       },
     });
     expect(loginRes.statusCode).toBe(200);
-    const adminUser = (loginRes.json() as { user: { id: string } }).user;
+    const adminUser = (
+      loginRes.json() as { user: { id: string; schoolId: string } }
+    ).user;
     const refreshCookie = extractRefreshCookieValue(
       loginRes.headers["set-cookie"],
     ).value;
@@ -336,7 +350,13 @@ describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
     const logs = await db
       .select()
       .from(auditLogs)
-      .where(eq(auditLogs.actorUserId, adminUser.id))
+      .where(
+        and(
+          eq(auditLogs.schoolId, adminUser.schoolId),
+          eq(auditLogs.actorUserId, adminUser.id),
+          eq(auditLogs.action, "AUTH_LOGOUT"),
+        ),
+      )
       .orderBy(desc(auditLogs.createdAt))
       .limit(1);
     expect(logs[0]?.action).toBe("AUTH_LOGOUT");
