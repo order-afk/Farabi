@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import {
   USER_ROLE_LABELS_TR,
   type AuthUser,
   type UserRole,
 } from "@farabi/shared";
+import { BarcodeLookupBar } from "./BarcodeLookupBar";
 import { ThemeToggle } from "./ThemeToggle";
+
+const CatalogPage = lazy(() => import("./CatalogPage"));
+const MaterialDetailPage = lazy(() => import("./MaterialDetailPage"));
+const UnitsPage = lazy(() => import("./UnitsPage"));
 
 interface AppShellProps {
   user: AuthUser;
@@ -17,9 +22,15 @@ const DESK_ROLES: ReadonlySet<UserRole> = new Set([
   "student_assistant",
 ]);
 
+const MUTATION_ROLES: ReadonlySet<UserRole> = new Set([
+  "school_admin",
+  "librarian",
+]);
+
 const LIBRARIAN_NAV_ITEMS = [
   { id: "desk", label: "Ödünç / İade Masası" },
   { id: "catalog", label: "Katalog ve Nüshalar" },
+  { id: "units", label: "Kütüphane Birimleri" },
   { id: "students", label: "Öğrenciler ve Kartlar" },
   { id: "inventory", label: "Sayım ve Raporlar" },
 ] as const;
@@ -41,8 +52,12 @@ function formatTurkishToday(): string {
 
 export function AppShell({ user, onLogout }: AppShellProps) {
   const isLibrarianMode = DESK_ROLES.has(user.role);
+  const canMutateInventory = MUTATION_ROLES.has(user.role);
   const navItems = isLibrarianMode ? LIBRARIAN_NAV_ITEMS : STUDENT_NAV_ITEMS;
   const [activeSection, setActiveSection] = useState<string>(navItems[0].id);
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(
+    null,
+  );
   const [loggingOut, setLoggingOut] = useState(false);
 
   const roleLabel = USER_ROLE_LABELS_TR[user.role];
@@ -54,6 +69,63 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     } finally {
       setLoggingOut(false);
     }
+  };
+
+  const handleOpenMaterial = (schoolMaterialId: string) => {
+    setSelectedMaterialId(schoolMaterialId);
+    setActiveSection(isLibrarianMode ? "catalog" : "browse");
+  };
+
+  const handleNavClick = (sectionId: string) => {
+    setActiveSection(sectionId);
+    setSelectedMaterialId(null);
+  };
+
+  const renderMainContent = () => {
+    if (selectedMaterialId) {
+      return (
+        <MaterialDetailPage
+          schoolMaterialId={selectedMaterialId}
+          isDeskRole={isLibrarianMode}
+          canMutate={canMutateInventory}
+          onBack={() => setSelectedMaterialId(null)}
+        />
+      );
+    }
+
+    if (activeSection === "catalog" || activeSection === "browse") {
+      return (
+        <CatalogPage
+          canMutate={canMutateInventory}
+          onSelectMaterial={handleOpenMaterial}
+        />
+      );
+    }
+
+    if (activeSection === "units" && isLibrarianMode) {
+      return <UnitsPage canMutate={canMutateInventory} />;
+    }
+
+    return (
+      <div>
+        <h1 className="text-lg font-bold mb-2">
+          {navItems.find((item) => item.id === activeSection)?.label}
+        </h1>
+        {isLibrarianMode ? (
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            Klavye ve barkod okuyucu öncelikli banko ekranı hazırdır. Yukarıdaki
+            Hızlı Barkod Sorgu alanından ISBN, demirbaş kodu veya öğrenci kartı
+            okutabilir; sol menüden Katalog ve Nüshalar veya Kütüphane Birimleri
+            ekranlarına geçebilirsiniz.
+          </p>
+        ) : (
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            Bu modül bir sonraki sürümde aktif edilecektir. Katalog Tarama
+            sekmesinden okul kütüphanesindeki kitapları inceleyebilirsiniz.
+          </p>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -152,7 +224,8 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => setActiveSection(item.id)}
+                    onClick={() => handleNavClick(item.id)}
+                    data-testid={`nav-${item.id}`}
                     aria-current={selected ? "page" : undefined}
                     className="w-full text-left rounded px-3 py-2 text-sm font-medium cursor-pointer"
                     style={
@@ -182,21 +255,19 @@ export function AppShell({ user, onLogout }: AppShellProps) {
             borderColor: "var(--border-default)",
           }}
         >
-          <h1 className="text-lg font-bold mb-2">
-            {navItems.find((item) => item.id === activeSection)?.label}
-          </h1>
-          {isLibrarianMode ? (
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Klavye ve barkod okuyucu öncelikli banko ekranı hazırdır. Öğrenci
-              kartı ve demirbaş barkodu ile hızlı ödünç/iade modülü bir sonraki
-              iterasyonda bu alana bağlanacaktır.
-            </p>
-          ) : (
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Okul kütüphanesi katalog tarama, aktif ödünç takibi ve dijital
-              kütüphane kartı görünümü bu alanda yer alacaktır.
-            </p>
+          {isLibrarianMode && (
+            <BarcodeLookupBar onOpenMaterial={handleOpenMaterial} />
           )}
+
+          <Suspense
+            fallback={
+              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                Ekran yükleniyor...
+              </p>
+            }
+          >
+            {renderMainContent()}
+          </Suspense>
         </main>
       </div>
     </div>

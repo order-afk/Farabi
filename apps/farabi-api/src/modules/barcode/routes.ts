@@ -1,0 +1,196 @@
+import { and, asc, eq, isNull } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import {
+  barcodeLookupQuerySchema,
+  parseBarcode,
+  type BarcodeLookupResponse,
+} from "@farabi/shared";
+import {
+  catalogRecords,
+  copies,
+  libraryCards,
+  libraryUnits,
+  schoolMaterials,
+  students,
+  type FarabiDatabase,
+} from "../../db/index";
+import { AppError } from "../../errors";
+import type { createAuthGuards } from "../../plugins/auth-guard";
+import {
+  COPY_DETAIL_SELECT_FIELDS,
+  MATERIAL_SUMMARY_SELECT_FIELDS,
+  getCopyCountsByMaterialIds,
+  mapCopyDetailDto,
+  mapMaterialSummaryDto,
+} from "../inventory-helpers";
+
+interface RegisterBarcodeRoutesDeps {
+  db: FarabiDatabase;
+  guards: ReturnType<typeof createAuthGuards>;
+}
+
+function formatUnknownBarcodeMessage(reason: string): string {
+  if (reason === "INVALID_ISBN13_CHECKSUM") {
+    return "Geçersiz ISBN-13 kontrol basamağı. Lütfen barkodu tekrar okutun.";
+  }
+  return reason;
+}
+
+export async function registerBarcodeRoutes(
+  app: FastifyInstance,
+  deps: RegisterBarcodeRoutesDeps,
+): Promise<void> {
+  const { db, guards } = deps;
+
+  app.get(
+    "/api/v1/barcode/lookup",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian", "student_assistant"]),
+      ],
+    },
+    async (req, reply) => {
+      const query = barcodeLookupQuerySchema.parse(req.query);
+      const schoolId = req.auth!.schoolId;
+      const parsed = parseBarcode(query.code);
+
+      if (parsed.kind === "ISBN_13") {
+        const materialRows = await db
+          .select(MATERIAL_SUMMARY_SELECT_FIELDS)
+          .from(schoolMaterials)
+          .innerJoin(
+            catalogRecords,
+            eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+          )
+          .where(
+            and(
+              eq(schoolMaterials.schoolId, schoolId),
+              isNull(schoolMaterials.deletedAt),
+              eq(catalogRecords.isbn, parsed.normalized),
+            ),
+          )
+          .orderBy(asc(catalogRecords.title));
+
+        const countsMap = await getCopyCountsByMaterialIds(
+          db,
+          schoolId,
+          materialRows.map((r) => r.schoolMaterialId),
+        );
+
+        const response: BarcodeLookupResponse = {
+          kind: "ISBN_13",
+          normalizedCode: parsed.normalized,
+          materials: materialRows.map((row) =>
+            mapMaterialSummaryDto(row, countsMap.get(row.schoolMaterialId)),
+          ),
+        };
+        return reply.code(200).send(response);
+      }
+
+      if (parsed.kind === "ASSET_CODE") {
+        const [copyRow] = await db
+          .select(COPY_DETAIL_SELECT_FIELDS)
+          .from(copies)
+          .innerJoin(
+            schoolMaterials,
+            and(
+              eq(schoolMaterials.id, copies.schoolMaterialId),
+              eq(schoolMaterials.schoolId, copies.schoolId),
+            ),
+          )
+          .innerJoin(
+            catalogRecords,
+            eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+          )
+          .innerJoin(
+            libraryUnits,
+            and(
+              eq(libraryUnits.id, copies.unitId),
+              eq(libraryUnits.schoolId, copies.schoolId),
+            ),
+          )
+          .where(
+            and(
+              eq(copies.schoolId, schoolId),
+              eq(copies.assetNumber, parsed.normalized),
+              isNull(copies.deletedAt),
+            ),
+          )
+          .limit(1);
+
+        const response: BarcodeLookupResponse = {
+          kind: "ASSET_CODE",
+          normalizedCode: parsed.normalized,
+          copy: copyRow ? mapCopyDetailDto(copyRow) : null,
+        };
+        return reply.code(200).send(response);
+      }
+
+      if (parsed.kind === "STUDENT_CARD") {
+        const [cardRow] = await db
+          .select({
+            cardStatus: libraryCards.status,
+            studentId: students.id,
+            schoolNumber: students.schoolNumber,
+            firstName: students.firstName,
+            lastName: students.lastName,
+            grade: students.grade,
+            section: students.section,
+            isActive: students.isActive,
+          })
+          .from(libraryCards)
+          .innerJoin(
+            students,
+            and(
+              eq(students.id, libraryCards.studentId),
+              eq(students.schoolId, libraryCards.schoolId),
+            ),
+          )
+          .where(
+            and(
+              eq(libraryCards.schoolId, schoolId),
+              eq(libraryCards.cardToken, parsed.normalized),
+            ),
+          )
+          .limit(1);
+
+        if (!cardRow) {
+          throw new AppError(
+            404,
+            "CARD_NOT_FOUND",
+            "Bu öğrenci kartı okulunuzda kayıtlı değil.",
+          );
+        }
+
+        if (cardRow.cardStatus === "revoked") {
+          throw new AppError(
+            403,
+            "CARD_REVOKED",
+            "Bu öğrenci kütüphane kartı iptal edilmiştir.",
+          );
+        }
+
+        const response: BarcodeLookupResponse = {
+          kind: "STUDENT_CARD",
+          student: {
+            id: cardRow.studentId,
+            schoolNumber: cardRow.schoolNumber,
+            fullName: `${cardRow.firstName} ${cardRow.lastName}`.trim(),
+            grade: cardRow.grade,
+            section: cardRow.section,
+            isActive: cardRow.isActive,
+          },
+        };
+        return reply.code(200).send(response);
+      }
+
+      const response: BarcodeLookupResponse = {
+        kind: "UNKNOWN",
+        rawCode: query.code,
+        message: formatUnknownBarcodeMessage(parsed.reason),
+      };
+      return reply.code(200).send(response);
+    },
+  );
+}

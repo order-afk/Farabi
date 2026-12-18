@@ -21,6 +21,10 @@ import {
   zodErrorToAppError,
 } from "./errors";
 import { registerAuthRoutes } from "./modules/auth/routes";
+import { registerBarcodeRoutes } from "./modules/barcode/routes";
+import { registerCatalogRoutes } from "./modules/catalog/routes";
+import { registerCopyRoutes } from "./modules/copies/routes";
+import { registerUnitRoutes } from "./modules/units/routes";
 import { createAuthGuards } from "./plugins/auth-guard";
 
 export interface BuildAppOptions {
@@ -172,6 +176,10 @@ export async function buildApp(
   const guards = createAuthGuards({ db, config });
 
   await registerAuthRoutes(app, { db, config, guards });
+  await registerUnitRoutes(app, { db, guards });
+  await registerCatalogRoutes(app, { db, guards });
+  await registerCopyRoutes(app, { db, guards });
+  await registerBarcodeRoutes(app, { db, guards });
 
   app.get(
     "/api/v1/admin/ping",

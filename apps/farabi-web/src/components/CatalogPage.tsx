@@ -1,0 +1,559 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  MATERIAL_TYPES,
+  MATERIAL_TYPE_LABELS_TR,
+  type MaterialSummaryDto,
+  type MaterialType,
+  type PaginatedMeta,
+} from "@farabi/shared";
+import { createMaterial, searchCatalog } from "../lib/inventory-client";
+
+interface CatalogPageProps {
+  canMutate: boolean;
+  onSelectMaterial: (schoolMaterialId: string) => void;
+}
+
+const DEFAULT_LIMIT = 25;
+
+export default function CatalogPage({
+  canMutate,
+  onSelectMaterial,
+}: CatalogPageProps) {
+  const [queryText, setQueryText] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [materialType, setMaterialType] = useState<string>("");
+  const [page, setPage] = useState(1);
+
+  const [items, setItems] = useState<MaterialSummaryDto[]>([]);
+  const [meta, setMeta] = useState<PaginatedMeta>({
+    page: 1,
+    limit: DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Create Material form state (Librarian / School Admin only)
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newAuthor, setNewAuthor] = useState("");
+  const [newIsbn, setNewIsbn] = useState("");
+  const [newPublisher, setNewPublisher] = useState("");
+  const [newYear, setNewYear] = useState("");
+  const [newEdition, setNewEdition] = useState("");
+  const [newDewey, setNewDewey] = useState("");
+  const [newMaterialType, setNewMaterialType] = useState<MaterialType>("book");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const loadCatalog = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const response = await searchCatalog({
+        page,
+        limit: DEFAULT_LIMIT,
+        q: appliedQuery || undefined,
+        materialType: materialType || undefined,
+      });
+      setItems(response.items);
+      setMeta(response.meta);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Katalog verileri yüklenemedi.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [page, appliedQuery, materialType]);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
+
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPage(1);
+    setAppliedQuery(queryText.trim());
+  };
+
+  const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const created = await createMaterial({
+        title: newTitle.trim(),
+        author: newAuthor.trim(),
+        isbn: newIsbn.trim() || undefined,
+        publisher: newPublisher.trim() || undefined,
+        publicationYear: newYear.trim() ? Number(newYear.trim()) : undefined,
+        editionNumber: newEdition.trim()
+          ? Number(newEdition.trim())
+          : undefined,
+        deweyCode: newDewey.trim() || undefined,
+        materialType: newMaterialType,
+        language: "tr",
+      });
+      setNewTitle("");
+      setNewAuthor("");
+      setNewIsbn("");
+      setNewPublisher("");
+      setNewYear("");
+      setNewEdition("");
+      setNewDewey("");
+      setNewMaterialType("book");
+      setShowCreateForm(false);
+      setPage(1);
+      await loadCatalog();
+      onSelectMaterial(created.schoolMaterialId);
+    } catch (err) {
+      setCreateError(
+        err instanceof Error ? err.message : "Materyal kaydedilemedi.",
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <section aria-label="Katalog">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h1 className="text-lg font-bold">Katalog</h1>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            Toplam {meta.total} aktif materyal
+          </p>
+        </div>
+        {canMutate && (
+          <button
+            type="button"
+            onClick={() => setShowCreateForm((prev) => !prev)}
+            data-testid="new-material-button"
+            className="rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--brand-bg)",
+              color: "var(--brand-fg)",
+            }}
+          >
+            {showCreateForm ? "Formu Kapat" : "+ Yeni Materyal"}
+          </button>
+        )}
+      </div>
+
+      {canMutate && showCreateForm && (
+        <form
+          onSubmit={handleCreateSubmit}
+          data-testid="create-material-form"
+          className="rounded border p-4 mb-5 space-y-3"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            borderColor: "var(--border-default)",
+          }}
+        >
+          <h2 className="text-sm font-bold">Yeni Materyal Ekle</h2>
+          {createError && (
+            <div
+              role="alert"
+              className="rounded border p-2.5 text-sm"
+              style={{
+                backgroundColor: "var(--alert-bg)",
+                borderColor: "var(--alert-border)",
+                color: "var(--alert-fg)",
+              }}
+            >
+              {createError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Kitap Başlığı *
+              </label>
+              <input
+                type="text"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                data-testid="material-title-input"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Yazar *
+              </label>
+              <input
+                type="text"
+                required
+                value={newAuthor}
+                onChange={(e) => setNewAuthor(e.target.value)}
+                data-testid="material-author-input"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                ISBN (İsteğe bağlı, ISBN-10 veya ISBN-13)
+              </label>
+              <input
+                type="text"
+                value={newIsbn}
+                onChange={(e) => setNewIsbn(e.target.value)}
+                data-testid="material-isbn-input"
+                placeholder="978..."
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Materyal Türü
+              </label>
+              <select
+                value={newMaterialType}
+                onChange={(e) =>
+                  setNewMaterialType(e.target.value as MaterialType)
+                }
+                data-testid="material-type-select"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                {MATERIAL_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {MATERIAL_TYPE_LABELS_TR[type]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Yayınevi
+              </label>
+              <input
+                type="text"
+                value={newPublisher}
+                onChange={(e) => setNewPublisher(e.target.value)}
+                data-testid="material-publisher-input"
+                className="w-full rounded border px-3 py-1.5 text-sm"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Basım Yılı
+                </label>
+                <input
+                  type="number"
+                  min={1450}
+                  max={2100}
+                  value={newYear}
+                  onChange={(e) => setNewYear(e.target.value)}
+                  className="w-full rounded border px-2 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Basım No
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  value={newEdition}
+                  onChange={(e) => setNewEdition(e.target.value)}
+                  className="w-full rounded border px-2 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Dewey
+                </label>
+                <input
+                  type="text"
+                  value={newDewey}
+                  onChange={(e) => setNewDewey(e.target.value)}
+                  placeholder="813"
+                  className="w-full rounded border px-2 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="submit"
+              disabled={creating}
+              data-testid="create-material-submit"
+              className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--brand-bg)",
+                color: "var(--brand-fg)",
+              }}
+            >
+              {creating ? "Kaydediliyor..." : "Materyali Kaydet"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <form
+        onSubmit={handleSearchSubmit}
+        className="flex flex-wrap items-center gap-2 mb-4"
+      >
+        <input
+          type="search"
+          value={queryText}
+          onChange={(e) => setQueryText(e.target.value)}
+          placeholder="Başlık, yazar, ISBN veya Dewey kodu ara..."
+          aria-label="Katalog arama"
+          data-testid="catalog-search"
+          className="flex-1 min-w-52 rounded border px-3 py-1.5 text-sm"
+          style={{
+            backgroundColor: "var(--surface-page)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        />
+        <select
+          value={materialType}
+          onChange={(e) => {
+            setMaterialType(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Materyal türü filtresi"
+          data-testid="catalog-type-filter"
+          className="rounded border px-3 py-1.5 text-sm"
+          style={{
+            backgroundColor: "var(--surface-page)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          <option value="">Tüm Türler</option>
+          {MATERIAL_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {MATERIAL_TYPE_LABELS_TR[type]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          data-testid="catalog-search-submit"
+          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          Ara
+        </button>
+      </form>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded border p-3 mb-4 text-sm"
+          style={{
+            backgroundColor: "var(--alert-bg)",
+            borderColor: "var(--alert-border)",
+            color: "var(--alert-fg)",
+          }}
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      <div
+        className="overflow-x-auto rounded border"
+        style={{ borderColor: "var(--border-default)" }}
+      >
+        <table
+          data-testid="catalog-table"
+          className="w-full text-left text-sm border-collapse"
+        >
+          <thead>
+            <tr
+              className="border-b text-xs uppercase"
+              style={{
+                backgroundColor: "var(--surface-subtle)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <th className="px-3 py-2 font-bold">Başlık / Yazar</th>
+              <th className="px-3 py-2 font-bold">ISBN / Tür</th>
+              <th className="px-3 py-2 font-bold">Müsaitlik</th>
+              <th className="px-3 py-2 font-bold text-right">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td
+                  colSpan={4}
+                  className="px-3 py-6 text-center text-sm"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Katalog yükleniyor...
+                </td>
+              </tr>
+            ) : items.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={4}
+                  className="px-3 py-6 text-center text-sm"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Arama kriterlerine uygun materyal bulunamadı.
+                </td>
+              </tr>
+            ) : (
+              items.map((item) => (
+                <tr
+                  key={item.schoolMaterialId}
+                  className="border-t"
+                  style={{ borderColor: "var(--border-default)" }}
+                >
+                  <td className="px-3 py-2.5">
+                    <p className="font-semibold">{item.title}</p>
+                    <p
+                      className="text-xs"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {item.author ?? "Yazar belirtilmemiş"}
+                      {item.publisher ? ` • ${item.publisher}` : ""}
+                      {item.publicationYear ? ` (${item.publicationYear})` : ""}
+                    </p>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs">
+                    <p>{item.isbn ?? "—"}</p>
+                    <p style={{ color: "var(--text-secondary)" }}>
+                      {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                      {item.deweyCode ? ` • ${item.deweyCode}` : ""}
+                    </p>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span
+                      data-testid="material-availability-badge"
+                      className="inline-block rounded px-2 py-0.5 text-xs font-bold"
+                      style={{
+                        backgroundColor: "var(--badge-bg)",
+                        color: "var(--badge-fg)",
+                      }}
+                    >
+                      Müsait: {item.availableCopies}/{item.totalCopies}
+                    </span>
+                    {!item.isLoanable && (
+                      <span
+                        className="block text-xs mt-1"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        Ödünç verilmez
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onSelectMaterial(item.schoolMaterialId)}
+                      data-testid="material-detail-button"
+                      className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+                      style={{
+                        backgroundColor: "var(--surface-page)",
+                        borderColor: "var(--border-default)",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      Detay
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {meta.totalPages > 1 && (
+        <div className="flex items-center justify-between gap-2 mt-4 text-sm">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            Önceki
+          </button>
+          <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            Sayfa {meta.page} / {meta.totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= meta.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            Sonraki
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
