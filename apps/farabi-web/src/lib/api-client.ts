@@ -87,7 +87,15 @@ export async function requestJson<T>(
   if (!res.ok) {
     throw await extractError(res, fallbackError);
   }
-  const json: unknown = await res.json();
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch {
+    throw new ApiClientError(res.status, "INVALID_RESPONSE", fallbackError);
+  }
   return schema.parse(json);
 }
 

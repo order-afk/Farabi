@@ -222,11 +222,13 @@ export function AppShell({ user, onLogout }: AppShellProps) {
 
       <div className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
         <nav
-          aria-label={
+          aria-label={`${
             isLibrarianMode
-              ? "Kütüphaneci Modu Gezinme Menüsü"
-              : "Öğrenci Modu Gezinme Menüsü"
-          }
+              ? "Kütüphaneci Modu"
+              : isStudent
+                ? "Öğrenci Modu"
+                : "Öğretmen Modu"
+          } Gezinme Menüsü`}
           data-testid={
             isLibrarianMode ? "nav-librarian-mode" : "nav-student-mode"
           }
@@ -240,7 +242,11 @@ export function AppShell({ user, onLogout }: AppShellProps) {
             className="text-xs font-bold uppercase tracking-wider mb-3"
             style={{ color: "var(--text-secondary)" }}
           >
-            {isLibrarianMode ? "Kütüphaneci Modu" : "Öğrenci Modu"}
+            {isLibrarianMode
+              ? "Kütüphaneci Modu"
+              : isStudent
+                ? "Öğrenci Modu"
+                : "Öğretmen Modu"}
           </p>
           <ul className="space-y-1.5">
             {navItems.map((item) => {
@@ -280,11 +286,8 @@ export function AppShell({ user, onLogout }: AppShellProps) {
             borderColor: "var(--border-default)",
           }}
         >
-          {isLibrarianMode && (
-            <BarcodeLookupBar
-              enabled={activeSection !== "circulation"}
-              onOpenMaterial={handleOpenMaterial}
-            />
+          {isLibrarianMode && activeSection !== "circulation" && (
+            <BarcodeLookupBar onOpenMaterial={handleOpenMaterial} />
           )}
 
           <Suspense

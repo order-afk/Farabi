@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   COPY_CONDITIONS,
   COPY_CONDITION_LABELS_TR,
@@ -63,6 +63,7 @@ export default function CirculationDeskPage() {
   const [promotedReservation, setPromotedReservation] =
     useState<ReservationDto | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLogEntry[]>([]);
+  const inFlightRef = useRef(false);
 
   const appendLog = useCallback((entry: Omit<SessionLogEntry, "id" | "time">) => {
     const newEntry: SessionLogEntry = {
@@ -80,6 +81,10 @@ export default function CirculationDeskPage() {
   }, []);
 
   const resolveStudentFromCard = useCallback(async (cardToken: string) => {
+    if (inFlightRef.current) {
+      return;
+    }
+    inFlightRef.current = true;
     setBusy(true);
     setFeedback(null);
     setPromotedReservation(null);
@@ -124,12 +129,16 @@ export default function CirculationDeskPage() {
         ),
       });
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   }, []);
 
   const performCheckout = useCallback(
     async (assetNumber: string, studentOverride?: SelectedStudent) => {
+      if (inFlightRef.current) {
+        return;
+      }
       const activeStudent = studentOverride ?? selectedStudent;
       if (!activeStudent) {
         setFeedback({
@@ -139,6 +148,7 @@ export default function CirculationDeskPage() {
         });
         return;
       }
+      inFlightRef.current = true;
       setBusy(true);
       setFeedback(null);
       setPromotedReservation(null);
@@ -173,6 +183,7 @@ export default function CirculationDeskPage() {
           message: formatApiError(err, "Ödünç verme işlemi başarısız oldu."),
         });
       } finally {
+        inFlightRef.current = false;
         setBusy(false);
       }
     },
@@ -181,6 +192,10 @@ export default function CirculationDeskPage() {
 
   const performReturn = useCallback(
     async (assetNumber: string, condition: CopyCondition) => {
+      if (inFlightRef.current) {
+        return;
+      }
+      inFlightRef.current = true;
       setBusy(true);
       setFeedback(null);
       setPromotedReservation(null);
@@ -221,6 +236,7 @@ export default function CirculationDeskPage() {
           message: formatApiError(err, "İade alma işlemi başarısız oldu."),
         });
       } finally {
+        inFlightRef.current = false;
         setBusy(false);
       }
     },

@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
@@ -20,12 +20,14 @@ export function BarcodeLookupBar({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<BarcodeLookupResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   const runLookup = useCallback(async (rawCode: string) => {
     const trimmed = rawCode.trim();
-    if (!trimmed) {
+    if (!trimmed || inFlightRef.current) {
       return;
     }
+    inFlightRef.current = true;
     setLoading(true);
     setErrorMessage(null);
     setResult(null);
@@ -39,6 +41,7 @@ export function BarcodeLookupBar({
           : "Barkod sorgulanırken bir hata oluştu.",
       );
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }, []);
@@ -266,7 +269,7 @@ export function BarcodeLookupBar({
                 color: "var(--alert-fg)",
               }}
             >
-              <strong>Uyarı:</strong> {result.message} ({result.rawCode})
+              <strong>Uyarı:</strong> {result.message}
             </div>
           )}
         </div>
