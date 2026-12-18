@@ -20,10 +20,10 @@ test.describe("FARABİ Inventory, Copies & USB HID Barcode Lookup E2E", () => {
     await page.getByTestId("login-submit").click();
 
     await expect(page.getByTestId("nav-librarian-mode")).toBeVisible();
-    await expect(page.getByTestId("barcode-input")).toBeVisible();
 
     // 2. Open Katalog and create a new material
     await page.getByTestId("nav-catalog").click();
+    await expect(page.getByTestId("barcode-input")).toBeVisible();
     await expect(page.getByTestId("catalog-table")).toBeVisible();
 
     await page.getByTestId("new-material-button").click();
