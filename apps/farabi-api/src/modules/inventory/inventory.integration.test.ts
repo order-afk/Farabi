@@ -11,6 +11,7 @@ import {
   libraryCards,
   libraryUnits,
   memberships,
+  schoolMaterials,
   schools,
   students,
   users,
@@ -592,5 +593,171 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
       },
     });
     expect(assistantCreateMat.statusCode).toBe(403);
+  });
+
+  it("triggers copy-on-write when editing a shared catalog_record_id across schools", async () => {
+    const sharedTitle = `Ortak Katalog Eseri ${suffix}`;
+    const sharedAuthor = "Ortak Sentetik Yazar";
+
+    const createResA = await app.inject({
+      method: "POST",
+      url: "/api/v1/materials",
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+      payload: {
+        title: sharedTitle,
+        author: sharedAuthor,
+        materialType: "book",
+      },
+    });
+    expect(createResA.statusCode).toBe(201);
+    const matA = createResA.json<{
+      schoolMaterialId: string;
+      catalogRecordId: string;
+    }>();
+
+    // Link School B directly to the same catalog_record_id to simulate a shared bibliographic record
+    const [matB] = await db
+      .insert(schoolMaterials)
+      .values({
+        schoolId: schoolBId,
+        catalogRecordId: matA.catalogRecordId,
+        isLoanable: true,
+      })
+      .returning({ id: schoolMaterials.id });
+    expect(matB).toBeDefined();
+
+    // School A updates title & author
+    const updatedTitle = `Okul A Güncellenmiş Başlık ${suffix}`;
+    const updatedAuthor = "Okul A Yeni Yazar";
+    const patchResA = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/materials/${matA.schoolMaterialId}`,
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+      payload: {
+        title: updatedTitle,
+        author: updatedAuthor,
+      },
+    });
+    expect(patchResA.statusCode).toBe(200);
+    const patchedA = patchResA.json<{
+      catalogRecordId: string;
+      title: string;
+      author: string;
+    }>();
+    expect(patchedA.title).toBe(updatedTitle);
+    expect(patchedA.author).toBe(updatedAuthor);
+    expect(patchedA.catalogRecordId).not.toBe(matA.catalogRecordId);
+
+    // School B must still see the untouched original bibliographic record
+    const readResB = await app.inject({
+      method: "GET",
+      url: `/api/v1/materials/${matB!.id}`,
+      headers: { authorization: `Bearer ${librarianTokenB}` },
+    });
+    expect(readResB.statusCode).toBe(200);
+    const readB = readResB.json<{
+      catalogRecordId: string;
+      title: string;
+      author: string;
+    }>();
+    expect(readB.catalogRecordId).toBe(matA.catalogRecordId);
+    expect(readB.title).toBe(sharedTitle);
+    expect(readB.author).toBe(sharedAuthor);
+  });
+
+  it("blocks setting loanStatus='reserved' (422) and mutating an existing 'reserved' copy's loanStatus (409)", async () => {
+    const matRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/materials",
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+      payload: {
+        title: `Rezerve Koruma Testi ${suffix}`,
+        author: "Sentetik Yazar",
+        materialType: "book",
+      },
+    });
+    expect(matRes.statusCode).toBe(201);
+    const { schoolMaterialId } = matRes.json<{ schoolMaterialId: string }>();
+
+    const copyRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/copies",
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+      payload: {
+        schoolMaterialId,
+        unitId: unitAId,
+        assetNumber: `RSV-${suffix}-1`,
+      },
+    });
+    expect(copyRes.statusCode).toBe(201);
+    const { id: copyId } = copyRes.json<{ id: string }>();
+
+    // Attempt to manually set loanStatus = "reserved" -> 422 INVALID_LOAN_STATUS_TRANSITION
+    const setReservedRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/copies/${copyId}`,
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+      payload: { loanStatus: "reserved" },
+    });
+    expect(setReservedRes.statusCode).toBe(422);
+    expect(setReservedRes.json<{ error: { code: string } }>().error.code).toBe(
+      "INVALID_LOAN_STATUS_TRANSITION",
+    );
+
+    // Simulate reservation workflow placing copy into "reserved"
+    await db
+      .update(copies)
+      .set({ loanStatus: "reserved" })
+      .where(and(eq(copies.id, copyId), eq(copies.schoolId, schoolAId)));
+
+    // Attempt to manually mutate an existing "reserved" copy's loanStatus -> 409 COPY_STATUS_LOCKED
+    const mutateReservedRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/copies/${copyId}`,
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+      payload: { loanStatus: "available" },
+    });
+    expect(mutateReservedRes.statusCode).toBe(409);
+    expect(mutateReservedRes.json<{ error: { code: string } }>().error.code).toBe(
+      "COPY_STATUS_LOCKED",
+    );
+  });
+
+  it("redacts rawCode to [GİZLENDİ] on 11-digit numeric strings and malformed card token prefixes", async () => {
+    const tcknRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/barcode/lookup?code=12345678901",
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+    });
+    expect(tcknRes.statusCode).toBe(200);
+    const tcknBody = tcknRes.json<{ kind: string; rawCode: string }>();
+    expect(tcknBody.kind).toBe("UNKNOWN");
+    expect(tcknBody.rawCode).toBe("[GİZLENDİ]");
+
+    const malformedFrbRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/barcode/lookup?code=frb_card_short",
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+    });
+    expect(malformedFrbRes.statusCode).toBe(200);
+    const malformedFrbBody = malformedFrbRes.json<{
+      kind: string;
+      rawCode: string;
+    }>();
+    expect(malformedFrbBody.kind).toBe("UNKNOWN");
+    expect(malformedFrbBody.rawCode).toBe("[GİZLENDİ]");
+
+    const malformedFcRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/barcode/lookup?code=fc-abc123",
+      headers: { authorization: `Bearer ${librarianTokenA}` },
+    });
+    expect(malformedFcRes.statusCode).toBe(200);
+    const malformedFcBody = malformedFcRes.json<{
+      kind: string;
+      rawCode: string;
+    }>();
+    expect(malformedFcBody.kind).toBe("UNKNOWN");
+    expect(malformedFcBody.rawCode).toBe("[GİZLENDİ]");
   });
 });

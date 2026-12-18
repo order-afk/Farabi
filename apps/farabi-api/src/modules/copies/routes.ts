@@ -4,6 +4,7 @@ import {
   MEB_DEFAULT_SETTINGS,
   copiesListQuerySchema,
   createCopySchema,
+  isValidAssetCode,
   updateCopySchema,
 } from "@farabi/shared";
 import {
@@ -264,14 +265,25 @@ export async function registerCopyRoutes(
             const rawPrefix =
               schoolRow.settingsJson?.defaultAssetPrefix ??
               MEB_DEFAULT_SETTINGS.defaultAssetPrefix;
-            const prefix = rawPrefix.trim().toUpperCase() || "FRB";
+            const sanitizedPrefix = rawPrefix
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9-]/g, "")
+              .replace(/-+/g, "-")
+              .replace(/^-+|-+$/g, "");
+            const prefix = sanitizedPrefix || "FRB";
 
             let nextSeq = schoolRow.assetSequence;
             let candidate = "";
+            let found = false;
 
             for (let attempt = 0; attempt < 10_000; attempt += 1) {
               nextSeq += 1;
               candidate = `${prefix}-${String(nextSeq).padStart(6, "0")}`;
+
+              if (!isValidAssetCode(candidate)) {
+                continue;
+              }
 
               const [collision] = await tx
                 .select({ id: copies.id })
@@ -286,8 +298,17 @@ export async function registerCopyRoutes(
                 .limit(1);
 
               if (!collision) {
+                found = true;
                 break;
               }
+            }
+
+            if (!found) {
+              throw new AppError(
+                409,
+                "ASSET_SEQUENCE_EXHAUSTED",
+                "Otomatik demirbaş numarası üretilemedi. Lütfen demirbaş önekini kontrol edin.",
+              );
             }
 
             await tx
@@ -374,11 +395,11 @@ export async function registerCopyRoutes(
       const body = updateCopySchema.parse(req.body);
       const { schoolId, userId } = req.auth!;
 
-      if (body.loanStatus === "loaned") {
+      if (body.loanStatus === "loaned" || body.loanStatus === "reserved") {
         throw new AppError(
           422,
           "INVALID_LOAN_STATUS_TRANSITION",
-          "Ödünç durumu manuel olarak 'Ödünçte' yapılamaz; ödünç verme işlemi banko üzerinden yapılmalıdır.",
+          "Ödünç durumu manuel olarak 'Ödünçte' veya 'Rezerve' yapılamaz; bu durumlar yalnızca ödünç ve rezervasyon işlemleri üzerinden yönetilir.",
         );
       }
 
@@ -401,14 +422,15 @@ export async function registerCopyRoutes(
         }
 
         if (
-          existing.loanStatus === "loaned" &&
           body.loanStatus !== undefined &&
-          body.loanStatus !== "loaned"
+          body.loanStatus !== existing.loanStatus &&
+          (existing.loanStatus === "loaned" ||
+            existing.loanStatus === "reserved")
         ) {
           throw new AppError(
             409,
-            "COPY_ACTIVE_LOAN",
-            "Ödünçte olan bir nüshanın ödünç durumu manuel olarak değiştirilemez.",
+            "COPY_STATUS_LOCKED",
+            "Ödünçte veya rezerve durumdaki bir nüshanın ödünç durumu manuel olarak değiştirilemez.",
           );
         }
 

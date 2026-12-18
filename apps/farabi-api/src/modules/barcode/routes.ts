@@ -29,6 +29,25 @@ interface RegisterBarcodeRoutesDeps {
   guards: ReturnType<typeof createAuthGuards>;
 }
 
+const SENSITIVE_UNKNOWN_RE = /^(frb_card_|fc-)/i;
+const POTENTIAL_TCKN_RE = /^\d{11}$/;
+
+function isSensitiveUnknownCode(input: string): boolean {
+  const trimmed = input.trim();
+  return SENSITIVE_UNKNOWN_RE.test(trimmed) || POTENTIAL_TCKN_RE.test(trimmed);
+}
+
+function sanitizeUnknownRawCode(input: string): string {
+  const trimmed = input.trim();
+  if (isSensitiveUnknownCode(trimmed)) {
+    return "[GİZLENDİ]";
+  }
+  if (trimmed.length > 64) {
+    return `${trimmed.slice(0, 64)}…`;
+  }
+  return trimmed;
+}
+
 function formatUnknownBarcodeMessage(reason: string): string {
   if (reason === "INVALID_ISBN13_CHECKSUM") {
     return "Geçersiz ISBN-13 kontrol basamağı. Lütfen barkodu tekrar okutun.";
@@ -88,7 +107,10 @@ export async function registerBarcodeRoutes(
         return reply.code(200).send(response);
       }
 
-      if (parsed.kind === "ASSET_CODE") {
+      if (
+        parsed.kind === "ASSET_CODE" &&
+        !isSensitiveUnknownCode(query.code)
+      ) {
         const [copyRow] = await db
           .select(COPY_DETAIL_SELECT_FIELDS)
           .from(copies)
@@ -185,10 +207,15 @@ export async function registerBarcodeRoutes(
         return reply.code(200).send(response);
       }
 
+      const unknownReason =
+        parsed.kind === "UNKNOWN"
+          ? formatUnknownBarcodeMessage(parsed.reason)
+          : "Geçersiz veya hassas olabilecek barkod formatı.";
+
       const response: BarcodeLookupResponse = {
         kind: "UNKNOWN",
-        rawCode: query.code,
-        message: formatUnknownBarcodeMessage(parsed.reason),
+        rawCode: sanitizeUnknownRawCode(query.code),
+        message: unknownReason,
       };
       return reply.code(200).send(response);
     },
