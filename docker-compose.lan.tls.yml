@@ -1,0 +1,8 @@
+services:
+  farabi-web:
+    ports:
+      - "${FARABI_PORT:-8080}:80"
+      - "${FARABI_TLS_PORT:-8443}:443"
+    volumes:
+      - ./docker/nginx/default.tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/tls:/etc/nginx/tls:ro

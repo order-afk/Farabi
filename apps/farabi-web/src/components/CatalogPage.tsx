@@ -7,6 +7,7 @@ import {
   type PaginatedMeta,
 } from "@farabi/shared";
 import { createMaterial, searchCatalog } from "../lib/inventory-client";
+import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 
 interface CatalogPageProps {
   canMutate: boolean;
@@ -46,6 +47,9 @@ export default function CatalogPage({
   const [newMaterialType, setNewMaterialType] = useState<MaterialType>("book");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [cameraTarget, setCameraTarget] = useState<"search" | "isbn" | null>(
+    null,
+  );
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -210,19 +214,34 @@ export default function CatalogPage({
               <label className="block text-xs font-semibold mb-1">
                 ISBN (İsteğe bağlı, ISBN-10 veya ISBN-13)
               </label>
-              <input
-                type="text"
-                value={newIsbn}
-                onChange={(e) => setNewIsbn(e.target.value)}
-                data-testid="material-isbn-input"
-                placeholder="978..."
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
-              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newIsbn}
+                  onChange={(e) => setNewIsbn(e.target.value)}
+                  data-testid="material-isbn-input"
+                  placeholder="978..."
+                  className="flex-1 min-w-0 rounded border px-3 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setCameraTarget("isbn")}
+                  data-testid="material-isbn-camera-button"
+                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  Kamera
+                </button>
+              </div>
             </div>
 
             <div>
@@ -382,6 +401,19 @@ export default function CatalogPage({
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          onClick={() => setCameraTarget("search")}
+          data-testid="catalog-search-camera-button"
+          className="rounded border px-4 py-2 sm:px-3 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
+          style={{
+            backgroundColor: "var(--surface-page)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          Kamera
+        </button>
         <button
           type="submit"
           data-testid="catalog-search-submit"
@@ -563,6 +595,31 @@ export default function CatalogPage({
           </button>
         </div>
       )}
+      <CameraBarcodeScannerModal
+        open={cameraTarget !== null}
+        title={
+          cameraTarget === "isbn"
+            ? "ISBN Barkodu Okut"
+            : "Katalogda Barkod / ISBN Okut"
+        }
+        hint={
+          cameraTarget === "isbn"
+            ? "Kitabın arka kapağındaki EAN-13 ISBN barkodunu çerçeve içine hizalayın."
+            : "EAN-13 ISBN veya demirbaş barkodunu çerçeve içine hizalayın."
+        }
+        onDetected={(value) => {
+          const target = cameraTarget;
+          setCameraTarget(null);
+          if (target === "isbn") {
+            setNewIsbn(value);
+          } else {
+            setQueryText(value);
+            setPage(1);
+            setAppliedQuery(value);
+          }
+        }}
+        onClose={() => setCameraTarget(null)}
+      />
     </section>
   );
 }

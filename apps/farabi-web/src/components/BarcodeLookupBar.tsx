@@ -6,6 +6,7 @@ import {
 } from "@farabi/shared";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 import { lookupBarcode } from "../lib/inventory-client";
+import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 
 interface BarcodeLookupBarProps {
   onOpenMaterial: (schoolMaterialId: string) => void;
@@ -20,6 +21,7 @@ export function BarcodeLookupBar({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<BarcodeLookupResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const inFlightRef = useRef(false);
 
   const runLookup = useCallback(async (rawCode: string) => {
@@ -47,7 +49,7 @@ export function BarcodeLookupBar({
   }, []);
 
   useBarcodeScanner({
-    enabled,
+    enabled: enabled && !cameraOpen,
     onScan: (scannedCode) => {
       setCodeInput(scannedCode);
       void runLookup(scannedCode);
@@ -90,6 +92,20 @@ export function BarcodeLookupBar({
             color: "var(--text-primary)",
           }}
         />
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => setCameraOpen(true)}
+          data-testid="barcode-camera-button"
+          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+          style={{
+            backgroundColor: "var(--surface-card)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          Kamera
+        </button>
         <button
           type="submit"
           disabled={loading || codeInput.trim().length === 0}
@@ -274,6 +290,17 @@ export function BarcodeLookupBar({
           )}
         </div>
       )}
+      <CameraBarcodeScannerModal
+        open={cameraOpen}
+        title="Hızlı Barkod / ISBN Okut"
+        hint="ISBN, demirbaş barkodu (FRB-...) veya öğrenci kartını çerçeve içine hizalayın."
+        onDetected={(value) => {
+          setCameraOpen(false);
+          setCodeInput(value);
+          void runLookup(value);
+        }}
+        onClose={() => setCameraOpen(false)}
+      />
     </section>
   );
 }

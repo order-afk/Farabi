@@ -41,3 +41,10 @@ pgdata/
 *.log
 .DS_Store
 Thumbs.db
+
+# Optional Local LAN TLS Artifacts (never commit private keys or certs)
+docker/tls/*.key
+docker/tls/*.crt
+docker/tls/*.csr
+docker/tls/*.srl
+docker/tls/*.pem

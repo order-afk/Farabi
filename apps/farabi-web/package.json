@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@farabi/shared": "workspace:*",
+    "@zxing/library": "^0.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
