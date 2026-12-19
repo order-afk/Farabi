@@ -1,1 +1,68 @@
-# FARABİ
+# FARABİ (Bilgiyle Geleceğe) — v1.0.0
+
+**FARABİ** is a multi-tenant **School Library Management & Student Platform** built for on-premise, isolated school LANs (**Pardus 23 / Debian 12**, including legacy 3–4 GB RAM PCs with HDD storage). It is designed for **Farabi Anadolu Lisesi (Düzce, Türkiye)** and portable to a single centralized Linux server/VPS.
+
+**Status:** **v1.0.0 — Production-ready** for school LAN deployment (Phases 1–3 complete). See [CHANGELOG.md](CHANGELOG.md) for the full release summary.
+
+> End-user UI is in Turkish (`tr-TR`, `DD.MM.YYYY`). Repository documentation remains in English.
+
+## Key Features (Phases 1–3)
+
+- **Authentication, RBAC & Multi-Tenancy:** School-isolated `school_id` scoping, Argon2id passwords, rotating `HttpOnly` refresh cookies with reuse detection, 5 roles (`school_admin`, `librarian`, `student_assistant`, `student`, `teacher`), and append-only non-PII `audit_logs`.
+- **Catalog, Inventory & USB HID Scanning:** Strict `Material != Copy` model, units and shelf locations, automatic/manual asset barcodes, keyboard-wedge USB HID scanner lookup, and Turkish-aware search.
+- **Circulation & FIFO Reservations:** Atomic 2-scan checkout, 1-scan return, renewal limits, overdue checks, and transactional FIFO reservation queues with automatic promotion on return.
+- **MEB Excel Transfer & Offline Label Printing:** MEB 6-column `.xlsx` preview/commit import & export with formula-injection neutralization, plus offline A4 Code 128 book label PDFs using bundled `DejaVuSans` Turkish UTF-8 fonts.
+- **Student Registry & Digital Library Cards:** Staff student CRUD, revocable cryptographic card tokens (`frb_card_` + 24-byte `base64url`), automatic revocation on rotation/deactivation, and printable A4 2×4 student card PDFs.
+- **Mobile-First Student Experience:** Pure offline TypeScript ISO/IEC 15417 Code 128B SVG renderer, dark-mode-safe white quiet zone, full-screen `Okutma Modu (Büyüt)`, and zero-overflow mobile bottom navigation (`375×812`).
+- **Reports, Policy Settings & Safe Backups:** Overview KPIs, `Europe/Istanbul` 6-month trend chart, top borrowed materials, overdue `.xlsx` export, `school_admin` circulation policy editor (`schools.settings_json`), Turkish audit activity feed, and KVKK-safe tenant JSON snapshot export.
+
+## Architecture
+
+Modular monolith backed by **PostgreSQL 16** (no microservices, Redis, Kafka, or mandatory third-party cloud services):
+
+- `apps/farabi-api` — Fastify + TypeScript + Drizzle ORM + Zod + offline PDF/Excel generation (`pdf-lib`, `bwip-js`, `read-excel-file`, `write-excel-file`)
+- `apps/farabi-web` — React + Vite + Tailwind CSS legacy-friendly web client (no heavy animations, blur filters, or unpaginated tables)
+- `packages/farabi-shared` — Shared domain constants, Zod schemas, and barcode parsers
+
+## KVKK & Privacy Guarantees
+
+- Never requests, stores, or logs Turkish National ID numbers.
+- Digital student cards encode only revocable random tokens (`card_token`).
+- Soft-delete semantics (`is_active = false` / `deleted_at`) preserve historical circulation and audit integrity.
+- Synthetic test data only in seeds, fixtures, and tests.
+
+## School LAN Deployment (Pardus 23 / Debian 12)
+
+Deploy the low-RAM Docker Compose stack (`~1.15 GB` total cap) with a single command:
+
+```bash
+bash scripts/ops/setup-pardus.sh
+```
+
+Only the Nginx reverse proxy (`:8080`) is published to the school LAN; PostgreSQL (`:5432`) and the API (`:3000`) remain internal. For prerequisites, firewall rules, HTTP cookie settings, 14-day rotating `pg_dump`/`pg_restore` backups, and smoke verification, see [docs/lan-deployment.md](docs/lan-deployment.md).
+
+## Local Development Quickstart
+
+Requirements: Node.js `>= 22`, `pnpm >= 9.15.0`, and PostgreSQL 16 (or Docker Compose).
+
+```bash
+pnpm install --frozen-lockfile
+pnpm db:up
+pnpm run skills:check
+pnpm lint && pnpm typecheck
+pnpm --filter @farabi/shared test
+pnpm --filter @farabi/web build
+```
+
+Run the API and web dev servers in separate terminals:
+
+```bash
+pnpm dev:api
+pnpm dev:web
+```
+
+## Documentation
+
+- [Release Notes (v1.0.0)](CHANGELOG.md)
+- [School LAN Deployment Guide](docs/lan-deployment.md)
+- [Engineering & Agent Constitution](AGENTS.md)
