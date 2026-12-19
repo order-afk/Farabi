@@ -156,16 +156,16 @@ export default function StudentLoansPage() {
               return (
                 <li
                   key={loan.id}
-                  className="rounded border p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  className="rounded border p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
                   style={{
                     backgroundColor: "var(--surface-subtle)",
                     borderColor: "var(--border-default)",
                   }}
                 >
-                  <div>
+                  <div className="min-w-0 break-words">
                     <p className="font-bold text-sm">{loan.materialTitle}</p>
                     <p
-                      className="text-xs mt-0.5"
+                      className="text-xs mt-0.5 break-words"
                       style={{ color: "var(--text-secondary)" }}
                     >
                       Demirbaş: <span className="font-mono">{loan.assetNumber}</span>{" "}
@@ -216,7 +216,7 @@ export default function StudentLoansPage() {
                         disabled={busyId === loan.id}
                         onClick={() => handleRenew(loan)}
                         data-testid="student-renew-button"
-                        className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
                         style={{
                           backgroundColor: "var(--surface-card)",
                           borderColor: "var(--border-default)",
@@ -252,16 +252,16 @@ export default function StudentLoansPage() {
             {activeReservations.map((res) => (
               <li
                 key={res.id}
-                className="rounded border p-3.5 flex flex-wrap items-center justify-between gap-3"
+                className="rounded border p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
                 style={{
                   backgroundColor: "var(--surface-subtle)",
                   borderColor: "var(--border-default)",
                 }}
               >
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="font-bold text-sm">{res.materialTitle}</p>
                   <p
-                    className="text-xs mt-0.5"
+                    className="text-xs mt-0.5 break-words"
                     style={{ color: "var(--text-secondary)" }}
                   >
                     {res.status === "ready"
@@ -294,7 +294,7 @@ export default function StudentLoansPage() {
                     disabled={busyId === res.id}
                     onClick={() => handleCancelReservation(res)}
                     data-testid="student-cancel-reservation-button"
-                    className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
                     style={{
                       backgroundColor: "var(--surface-card)",
                       borderColor: "var(--border-default)",
