@@ -66,7 +66,7 @@ test.describe("FARABİ Reports, Policy Settings & Safe Backup E2E", () => {
         /^farabi-okul-yedek-\d{4}-\d{2}-\d{2}\.json$/,
       );
       await expect(page.getByTestId("audit-feed-table")).toContainText(
-        "SCHOOL_BACKUP_EXPORTED",
+        "Okul JSON Yedek Alma",
       );
     } finally {
       // Restore original seeded policy so other Playwright specs stay deterministic.
