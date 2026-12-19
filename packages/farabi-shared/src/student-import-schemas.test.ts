@@ -112,6 +112,19 @@ describe("student-import-schemas", () => {
       expect(parseGradeSection("")).toBeNull();
       expect(parseGradeSection("9")).toBeNull();
       expect(parseGradeSection("=9/A")).toBeNull();
+      expect(parseGradeSection("9/")).toBeNull();
+      expect(parseGradeSection("/A")).toBeNull();
+      expect(parseGradeSection("9 A B")).toBeNull();
+    });
+
+    it("handles adversarial 10,000-space ReDoS inputs in linear time", () => {
+      const start = performance.now();
+      expect(parseGradeSection("a" + " ".repeat(10_000))).toBeNull();
+      expect(parseGradeSection("a-" + " ".repeat(10_000))).toBeNull();
+      expect(parseGradeSection("a" + " ".repeat(10_000) + "b")).toBeNull();
+      expect(parseGradeSection("a-" + " ".repeat(10_000) + "b")).toBeNull();
+      const elapsedMs = performance.now() - start;
+      expect(elapsedMs).toBeLessThan(100);
     });
 
     it("formats grade and section cleanly", () => {

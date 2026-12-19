@@ -170,7 +170,16 @@ export function hasFormulaInjectionPrefix(value: string): boolean {
   if (value.length === 0) {
     return false;
   }
-  return /^[\t\r]|^\s*[=+\-@]/.test(value);
+  const first = value[0];
+  if (first === "\t" || first === "\r") {
+    return true;
+  }
+  const trimmed = value.trimStart();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  const lead = trimmed[0];
+  return lead === "=" || lead === "+" || lead === "-" || lead === "@";
 }
 
 /**
@@ -192,25 +201,43 @@ export function formatGradeSection(grade: string, section: string): string {
   return `${g}/${s}`;
 }
 
+const MAX_GRADE_SECTION_RAW_LENGTH = 64;
+
 /**
  * Parses a "Sınıf / Şube" string (e.g. "9/A", "10-B", "9 A", "Hazırlık/A", "9A")
  * into separate { grade, section } strings matching the PostgreSQL students schema.
+ * Uses strictly linear-time O(n) string operations with an explicit length guard.
  */
 export function parseGradeSection(
   raw: string,
 ): { grade: string; section: string } | null {
-  const cleaned = normalizeStudentImportCell(raw);
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_GRADE_SECTION_RAW_LENGTH) {
+    return null;
+  }
+
+  const cleaned = normalizeStudentImportCell(trimmed);
   if (!cleaned || hasFormulaInjectionPrefix(cleaned)) {
     return null;
   }
 
-  // Prefer explicit separator: "/", "-", or whitespace
-  const sepMatch = /^(.+?)\s*[/-]\s*(.+)$/.exec(cleaned);
-  if (sepMatch) {
-    const grade = normalizeStudentImportCell(sepMatch[1]!);
-    const section = normalizeStudentImportCell(sepMatch[2]!).toLocaleUpperCase(
-      "tr-TR",
-    );
+  // 1. Prefer explicit separator: "/" or "-" (first occurrence, linear O(n))
+  const slashIdx = cleaned.indexOf("/");
+  const dashIdx = cleaned.indexOf("-");
+  let sepIdx = -1;
+  if (slashIdx !== -1 && dashIdx !== -1) {
+    sepIdx = Math.min(slashIdx, dashIdx);
+  } else if (slashIdx !== -1) {
+    sepIdx = slashIdx;
+  } else if (dashIdx !== -1) {
+    sepIdx = dashIdx;
+  }
+
+  if (sepIdx !== -1) {
+    const grade = normalizeStudentImportCell(cleaned.slice(0, sepIdx));
+    const section = normalizeStudentImportCell(
+      cleaned.slice(sepIdx + 1),
+    ).toLocaleUpperCase("tr-TR");
     if (
       grade.length >= 1 &&
       grade.length <= 16 &&
@@ -222,10 +249,11 @@ export function parseGradeSection(
     return null;
   }
 
-  const spaceMatch = /^(\S+)\s+(\S+)$/.exec(cleaned);
-  if (spaceMatch) {
-    const grade = spaceMatch[1]!.trim();
-    const section = spaceMatch[2]!.trim().toLocaleUpperCase("tr-TR");
+  // 2. Single whitespace separator: e.g. "11 C"
+  const spaceIdx = cleaned.indexOf(" ");
+  if (spaceIdx !== -1 && cleaned.indexOf(" ", spaceIdx + 1) === -1) {
+    const grade = cleaned.slice(0, spaceIdx);
+    const section = cleaned.slice(spaceIdx + 1).toLocaleUpperCase("tr-TR");
     if (
       grade.length >= 1 &&
       grade.length <= 16 &&
@@ -237,7 +265,7 @@ export function parseGradeSection(
     return null;
   }
 
-  // Compact format like "9A" or "12B"
+  // 3. Compact format like "9A" or "12B"
   const compactMatch = /^(\d{1,2})([\p{L}]{1,4})$/u.exec(cleaned);
   if (compactMatch) {
     const grade = compactMatch[1]!;
