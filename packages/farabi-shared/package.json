@@ -1,6 +1,6 @@
 {
   "name": "@farabi/shared",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Shared domain constants, Zod schemas, and three-tier barcode parser for FARABİ",
   "type": "module",

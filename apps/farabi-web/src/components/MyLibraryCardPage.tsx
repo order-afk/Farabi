@@ -244,10 +244,12 @@ export default function MyLibraryCardPage() {
               aria-modal="true"
               aria-label="Okutma Modu - Büyütülmüş Barkod"
               data-testid="card-scan-focus-overlay"
-              className="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-8"
+              className="barcode-light-lock fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-8"
               style={{
                 backgroundColor: "#ffffff",
                 color: "#000000",
+                colorScheme: "only light",
+                forcedColorAdjust: "none",
               }}
             >
               <div className="w-full max-w-2xl flex flex-col items-center gap-6">
