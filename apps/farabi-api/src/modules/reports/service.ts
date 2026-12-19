@@ -73,13 +73,25 @@ function resolvePeriodStart(period: ReportsPeriod, now: Date): Date | null {
   }
 }
 
+const trYearMonthFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+});
+
+function getIstanbulYearMonth(date: Date): { year: number; month: number } {
+  const parts = trYearMonthFormatter.formatToParts(date);
+  const year = Number(parts.find((p) => p.type === "year")?.value);
+  const month = Number(parts.find((p) => p.type === "month")?.value) - 1;
+  return { year, month };
+}
+
 function buildLastSixMonthBuckets(now: Date): {
   trendStart: Date;
   buckets: ReportsMonthlyTrendItem[];
 } {
   const buckets: ReportsMonthlyTrendItem[] = [];
-  const baseYear = now.getUTCFullYear();
-  const baseMonth = now.getUTCMonth();
+  const { year: baseYear, month: baseMonth } = getIstanbulYearMonth(now);
 
   for (let offset = 5; offset >= 0; offset -= 1) {
     const bucketDate = new Date(Date.UTC(baseYear, baseMonth - offset, 1));
@@ -95,7 +107,8 @@ function buildLastSixMonthBuckets(now: Date): {
     });
   }
 
-  const trendStart = new Date(Date.UTC(baseYear, baseMonth - 5, 1));
+  // Europe/Istanbul is permanently UTC+3 (no DST since 2016)
+  const trendStart = new Date(Date.UTC(baseYear, baseMonth - 5, 1, -3, 0, 0));
   return { trendStart, buckets };
 }
 
@@ -182,7 +195,7 @@ export async function getReportsOverview(
       .where(eq(reservations.schoolId, schoolId)),
     db
       .select({
-        monthKey: sql<string>`to_char(date_trunc('month', ${loans.loanedAt} AT TIME ZONE 'UTC'), 'YYYY-MM')`,
+        monthKey: sql<string>`to_char(date_trunc('month', ${loans.loanedAt} AT TIME ZONE 'Europe/Istanbul'), 'YYYY-MM')`,
         checkoutCount: sql<number>`count(*)::int`,
       })
       .from(loans)
@@ -190,11 +203,11 @@ export async function getReportsOverview(
         and(eq(loans.schoolId, schoolId), gte(loans.loanedAt, trendStart)),
       )
       .groupBy(
-        sql`date_trunc('month', ${loans.loanedAt} AT TIME ZONE 'UTC')`,
+        sql`date_trunc('month', ${loans.loanedAt} AT TIME ZONE 'Europe/Istanbul')`,
       ),
     db
       .select({
-        monthKey: sql<string>`to_char(date_trunc('month', ${loans.returnedAt} AT TIME ZONE 'UTC'), 'YYYY-MM')`,
+        monthKey: sql<string>`to_char(date_trunc('month', ${loans.returnedAt} AT TIME ZONE 'Europe/Istanbul'), 'YYYY-MM')`,
         returnCount: sql<number>`count(*)::int`,
       })
       .from(loans)
@@ -206,7 +219,7 @@ export async function getReportsOverview(
         ),
       )
       .groupBy(
-        sql`date_trunc('month', ${loans.returnedAt} AT TIME ZONE 'UTC')`,
+        sql`date_trunc('month', ${loans.returnedAt} AT TIME ZONE 'Europe/Istanbul')`,
       ),
     db
       .select({

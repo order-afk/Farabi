@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
+  AUDIT_ACTION_LABELS_TR,
   USER_ROLE_LABELS_TR,
   type AuditFeedItemDto,
   type SchoolPolicy,
@@ -446,7 +447,7 @@ export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
                       {formatDateTimeTr(item.createdAt)}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs">
-                      {item.action}
+                      {AUDIT_ACTION_LABELS_TR[item.action] ?? item.action}
                     </td>
                     <td className="px-3 py-2">
                       {item.actorName ?? "Sistem"}
