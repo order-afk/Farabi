@@ -1,0 +1,557 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  REPORTS_PERIODS,
+  REPORTS_PERIOD_LABELS_TR,
+  type ReportsMonthlyTrendItem,
+  type ReportsOverviewResponse,
+  type ReportsPeriod,
+} from "@farabi/shared";
+import { formatApiError } from "../lib/api-client";
+import { formatDateTr } from "../lib/date-format";
+import {
+  downloadOverdueReportExcel,
+  fetchReportsOverview,
+} from "../lib/reports-client";
+import { triggerBrowserDownload } from "../lib/transfer-client";
+
+function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
+  const maxValue = Math.max(
+    1,
+    ...items.flatMap((item) => [item.checkoutCount, item.returnCount]),
+  );
+
+  const width = 620;
+  const height = 210;
+  const paddingLeft = 36;
+  const paddingRight = 16;
+  const paddingTop = 20;
+  const paddingBottom = 42;
+  const plotWidth = width - paddingLeft - paddingRight;
+  const plotHeight = height - paddingTop - paddingBottom;
+  const groupWidth = plotWidth / Math.max(1, items.length);
+  const barWidth = Math.min(26, Math.floor(groupWidth * 0.3));
+  const barGap = 4;
+
+  const yTicks = [0, Math.ceil(maxValue / 2), maxValue];
+
+  return (
+    <div
+      className="rounded border p-4 overflow-x-auto"
+      data-testid="reports-trend-chart"
+      style={{
+        backgroundColor: "var(--surface-page)",
+        borderColor: "var(--border-default)",
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 className="text-sm font-bold">Son 6 Ay Ödünç / İade Grafiği</h3>
+        <div
+          className="flex items-center gap-4 text-xs font-medium"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block w-3 h-3 rounded-sm"
+              style={{ backgroundColor: "var(--brand-bg)" }}
+            />
+            Ödünç
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block w-3 h-3 rounded-sm"
+              style={{ backgroundColor: "#0f766e" }}
+            />
+            İade
+          </span>
+        </div>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-auto min-w-[420px] block"
+        role="img"
+        aria-label="Son 6 ay ödünç ve iade sayıları sütun grafiği"
+      >
+        {yTicks.map((tick, idx) => {
+          const y = paddingTop + plotHeight - (tick / maxValue) * plotHeight;
+          return (
+            <g key={`tick-${idx}-${tick}`}>
+              <line
+                x1={paddingLeft}
+                y1={y}
+                x2={width - paddingRight}
+                y2={y}
+                stroke="var(--border-default)"
+                strokeDasharray={tick === 0 ? undefined : "3 3"}
+                strokeWidth="1"
+              />
+              <text
+                x={paddingLeft - 6}
+                y={y + 4}
+                textAnchor="end"
+                fontSize="11"
+                fill="var(--text-secondary)"
+              >
+                {tick}
+              </text>
+            </g>
+          );
+        })}
+
+        {items.map((item, index) => {
+          const groupCenter = paddingLeft + groupWidth * index + groupWidth / 2;
+          const checkoutHeight = Math.round(
+            (item.checkoutCount / maxValue) * plotHeight,
+          );
+          const returnHeight = Math.round(
+            (item.returnCount / maxValue) * plotHeight,
+          );
+          const checkoutX = groupCenter - barWidth - barGap / 2;
+          const returnX = groupCenter + barGap / 2;
+          const baseY = paddingTop + plotHeight;
+
+          return (
+            <g key={item.monthKey}>
+              <rect
+                x={checkoutX}
+                y={baseY - checkoutHeight}
+                width={barWidth}
+                height={Math.max(0, checkoutHeight)}
+                rx="2"
+                fill="var(--brand-bg)"
+              >
+                <title>{`${item.label} — Ödünç: ${item.checkoutCount}`}</title>
+              </rect>
+              {item.checkoutCount > 0 && (
+                <text
+                  x={checkoutX + barWidth / 2}
+                  y={baseY - checkoutHeight - 4}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="700"
+                  fill="var(--text-primary)"
+                >
+                  {item.checkoutCount}
+                </text>
+              )}
+
+              <rect
+                x={returnX}
+                y={baseY - returnHeight}
+                width={barWidth}
+                height={Math.max(0, returnHeight)}
+                rx="2"
+                fill="#0f766e"
+              >
+                <title>{`${item.label} — İade: ${item.returnCount}`}</title>
+              </rect>
+              {item.returnCount > 0 && (
+                <text
+                  x={returnX + barWidth / 2}
+                  y={baseY - returnHeight - 4}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="700"
+                  fill="var(--text-primary)"
+                >
+                  {item.returnCount}
+                </text>
+              )}
+
+              <text
+                x={groupCenter}
+                y={baseY + 18}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="600"
+                fill="var(--text-secondary)"
+              >
+                {item.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+export default function ReportsPage() {
+  const [period, setPeriod] = useState<ReportsPeriod>("90d");
+  const [data, setData] = useState<ReportsOverviewResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const exportLockRef = useRef(false);
+
+  const loadReports = useCallback(async (selectedPeriod: ReportsPeriod) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetchReportsOverview(selectedPeriod);
+      setData(response);
+    } catch (err) {
+      setError(formatApiError(err, "Rapor verileri alınamadı."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReports(period);
+  }, [loadReports, period]);
+
+  const handleOverdueExport = async () => {
+    if (exportLockRef.current) {
+      return;
+    }
+    exportLockRef.current = true;
+    setExporting(true);
+    setError(null);
+    setExportMessage(null);
+
+    try {
+      const file = await downloadOverdueReportExcel();
+      triggerBrowserDownload(file);
+      setExportMessage(`Gecikme raporu indirildi: ${file.filename}`);
+    } catch (err) {
+      setError(formatApiError(err, "Gecikme raporu (.xlsx) indirilemedi."));
+    } finally {
+      exportLockRef.current = false;
+      setExporting(false);
+    }
+  };
+
+  const summaryCards = data
+    ? [
+        {
+          id: "kpi-total-materials",
+          label: "Toplam Eser",
+          value: data.summary.totalMaterials,
+          detail: `Dönem ödünç: ${data.summary.loansInPeriod}`,
+        },
+        {
+          id: "kpi-total-copies",
+          label: "Toplam Nüsha",
+          value: data.summary.totalCopies,
+          detail: `Rafta: ${data.summary.availableCopies} • Hasarlı/Onarım: ${data.summary.damagedOrRepairCopies}`,
+        },
+        {
+          id: "kpi-active-loans",
+          label: "Aktif Ödünç",
+          value: data.summary.activeLoans,
+          detail: `Dönem iade: ${data.summary.returnsInPeriod}`,
+        },
+        {
+          id: "kpi-overdue-loans",
+          label: "Gecikmiş Ödünç",
+          value: data.summary.overdueLoans,
+          detail: data.summary.overdueLoans > 0 ? "Takip gerekiyor" : "Gecikme yok",
+          highlight: data.summary.overdueLoans > 0,
+        },
+        {
+          id: "kpi-waiting-reservations",
+          label: "Bekleyen Rezervasyon",
+          value: data.summary.waitingReservations,
+          detail: `Teslime hazır: ${data.summary.readyReservations}`,
+        },
+        {
+          id: "kpi-active-students",
+          label: "Aktif Öğrenci",
+          value: data.summary.activeStudents,
+          detail: `Rezerve nüsha: ${data.summary.reservedCopies}`,
+        },
+      ]
+    : [];
+
+  return (
+    <div className="space-y-6" data-testid="reports-page">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Raporlar ve Analitik</h2>
+          <p
+            className="text-sm mt-1"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            Okulunuzun koleksiyon, ödünç, iade ve gecikme özeti.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="reports-period-select" className="sr-only">
+            Rapor dönemi
+          </label>
+          <select
+            id="reports-period-select"
+            data-testid="reports-period-select"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as ReportsPeriod)}
+            className="rounded border px-3 py-1.5 text-sm font-medium"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {REPORTS_PERIODS.map((p) => (
+              <option key={p} value={p}>
+                {REPORTS_PERIOD_LABELS_TR[p]}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => void loadReports(period)}
+            disabled={loading}
+            className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {loading ? "Yükleniyor..." : "Yenile"}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded border px-3 py-2 text-sm font-medium"
+          style={{
+            backgroundColor: "var(--error-bg, #fef2f2)",
+            borderColor: "var(--error-border, #dc2626)",
+            color: "var(--error-fg, #991b1b)",
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {exportMessage && (
+        <div
+          role="status"
+          className="rounded border px-3 py-2 text-sm font-medium"
+          style={{
+            backgroundColor: "var(--badge-bg)",
+            borderColor: "var(--border-default)",
+            color: "var(--badge-fg)",
+          }}
+        >
+          {exportMessage}
+        </div>
+      )}
+
+      {loading && !data ? (
+        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+          Rapor verileri yükleniyor...
+        </p>
+      ) : null}
+
+      {data && (
+        <>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+            data-testid="reports-kpi-grid"
+          >
+            {summaryCards.map((card) => (
+              <div
+                key={card.id}
+                data-testid={card.id}
+                className="rounded border p-4"
+                style={{
+                  backgroundColor: "var(--surface-page)",
+                  borderColor: card.highlight
+                    ? "#dc2626"
+                    : "var(--border-default)",
+                }}
+              >
+                <p
+                  className="text-xs font-bold uppercase tracking-wider"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {card.label}
+                </p>
+                <p
+                  className="text-2xl font-bold mt-1"
+                  style={{
+                    color: card.highlight ? "#b91c1c" : "var(--text-primary)",
+                  }}
+                >
+                  {card.value}
+                </p>
+                <p
+                  className="text-xs mt-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {card.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <MonthlyTrendChart items={data.monthlyTrend} />
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-bold">
+              En Çok Ödünç Alınan Eserler ({REPORTS_PERIOD_LABELS_TR[data.period]})
+            </h3>
+            <div
+              className="overflow-x-auto rounded border"
+              style={{ borderColor: "var(--border-default)" }}
+            >
+              <table className="w-full text-sm text-left border-collapse">
+                <thead style={{ backgroundColor: "var(--surface-page)" }}>
+                  <tr
+                    className="border-b"
+                    style={{ borderColor: "var(--border-default)" }}
+                  >
+                    <th className="px-3 py-2 font-bold">Eser Adı</th>
+                    <th className="px-3 py-2 font-bold">Yazar</th>
+                    <th className="px-3 py-2 font-bold">ISBN</th>
+                    <th className="px-3 py-2 font-bold text-right">Ödünç</th>
+                    <th className="px-3 py-2 font-bold text-right">
+                      Rafta / Toplam
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.topMaterials.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-3 py-4 text-center"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        Seçili dönemde ödünç alınan eser bulunmuyor.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.topMaterials.map((item) => (
+                      <tr
+                        key={item.schoolMaterialId}
+                        className="border-b last:border-b-0"
+                        style={{ borderColor: "var(--border-default)" }}
+                      >
+                        <td className="px-3 py-2 font-medium">{item.title}</td>
+                        <td
+                          className="px-3 py-2"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {item.author ?? "—"}
+                        </td>
+                        <td
+                          className="px-3 py-2 font-mono text-xs"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {item.isbn ?? "—"}
+                        </td>
+                        <td className="px-3 py-2 text-right font-bold">
+                          {item.loanCount}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {item.availableCopies} / {item.totalCopies}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold">
+                Gecikmiş Ödünçler ({data.summary.overdueLoans})
+              </h3>
+              <button
+                type="button"
+                data-testid="overdue-export-btn"
+                onClick={() => void handleOverdueExport()}
+                disabled={exporting}
+                className="rounded px-3 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--brand-bg)",
+                  color: "var(--brand-fg)",
+                }}
+              >
+                {exporting ? "Hazırlanıyor..." : "Gecikme Raporu (.xlsx)"}
+              </button>
+            </div>
+
+            <div
+              className="overflow-x-auto rounded border"
+              style={{ borderColor: "var(--border-default)" }}
+            >
+              <table className="w-full text-sm text-left border-collapse">
+                <thead style={{ backgroundColor: "var(--surface-page)" }}>
+                  <tr
+                    className="border-b"
+                    style={{ borderColor: "var(--border-default)" }}
+                  >
+                    <th className="px-3 py-2 font-bold">Okul No</th>
+                    <th className="px-3 py-2 font-bold">Ad Soyad</th>
+                    <th className="px-3 py-2 font-bold">Sınıf</th>
+                    <th className="px-3 py-2 font-bold">Eser Adı</th>
+                    <th className="px-3 py-2 font-bold">Demirbaş No</th>
+                    <th className="px-3 py-2 font-bold">Son Teslim</th>
+                    <th className="px-3 py-2 font-bold text-right">Gecikme</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.overdueItems.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-3 py-4 text-center"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        Şu anda gecikmiş aktif ödünç bulunmamaktadır.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.overdueItems.map((item) => (
+                      <tr
+                        key={item.loanId}
+                        className="border-b last:border-b-0"
+                        style={{ borderColor: "var(--border-default)" }}
+                      >
+                        <td className="px-3 py-2 font-mono text-xs">
+                          {item.schoolNumber ?? "—"}
+                        </td>
+                        <td className="px-3 py-2 font-medium">
+                          {item.studentFullName ?? "—"}
+                        </td>
+                        <td className="px-3 py-2">
+                          {item.grade && item.section
+                            ? `${item.grade}/${item.section}`
+                            : (item.grade ?? item.section ?? "—")}
+                        </td>
+                        <td className="px-3 py-2">{item.title}</td>
+                        <td className="px-3 py-2 font-mono text-xs">
+                          {item.assetNumber}
+                        </td>
+                        <td className="px-3 py-2">{formatDateTr(item.dueAt)}</td>
+                        <td
+                          className="px-3 py-2 text-right font-bold"
+                          style={{ color: "#b91c1c" }}
+                        >
+                          {item.overdueDays} gün
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

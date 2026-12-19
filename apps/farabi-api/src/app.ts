@@ -27,6 +27,8 @@ import { registerCirculationRoutes } from "./modules/circulation/routes";
 import { registerCopyRoutes } from "./modules/copies/routes";
 import { registerLabelRoutes } from "./modules/labels/routes";
 import { registerMebTransferRoutes } from "./modules/meb-transfer/routes";
+import { registerOpsRoutes } from "./modules/ops/routes";
+import { registerReportsRoutes } from "./modules/reports/routes";
 import { registerReservationRoutes } from "./modules/reservations/routes";
 import { registerStudentRoutes } from "./modules/students/routes";
 import { registerUnitRoutes } from "./modules/units/routes";
@@ -190,6 +192,8 @@ export async function buildApp(
   await registerMebTransferRoutes(app, { db, guards });
   await registerLabelRoutes(app, { db, guards });
   await registerStudentRoutes(app, { db, guards });
+  await registerReportsRoutes(app, { db, guards });
+  await registerOpsRoutes(app, { db, guards });
 
   app.get(
     "/api/v1/admin/ping",

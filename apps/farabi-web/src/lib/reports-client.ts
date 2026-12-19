@@ -1,0 +1,109 @@
+import {
+  auditFeedResponseSchema,
+  reportsOverviewResponseSchema,
+  schoolPolicyResponseSchema,
+  type AuditFeedResponse,
+  type ReportsOverviewResponse,
+  type ReportsPeriod,
+  type SchoolPolicyResponse,
+  type UpdateSchoolPolicyInput,
+} from "@farabi/shared";
+import {
+  authorizedFetch,
+  extractError,
+  requestJson,
+  toQueryString,
+} from "./api-client";
+import type { DownloadedFile } from "./transfer-client";
+
+function parseFilename(header: string | null, fallback: string): string {
+  if (!header) {
+    return fallback;
+  }
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return fallback;
+    }
+  }
+  const plainMatch = /filename="?([^";]+)"?/i.exec(header);
+  if (plainMatch?.[1]) {
+    return plainMatch[1].trim();
+  }
+  return fallback;
+}
+
+export function fetchReportsOverview(
+  period: ReportsPeriod,
+): Promise<ReportsOverviewResponse> {
+  return requestJson(
+    `/api/v1/reports/overview${toQueryString({ period })}`,
+    reportsOverviewResponseSchema,
+    "Rapor özeti yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export async function downloadOverdueReportExcel(): Promise<DownloadedFile> {
+  const res = await authorizedFetch("/api/v1/reports/overdue/export", {
+    method: "GET",
+  });
+  if (!res.ok) {
+    throw await extractError(res, "Gecikme raporu (.xlsx) indirilemedi.");
+  }
+  const blob = await res.blob();
+  const filename = parseFilename(
+    res.headers.get("content-disposition"),
+    "farabi-gecikmis-oduncler.xlsx",
+  );
+  return { blob, filename };
+}
+
+export function fetchSchoolPolicy(): Promise<SchoolPolicyResponse> {
+  return requestJson(
+    "/api/v1/ops/policy",
+    schoolPolicyResponseSchema,
+    "Okul dolaşım politikası yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export function updateSchoolPolicy(
+  input: UpdateSchoolPolicyInput,
+): Promise<SchoolPolicyResponse> {
+  return requestJson(
+    "/api/v1/ops/policy",
+    schoolPolicyResponseSchema,
+    "Okul dolaşım politikası güncellenemedi.",
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function fetchAuditFeed(limit = 20): Promise<AuditFeedResponse> {
+  return requestJson(
+    `/api/v1/ops/audit-logs${toQueryString({ limit })}`,
+    auditFeedResponseSchema,
+    "Denetim kayıtları yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export async function downloadSchoolBackupSnapshot(): Promise<DownloadedFile> {
+  const res = await authorizedFetch("/api/v1/ops/backup/snapshot", {
+    method: "GET",
+  });
+  if (!res.ok) {
+    throw await extractError(res, "Okul yedek dosyası (.json) indirilemedi.");
+  }
+  const blob = await res.blob();
+  const filename = parseFilename(
+    res.headers.get("content-disposition"),
+    "farabi-okul-yedek.json",
+  );
+  return { blob, filename };
+}

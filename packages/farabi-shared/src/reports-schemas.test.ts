@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_SCHOOL_POLICY,
+  OVERDUE_REPORT_HEADERS,
+  auditFeedItemDtoSchema,
+  auditFeedQuerySchema,
+  reportsOverviewQuerySchema,
+  reportsOverviewResponseSchema,
+  schoolPolicySchema,
+  updateSchoolPolicySchema,
+} from "./reports-schemas";
+
+describe("reports-schemas", () => {
+  it("defaults overview query period to 90d and accepts valid periods", () => {
+    expect(reportsOverviewQuerySchema.parse({})).toEqual({ period: "90d" });
+    for (const period of ["30d", "90d", "180d", "365d", "all"] as const) {
+      expect(reportsOverviewQuerySchema.parse({ period })).toEqual({ period });
+    }
+    expect(
+      reportsOverviewQuerySchema.safeParse({ period: "7d" }).success,
+    ).toBe(false);
+  });
+
+  it("validates reports overview response structure including 6-month trend length", () => {
+    const validPayload = {
+      period: "90d",
+      generatedAt: "2026-12-18T12:00:00.000Z",
+      summary: {
+        totalMaterials: 3,
+        totalCopies: 4,
+        availableCopies: 2,
+        loanedCopies: 1,
+        reservedCopies: 1,
+        damagedOrRepairCopies: 0,
+        activeStudents: 3,
+        activeLoans: 1,
+        overdueLoans: 1,
+        waitingReservations: 0,
+        readyReservations: 1,
+        loansInPeriod: 2,
+        returnsInPeriod: 1,
+      },
+      monthlyTrend: [
+        { monthKey: "2026-07", label: "Tem 2026", checkoutCount: 0, returnCount: 0 },
+        { monthKey: "2026-08", label: "Ağu 2026", checkoutCount: 1, returnCount: 0 },
+        { monthKey: "2026-09", label: "Eyl 2026", checkoutCount: 0, returnCount: 1 },
+        { monthKey: "2026-10", label: "Eki 2026", checkoutCount: 0, returnCount: 0 },
+        { monthKey: "2026-11", label: "Kas 2026", checkoutCount: 1, returnCount: 0 },
+        { monthKey: "2026-12", label: "Ara 2026", checkoutCount: 2, returnCount: 1 },
+      ],
+      topMaterials: [
+        {
+          schoolMaterialId: "11111111-1111-4111-8111-111111111111",
+          title: "Yunus Emre Divanı",
+          author: "Yunus Emre",
+          isbn: "9789750800016",
+          loanCount: 2,
+          availableCopies: 1,
+          totalCopies: 2,
+        },
+      ],
+      overdueItems: [
+        {
+          loanId: "22222222-2222-4222-8222-222222222222",
+          studentId: "33333333-3333-4333-8333-333333333333",
+          studentFullName: "Sentetik Öğrenci",
+          schoolNumber: "SYN-0901",
+          grade: "9",
+          section: "A",
+          title: "Yunus Emre Divanı",
+          assetNumber: "FRB-000001",
+          dueAt: "2026-12-10T12:00:00.000Z",
+          overdueDays: 8,
+        },
+      ],
+    };
+
+    expect(reportsOverviewResponseSchema.safeParse(validPayload).success).toBe(
+      true,
+    );
+    expect(
+      reportsOverviewResponseSchema.safeParse({
+        ...validPayload,
+        monthlyTrend: validPayload.monthlyTrend.slice(0, 5),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("enforces strict bounds on schoolPolicySchema and updateSchoolPolicySchema", () => {
+    expect(schoolPolicySchema.parse(DEFAULT_SCHOOL_POLICY)).toEqual(
+      DEFAULT_SCHOOL_POLICY,
+    );
+
+    expect(
+      schoolPolicySchema.safeParse({
+        ...DEFAULT_SCHOOL_POLICY,
+        maxActiveLoans: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      schoolPolicySchema.safeParse({
+        ...DEFAULT_SCHOOL_POLICY,
+        maxActiveLoans: 11,
+      }).success,
+    ).toBe(false);
+    expect(
+      schoolPolicySchema.safeParse({
+        ...DEFAULT_SCHOOL_POLICY,
+        loanPeriodDays: 61,
+      }).success,
+    ).toBe(false);
+    expect(
+      schoolPolicySchema.safeParse({
+        ...DEFAULT_SCHOOL_POLICY,
+        maxRenewals: 6,
+      }).success,
+    ).toBe(false);
+    expect(
+      schoolPolicySchema.safeParse({
+        ...DEFAULT_SCHOOL_POLICY,
+        reservationHoldHours: 11,
+      }).success,
+    ).toBe(false);
+    expect(
+      schoolPolicySchema.safeParse({
+        ...DEFAULT_SCHOOL_POLICY,
+        reservationHoldHours: 169,
+      }).success,
+    ).toBe(false);
+
+    expect(updateSchoolPolicySchema.safeParse({}).success).toBe(false);
+    expect(
+      updateSchoolPolicySchema.parse({ loanPeriodDays: 21 }),
+    ).toEqual({ loanPeriodDays: 21 });
+    expect(
+      updateSchoolPolicySchema.safeParse({
+        loanPeriodDays: 21,
+        unexpectedKey: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates audit feed query bounds and DTO shape", () => {
+    expect(auditFeedQuerySchema.parse({})).toEqual({ limit: 20 });
+    expect(auditFeedQuerySchema.parse({ limit: "35" })).toEqual({ limit: 35 });
+    expect(auditFeedQuerySchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(auditFeedQuerySchema.safeParse({ limit: 51 }).success).toBe(false);
+
+    expect(
+      auditFeedItemDtoSchema.safeParse({
+        id: "44444444-4444-4444-8444-444444444444",
+        action: "SCHOOL_POLICY_UPDATED",
+        entityType: "school",
+        createdAt: "2026-12-18T12:00:00.000Z",
+        actorName: "Sentetik Yönetici",
+        safeSummary: "Dolaşım politikası güncellendi.",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("defines the exact 8 Turkish overdue Excel column headers", () => {
+    expect(OVERDUE_REPORT_HEADERS).toEqual([
+      "Okul No",
+      "Ad Soyad",
+      "Sınıf / Şube",
+      "Eser Adı",
+      "Demirbaş No",
+      "Veriliş Tarihi",
+      "Son Teslim Tarihi",
+      "Gecikme (Gün)",
+    ]);
+  });
+});
