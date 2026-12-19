@@ -65,17 +65,34 @@ SERVER_KEY="${TLS_DIR}/farabi-lan.key"
 SERVER_CSR="${TLS_DIR}/farabi-lan.csr"
 SERVER_CRT="${TLS_DIR}/farabi-lan.crt"
 
-# 1. Local School Root CA (10 years)
+# 1. Local School Root CA (10 years) with explicit X.509 v3 CA extensions for Android/Chromium
 if [[ "${FORCE_REGEN}" == "true" || ! -f "${CA_KEY}" || ! -f "${CA_CRT}" ]]; then
   echo "==> Yerel Okul Kök Sertifika Otoritesi (CA) oluşturuluyor..."
+  CA_EXT_FILE="$(mktemp)"
+  cat > "${CA_EXT_FILE}" <<'EOF'
+[req]
+distinguished_name = req_distinguished_name
+x509_extensions = v3_ca
+prompt = no
+
+[req_distinguished_name]
+CN = FARABI Yerel Okul CA
+O = FARABI
+
+[v3_ca]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
   (
     umask 077
     openssl genrsa -out "${CA_KEY}" 2048 >/dev/null 2>&1
   )
   chmod 600 "${CA_KEY}"
   openssl req -x509 -new -nodes -key "${CA_KEY}" -sha256 -days 3650 \
-    -subj "/CN=FARABI Yerel Okul CA/O=FARABI" \
+    -config "${CA_EXT_FILE}" -extensions v3_ca \
     -out "${CA_CRT}" >/dev/null 2>&1
+  rm -f "${CA_EXT_FILE}"
   chmod 644 "${CA_CRT}"
 else
   echo "==> Mevcut Yerel Okul CA korundu: ${CA_CRT}"
@@ -98,8 +115,8 @@ if [[ "${NEED_SERVER_CERT}" == "true" ]]; then
   EXT_FILE="$(mktemp)"
   trap 'rm -f "${EXT_FILE}" "${SERVER_CSR}"' EXIT
   cat > "${EXT_FILE}" <<EOF
-basicConstraints=CA:FALSE
-keyUsage=digitalSignature,keyEncipherment
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
 subjectAltName=IP:${LAN_IP},IP:127.0.0.1,DNS:localhost
 EOF
@@ -130,16 +147,21 @@ append_cors_origin() {
   if [[ ! -f "${ENV_FILE}" ]]; then
     return 0
   fi
-  local line
-  line="$(awk -F= '/^CORS_ORIGINS=/{sub(/^CORS_ORIGINS=/,""); print; exit}' "${ENV_FILE}" || true)"
-  if [[ -z "${line}" ]]; then
+  if ! grep -q '^CORS_ORIGINS=' "${ENV_FILE}"; then
     printf '\nCORS_ORIGINS=%s\n' "${origin}" >> "${ENV_FILE}"
     return 0
   fi
-  if [[ ",${line}," == *",${origin},"* ]]; then
+  local line
+  line="$(awk -F= '/^CORS_ORIGINS=/{sub(/^CORS_ORIGINS=/,""); print; exit}' "${ENV_FILE}" || true)"
+  if [[ -n "${line}" && ",${line}," == *",${origin},"* ]]; then
     return 0
   fi
-  local updated="${line},${origin}"
+  local updated
+  if [[ -z "${line}" ]]; then
+    updated="${origin}"
+  else
+    updated="${line},${origin}"
+  fi
   local tmp_file
   tmp_file="$(mktemp)"
   awk -v val="${updated}" '

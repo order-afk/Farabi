@@ -226,6 +226,9 @@ export default function CameraBarcodeScannerModal({
           await videoRef.current.play().catch(() => {
             // Autoplay promise may reject in headless/mocked environments; loop checks readyState.
           });
+          if (activeSessionRef.current !== sessionId) {
+            return;
+          }
         }
 
         if (typeof navigator.mediaDevices.enumerateDevices === "function") {

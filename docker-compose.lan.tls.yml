@@ -5,4 +5,5 @@ services:
       - "${FARABI_TLS_PORT:-8443}:443"
     volumes:
       - ./docker/nginx/default.tls.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./docker/tls:/etc/nginx/tls:ro
+      - ./docker/tls/farabi-lan.crt:/etc/nginx/tls/farabi-lan.crt:ro
+      - ./docker/tls/farabi-lan.key:/etc/nginx/tls/farabi-lan.key:ro
