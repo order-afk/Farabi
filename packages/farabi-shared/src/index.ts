@@ -7,3 +7,4 @@ export * from "./inventory-schemas";
 export * from "./circulation-schemas";
 export * from "./transfer-schemas";
 export * from "./student-schemas";
+export * from "./reports-schemas";

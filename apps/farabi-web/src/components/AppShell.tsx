@@ -12,6 +12,8 @@ const CirculationDeskPage = lazy(() => import("./CirculationDeskPage"));
 const LoansPage = lazy(() => import("./LoansPage"));
 const MaterialDetailPage = lazy(() => import("./MaterialDetailPage"));
 const MyLibraryCardPage = lazy(() => import("./MyLibraryCardPage"));
+const OpsSettingsPage = lazy(() => import("./OpsSettingsPage"));
+const ReportsPage = lazy(() => import("./ReportsPage"));
 const ReservationsPage = lazy(() => import("./ReservationsPage"));
 const StudentLoansPage = lazy(() => import("./StudentLoansPage"));
 const StudentsPage = lazy(() => import("./StudentsPage"));
@@ -52,6 +54,8 @@ function getNavItemsForRole(role: UserRole): ReadonlyArray<NavItem> {
       items.push({ id: "students", label: "Öğrenciler" });
       items.push({ id: "units", label: "Birimler" });
       items.push({ id: "transfer", label: "Veri & Etiket" });
+      items.push({ id: "reports", label: "Raporlar" });
+      items.push({ id: "ops", label: "Ayarlar & Yedek" });
     }
     return items;
   }
@@ -158,6 +162,14 @@ export function AppShell({ user, onLogout }: AppShellProps) {
 
     if (activeSection === "transfer" && canMutateInventory) {
       return <TransferAndLabelsPage />;
+    }
+
+    if (activeSection === "reports" && canMutateInventory) {
+      return <ReportsPage />;
+    }
+
+    if (activeSection === "ops" && canMutateInventory) {
+      return <OpsSettingsPage userRole={user.role} />;
     }
 
     if (activeSection === "my-loans" && isStudent) {

@@ -1,0 +1,225 @@
+import { z } from "zod";
+import { USER_ROLES } from "./constants";
+
+export const REPORTS_PERIODS = ["30d", "90d", "180d", "365d", "all"] as const;
+export type ReportsPeriod = (typeof REPORTS_PERIODS)[number];
+
+export const REPORTS_PERIOD_LABELS_TR: Readonly<Record<ReportsPeriod, string>> =
+  {
+    "30d": "Son 30 Gün",
+    "90d": "Son 90 Gün",
+    "180d": "Son 6 Ay",
+    "365d": "Son 1 Yıl",
+    all: "Tümü",
+  };
+
+export const OVERDUE_REPORT_HEADERS = [
+  "Okul No",
+  "Ad Soyad",
+  "Sınıf / Şube",
+  "Eser Adı",
+  "Demirbaş No",
+  "Veriliş Tarihi",
+  "Son Teslim Tarihi",
+  "Gecikme (Gün)",
+] as const;
+
+export const SCHOOL_BACKUP_SCHEMA_VERSION = "farabi.school-backup.v1" as const;
+
+export const DEFAULT_SCHOOL_POLICY = {
+  maxActiveLoans: 3,
+  loanPeriodDays: 14,
+  maxRenewals: 1,
+  reservationHoldHours: 48,
+  blockCheckoutWhenOverdue: true,
+} as const;
+
+export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
+  LOGIN_SUCCESS: "Oturum Açma",
+  LOGOUT: "Oturum Kapatma",
+  LOAN_CHECKOUT: "Ödünç Verme",
+  LOAN_RETURN: "İade Alma",
+  LOAN_RENEW: "Süre Uzatma",
+  RESERVATION_CREATED: "Rezervasyon Oluşturma",
+  RESERVATION_READY: "Rezervasyon Teslime Hazır",
+  RESERVATION_FULFILLED: "Rezervasyon Teslim Edildi",
+  RESERVATION_CANCELLED: "Rezervasyon İptali",
+  RESERVATION_EXPIRED: "Rezervasyon Süresi Doldu",
+  MATERIAL_CREATED: "Eser Ekleme",
+  MATERIAL_UPDATED: "Eser Güncelleme",
+  MATERIAL_DELETED: "Eser Arşivleme",
+  COPY_CREATED: "Nüsha Ekleme",
+  COPY_UPDATED: "Nüsha Güncelleme",
+  COPY_DELETED: "Nüsha Arşivleme",
+  UNIT_CREATED: "Birim Ekleme",
+  UNIT_UPDATED: "Birim Güncelleme",
+  STUDENT_CREATED: "Öğrenci Kaydı",
+  STUDENT_UPDATED: "Öğrenci Güncelleme",
+  LIBRARY_CARD_ISSUED: "Kütüphane Kartı Üretimi",
+  LIBRARY_CARD_REVOKED: "Kütüphane Kartı İptali",
+  STUDENT_CARDS_PDF_EXPORTED: "Öğrenci Kartları PDF Dışa Aktarım",
+  MEB_EXCEL_IMPORT: "MEB Excel İçe Aktarım",
+  MEB_EXCEL_EXPORT: "MEB Excel Dışa Aktarım",
+  LABEL_PDF_EXPORT: "Etiket PDF Dışa Aktarım",
+  OVERDUE_REPORT_EXPORTED: "Gecikme Raporu (.xlsx) İndirme",
+  SCHOOL_POLICY_UPDATED: "Dolaşım Politikası Güncelleme",
+  SCHOOL_BACKUP_EXPORTED: "Okul JSON Yedek Alma",
+};
+
+export const reportsPeriodSchema = z
+  .enum(REPORTS_PERIODS, { error: "Geçersiz rapor dönemi seçildi." })
+  .default("90d");
+
+export const reportsOverviewQuerySchema = z.object({
+  period: reportsPeriodSchema.optional().default("90d"),
+});
+
+export type ReportsOverviewQuery = z.infer<typeof reportsOverviewQuerySchema>;
+
+export const reportsSummarySchema = z.object({
+  totalMaterials: z.number().int().min(0),
+  totalCopies: z.number().int().min(0),
+  availableCopies: z.number().int().min(0),
+  loanedCopies: z.number().int().min(0),
+  reservedCopies: z.number().int().min(0),
+  damagedOrRepairCopies: z.number().int().min(0),
+  activeStudents: z.number().int().min(0),
+  activeLoans: z.number().int().min(0),
+  overdueLoans: z.number().int().min(0),
+  waitingReservations: z.number().int().min(0),
+  readyReservations: z.number().int().min(0),
+  loansInPeriod: z.number().int().min(0),
+  returnsInPeriod: z.number().int().min(0),
+});
+
+export type ReportsSummary = z.infer<typeof reportsSummarySchema>;
+
+export const reportsMonthlyTrendItemSchema = z.object({
+  monthKey: z.string().regex(/^\d{4}-\d{2}$/, "Ay anahtarı YYYY-MM olmalıdır."),
+  label: z.string().min(1),
+  checkoutCount: z.number().int().min(0),
+  returnCount: z.number().int().min(0),
+});
+
+export type ReportsMonthlyTrendItem = z.infer<
+  typeof reportsMonthlyTrendItemSchema
+>;
+
+export const reportsTopMaterialItemSchema = z.object({
+  schoolMaterialId: z.string().uuid(),
+  title: z.string(),
+  author: z.string().nullable(),
+  isbn: z.string().nullable(),
+  loanCount: z.number().int().min(0),
+  availableCopies: z.number().int().min(0),
+  totalCopies: z.number().int().min(0),
+});
+
+export type ReportsTopMaterialItem = z.infer<
+  typeof reportsTopMaterialItemSchema
+>;
+
+export const reportsOverdueItemSchema = z.object({
+  loanId: z.string().uuid(),
+  studentId: z.string().uuid().nullable(),
+  studentFullName: z.string().nullable(),
+  schoolNumber: z.string().nullable(),
+  grade: z.string().nullable(),
+  section: z.string().nullable(),
+  title: z.string(),
+  assetNumber: z.string(),
+  dueAt: z.string(),
+  overdueDays: z.number().int().min(0),
+});
+
+export type ReportsOverdueItem = z.infer<typeof reportsOverdueItemSchema>;
+
+export const reportsOverviewResponseSchema = z.object({
+  period: z.enum(REPORTS_PERIODS),
+  generatedAt: z.string(),
+  summary: reportsSummarySchema,
+  monthlyTrend: z.array(reportsMonthlyTrendItemSchema).length(6),
+  topMaterials: z.array(reportsTopMaterialItemSchema).max(10),
+  overdueItems: z.array(reportsOverdueItemSchema).max(50),
+});
+
+export type ReportsOverviewResponse = z.infer<
+  typeof reportsOverviewResponseSchema
+>;
+
+export const schoolPolicySchema = z.object({
+  maxActiveLoans: z
+    .number({ error: "Maksimum aktif ödünç sayısı sayı olmalıdır." })
+    .int("Maksimum aktif ödünç sayısı tam sayı olmalıdır.")
+    .min(1, "Maksimum aktif ödünç sayısı en az 1 olmalıdır.")
+    .max(10, "Maksimum aktif ödünç sayısı en fazla 10 olabilir."),
+  loanPeriodDays: z
+    .number({ error: "Ödünç süresi sayı olmalıdır." })
+    .int("Ödünç süresi tam sayı olmalıdır.")
+    .min(1, "Ödünç süresi en az 1 gün olmalıdır.")
+    .max(60, "Ödünç süresi en fazla 60 gün olabilir."),
+  maxRenewals: z
+    .number({ error: "Maksimum süre uzatma sayısı sayı olmalıdır." })
+    .int("Maksimum süre uzatma sayısı tam sayı olmalıdır.")
+    .min(0, "Maksimum süre uzatma sayısı en az 0 olmalıdır.")
+    .max(5, "Maksimum süre uzatma sayısı en fazla 5 olabilir."),
+  reservationHoldHours: z
+    .number({ error: "Rezervasyon bekletme süresi sayı olmalıdır." })
+    .int("Rezervasyon bekletme süresi tam sayı olmalıdır.")
+    .min(12, "Rezervasyon bekletme süresi en az 12 saat olmalıdır.")
+    .max(168, "Rezervasyon bekletme süresi en fazla 168 saat olabilir."),
+  blockCheckoutWhenOverdue: z.boolean({
+    error: "Gecikmiş kitapta ödünç engeli alanı mantıksal değer olmalıdır.",
+  }),
+});
+
+export type SchoolPolicy = z.infer<typeof schoolPolicySchema>;
+
+export const updateSchoolPolicySchema = schoolPolicySchema
+  .partial()
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Güncellenecek en az bir politika alanı belirtilmelidir.",
+  });
+
+export type UpdateSchoolPolicyInput = z.input<typeof updateSchoolPolicySchema>;
+export type UpdateSchoolPolicyParsed = z.infer<typeof updateSchoolPolicySchema>;
+
+export const schoolPolicyResponseSchema = z.object({
+  schoolId: z.string().uuid(),
+  schoolName: z.string(),
+  schoolCode: z.string(),
+  policy: schoolPolicySchema,
+  updatedAt: z.string(),
+});
+
+export type SchoolPolicyResponse = z.infer<typeof schoolPolicyResponseSchema>;
+
+export const auditFeedQuerySchema = z.object({
+  limit: z.coerce
+    .number({ error: "Limit sayı olmalıdır." })
+    .int("Limit tam sayı olmalıdır.")
+    .min(1, "Limit en az 1 olmalıdır.")
+    .max(50, "Limit en fazla 50 olabilir.")
+    .default(20),
+});
+
+export type AuditFeedQuery = z.infer<typeof auditFeedQuerySchema>;
+
+export const auditFeedItemDtoSchema = z.object({
+  id: z.string().uuid(),
+  action: z.string(),
+  entityType: z.string(),
+  createdAt: z.string(),
+  actorName: z.string().nullable(),
+  actorRole: z.enum(USER_ROLES).nullable().optional(),
+  safeSummary: z.string(),
+});
+
+export type AuditFeedItemDto = z.infer<typeof auditFeedItemDtoSchema>;
+
+export const auditFeedResponseSchema = z.object({
+  items: z.array(auditFeedItemDtoSchema).max(50),
+});
+
+export type AuditFeedResponse = z.infer<typeof auditFeedResponseSchema>;
