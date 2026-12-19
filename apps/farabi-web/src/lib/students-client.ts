@@ -1,11 +1,13 @@
 import {
   issuedCardResponseSchema,
+  myLibraryCardResponseSchema,
   paginatedStudentsResponseSchema,
   revokeCardResponseSchema,
   studentDetailDtoSchema,
   studentProfileResponseSchema,
   type CreateStudentInput,
   type IssuedCardResponse,
+  type MyLibraryCardResponse,
   type PaginatedStudentsResponse,
   type RevokeCardInput,
   type RevokeCardResponse,
@@ -151,3 +153,17 @@ export async function downloadStudentCardsPdf(
   );
   return { blob, filename };
 }
+
+/**
+ * Fetches the authenticated student's own digital library card strictly in memory.
+ * Never persist the returned cardToken to localStorage or sessionStorage.
+ */
+export function getMyLibraryCard(): Promise<MyLibraryCardResponse> {
+  return requestJson(
+    "/api/v1/me/library-card",
+    myLibraryCardResponseSchema,
+    "Dijital kütüphane kartınız yüklenemedi.",
+    { method: "GET" },
+  );
+}
+

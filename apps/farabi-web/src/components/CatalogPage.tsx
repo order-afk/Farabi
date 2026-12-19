@@ -353,7 +353,7 @@ export default function CatalogPage({
           placeholder="Başlık, yazar, ISBN veya Dewey kodu ara..."
           aria-label="Katalog arama"
           data-testid="catalog-search"
-          className="flex-1 min-w-52 rounded border px-3 py-1.5 text-sm"
+          className="w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-52 rounded border px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
           style={{
             backgroundColor: "var(--surface-page)",
             borderColor: "var(--border-default)",
@@ -368,7 +368,7 @@ export default function CatalogPage({
           }}
           aria-label="Materyal türü filtresi"
           data-testid="catalog-type-filter"
-          className="rounded border px-3 py-1.5 text-sm"
+          className="flex-1 sm:flex-none rounded border px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
           style={{
             backgroundColor: "var(--surface-page)",
             borderColor: "var(--border-default)",
@@ -385,7 +385,7 @@ export default function CatalogPage({
         <button
           type="submit"
           data-testid="catalog-search-submit"
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+          className="rounded border px-4 py-2 sm:px-3 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
           style={{
             backgroundColor: "var(--surface-subtle)",
             borderColor: "var(--border-default)",
@@ -428,9 +428,11 @@ export default function CatalogPage({
               }}
             >
               <th className="px-3 py-2 font-bold">Başlık / Yazar</th>
-              <th className="px-3 py-2 font-bold">ISBN / Tür</th>
-              <th className="px-3 py-2 font-bold">Müsaitlik</th>
-              <th className="px-3 py-2 font-bold text-right">İşlem</th>
+              <th className="hidden sm:table-cell px-3 py-2 font-bold">
+                ISBN / Tür
+              </th>
+              <th className="px-2 sm:px-3 py-2 font-bold">Müsaitlik</th>
+              <th className="px-2 sm:px-3 py-2 font-bold text-right">İşlem</th>
             </tr>
           </thead>
           <tbody>
@@ -461,7 +463,7 @@ export default function CatalogPage({
                   className="border-t"
                   style={{ borderColor: "var(--border-default)" }}
                 >
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 min-w-0 break-words">
                     <p className="font-semibold">{item.title}</p>
                     <p
                       className="text-xs"
@@ -471,18 +473,25 @@ export default function CatalogPage({
                       {item.publisher ? ` • ${item.publisher}` : ""}
                       {item.publicationYear ? ` (${item.publicationYear})` : ""}
                     </p>
+                    <p
+                      className="sm:hidden text-xs mt-0.5"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                      {item.isbn ? ` • ${item.isbn}` : ""}
+                    </p>
                   </td>
-                  <td className="px-3 py-2.5 text-xs">
+                  <td className="hidden sm:table-cell px-3 py-2.5 text-xs">
                     <p>{item.isbn ?? "—"}</p>
                     <p style={{ color: "var(--text-secondary)" }}>
                       {MATERIAL_TYPE_LABELS_TR[item.materialType]}
                       {item.deweyCode ? ` • ${item.deweyCode}` : ""}
                     </p>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-2 sm:px-3 py-2.5">
                     <span
                       data-testid="material-availability-badge"
-                      className="inline-block rounded px-2 py-0.5 text-xs font-bold"
+                      className="inline-block rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap"
                       style={{
                         backgroundColor: "var(--badge-bg)",
                         color: "var(--badge-fg)",
@@ -499,12 +508,12 @@ export default function CatalogPage({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-2 sm:px-3 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => onSelectMaterial(item.schoolMaterialId)}
                       data-testid="material-detail-button"
-                      className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+                      className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
                       style={{
                         backgroundColor: "var(--surface-page)",
                         borderColor: "var(--border-default)",
@@ -527,7 +536,7 @@ export default function CatalogPage({
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-50 min-h-[44px] sm:min-h-0"
             style={{
               backgroundColor: "var(--surface-page)",
               borderColor: "var(--border-default)",
@@ -543,7 +552,7 @@ export default function CatalogPage({
             type="button"
             disabled={page >= meta.totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-50 min-h-[44px] sm:min-h-0"
             style={{
               backgroundColor: "var(--surface-page)",
               borderColor: "var(--border-default)",
