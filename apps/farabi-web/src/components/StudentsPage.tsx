@@ -16,6 +16,7 @@ import {
   updateStudent,
 } from "../lib/students-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
+import StudentBulkImportPanel from "./StudentBulkImportPanel";
 
 const PAGE_SIZE = 25;
 
@@ -55,6 +56,9 @@ export default function StudentsPage() {
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("all");
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [gradeSections, setGradeSections] = useState<string[]>([]);
+  const [cardPdfGradeSection, setCardPdfGradeSection] = useState("");
+  const [showImportPanel, setShowImportPanel] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -106,6 +110,9 @@ export default function StudentsPage() {
       setStudents(response.items);
       setTotal(response.meta.total);
       setTotalPages(response.meta.totalPages);
+      if (response.gradeSections) {
+        setGradeSections(response.gradeSections);
+      }
       setSelectedIds((prev) => {
         if (prev.size === 0) {
           return prev;
@@ -281,10 +288,12 @@ export default function StudentsPage() {
           ? { studentIds: specificStudentIds }
           : selectedIds.size > 0
             ? { studentIds: [...selectedIds] }
-            : {
-                grade: gradeFilter.trim() || undefined,
-                section: sectionFilter.trim() || undefined,
-              };
+            : cardPdfGradeSection
+              ? { gradeSection: cardPdfGradeSection }
+              : {
+                  grade: gradeFilter.trim() || undefined,
+                  section: sectionFilter.trim() || undefined,
+                };
 
       const file = await downloadStudentCardsPdf(payload);
       triggerBrowserDownload(file);
@@ -337,6 +346,27 @@ export default function StudentsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Kart PDF sınıf/şube filtresi"
+            data-testid="students-cards-pdf-class-select"
+            value={cardPdfGradeSection}
+            onChange={(e) => setCardPdfGradeSection(e.target.value)}
+            disabled={selectedIds.size > 0}
+            className="rounded border px-2.5 py-1.5 text-sm disabled:opacity-60"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <option value="">Tüm Aktif Öğrenciler</option>
+            {gradeSections.map((gs) => (
+              <option key={gs} value={gs}>
+                {gs}
+              </option>
+            ))}
+          </select>
+
           <button
             type="button"
             disabled={downloadingPdf}
@@ -353,7 +383,27 @@ export default function StudentsPage() {
               ? "PDF Hazırlanıyor..."
               : selectedIds.size > 0
                 ? `Seçili Kart PDF İndir (${selectedIds.size})`
-                : "Seçili / Sınıf Kart PDF İndir"}
+                : cardPdfGradeSection
+                  ? `${cardPdfGradeSection} Kart PDF İndir`
+                  : "Seçili / Sınıf Kart PDF İndir"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowImportPanel((prev) => !prev);
+              setErrorMessage(null);
+              setStatusMessage(null);
+            }}
+            data-testid="student-import-toggle"
+            className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {showImportPanel ? "Excel Panelini Kapat" : "Toplu Excel Aktar"}
           </button>
 
           <button
@@ -374,6 +424,18 @@ export default function StudentsPage() {
           </button>
         </div>
       </div>
+
+      {showImportPanel && (
+        <StudentBulkImportPanel
+          onClose={() => setShowImportPanel(false)}
+          onImported={async (message) => {
+            setStatusMessage(message);
+            setShowImportPanel(false);
+            setPage(1);
+            await loadStudents();
+          }}
+        />
+      )}
 
       {errorMessage && (
         <div

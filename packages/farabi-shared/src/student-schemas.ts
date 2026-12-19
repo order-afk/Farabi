@@ -219,11 +219,44 @@ export const studentCardsPdfRequestSchema = z.object({
       .max(16, "Şube filtresi en fazla 16 karakter olabilir.")
       .optional(),
   ),
+  gradeSection: z.preprocess(
+    preprocessOptionalTrimmedString,
+    z
+      .string({ error: "Sınıf / Şube filtresi metin olmalıdır." })
+      .max(40, "Sınıf / Şube filtresi en fazla 40 karakter olabilir.")
+      .optional(),
+  ),
 });
 
 export type StudentCardsPdfRequest = z.infer<
   typeof studentCardsPdfRequestSchema
 >;
+
+export const studentCardsPdfQuerySchema = z.object({
+  grade: z.preprocess(
+    preprocessOptionalTrimmedString,
+    z
+      .string({ error: "Sınıf filtresi metin olmalıdır." })
+      .max(16, "Sınıf filtresi en fazla 16 karakter olabilir.")
+      .optional(),
+  ),
+  section: z.preprocess(
+    preprocessOptionalTrimmedString,
+    z
+      .string({ error: "Şube filtresi metin olmalıdır." })
+      .max(16, "Şube filtresi en fazla 16 karakter olabilir.")
+      .optional(),
+  ),
+  gradeSection: z.preprocess(
+    preprocessOptionalTrimmedString,
+    z
+      .string({ error: "Sınıf / Şube filtresi metin olmalıdır." })
+      .max(40, "Sınıf / Şube filtresi en fazla 40 karakter olabilir.")
+      .optional(),
+  ),
+});
+
+export type StudentCardsPdfQuery = z.infer<typeof studentCardsPdfQuerySchema>;
 
 // ============================================================================
 // Response DTO Schemas
@@ -280,6 +313,7 @@ export type StudentProfileResponse = z.infer<
 export const paginatedStudentsResponseSchema = z.object({
   items: z.array(studentDetailDtoSchema),
   meta: paginatedMetaSchema,
+  gradeSections: z.array(z.string()).optional(),
 });
 
 export type PaginatedStudentsResponse = z.infer<
