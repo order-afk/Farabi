@@ -4,18 +4,24 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 COMPOSE_FILE="${COMPOSE_FILE:-${REPO_ROOT}/docker-compose.lan.yml}"
+TLS_COMPOSE_FILE="${TLS_COMPOSE_FILE:-${REPO_ROOT}/docker-compose.lan.tls.yml}"
 ENV_FILE="${ENV_FILE:-${REPO_ROOT}/.env.lan}"
 ENV_EXAMPLE="${REPO_ROOT}/.env.lan.example"
 WITH_DEMO_SEED=false
+WITH_TLS=false
 
 for arg in "$@"; do
   case "$arg" in
     --with-demo-seed)
       WITH_DEMO_SEED=true
       ;;
+    --with-tls)
+      WITH_TLS=true
+      ;;
     -h|--help)
-      echo "Kullanım: bash scripts/ops/setup-pardus.sh [--with-demo-seed]"
+      echo "Kullanım: bash scripts/ops/setup-pardus.sh [--with-demo-seed] [--with-tls]"
       echo "  --with-demo-seed  Sadece test/pilot kurulumlarında sentetik örnek verileri yükler."
+      echo "  --with-tls        Yerel okul ağı kamera taraması için HTTPS (port 8443) profilini etkinleştirir."
       exit 0
       ;;
     *)
@@ -86,13 +92,19 @@ else
   echo "  -> Mevcut .env.lan dosyası korundu (üzerine yazılmadı)."
 fi
 
-# Read FARABI_PORT and DB credentials safely for messaging & migrations.
+if [[ "${WITH_TLS}" == "true" ]]; then
+  echo "  -> Yerel LAN TLS sertifikaları hazırlanıyor (--with-tls)..."
+  ENV_FILE="${ENV_FILE}" bash "${SCRIPT_DIR}/setup-lan-tls.sh"
+fi
+
+# Read FARABI_PORT, FARABI_TLS_PORT and DB credentials safely for messaging & migrations.
 set -a
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 set +a
 
 FARABI_PORT="${FARABI_PORT:-8080}"
+FARABI_TLS_PORT="${FARABI_TLS_PORT:-8443}"
 POSTGRES_DB="${POSTGRES_DB:-farabi}"
 POSTGRES_USER="${POSTGRES_USER:-farabi}"
 
@@ -100,7 +112,11 @@ compose_cmd=(docker compose)
 if [[ -n "${COMPOSE_PROJECT_NAME:-}" ]]; then
   compose_cmd+=(-p "${COMPOSE_PROJECT_NAME}")
 fi
-compose_cmd+=(-f "${COMPOSE_FILE}" --env-file "${ENV_FILE}")
+compose_cmd+=(-f "${COMPOSE_FILE}")
+if [[ "${WITH_TLS}" == "true" ]]; then
+  compose_cmd+=(-f "${TLS_COMPOSE_FILE}")
+fi
+compose_cmd+=(--env-file "${ENV_FILE}")
 
 echo "==> [3/5] FARABİ LAN konteynerleri derlenip başlatılıyor..."
 "${compose_cmd[@]}" up -d --build
@@ -180,4 +196,8 @@ echo ""
 echo "FARABİ Okul Ağı (LAN) kurulumu tamamlandı."
 echo "Yerel erişim : http://127.0.0.1:${FARABI_PORT}"
 echo "Okul ağı URL : http://${DISPLAY_LAN_IP}:${FARABI_PORT}"
+if [[ "${WITH_TLS}" == "true" ]]; then
+  echo "HTTPS URL    : https://${DISPLAY_LAN_IP}:${FARABI_TLS_PORT}"
+  echo "Kök CA yolu  : ${REPO_ROOT}/docker/tls/farabi-lan-ca.crt"
+fi
 echo "Not: Günlük yedekleme için crontab'a scripts/ops/backup-db.sh eklemeyi unutmayın."

@@ -125,3 +125,38 @@ To run a full isolated end-to-end verification (builds images, boots containers 
 ```bash
 bash scripts/ops/verify-lan-stack.sh
 ```
+
+## 8. İsteğe Bağlı Yerel Ağ HTTPS/TLS Kurulumu (`--with-tls` — Kamera Barkod Okuma)
+
+Mobil cihazlar ve okul ağı (LAN) tarayıcıları, kamera erişimini (`getUserMedia`) güvenlik nedeniyle yalnızca **HTTPS** veya `localhost` üzerinde açar. Masaüstü bilgisayarlar `http://<LAN_IP>:8080` üzerinden çalışmaya devam ederken, kamera ile barkod okumak için isteğe bağlı yerel HTTPS profilini (`8443`) etkinleştirebilirsiniz:
+
+```bash
+bash scripts/ops/setup-pardus.sh --with-tls
+```
+
+Alternatif olarak yalnızca sertifikaları üretip/yenilemek için:
+
+```bash
+bash scripts/ops/setup-lan-tls.sh
+```
+
+> Bu işlem tamamen çevrimdışı (`openssl`) çalışır; `docker/tls/` altında oluşturulan özel anahtarlar ve sertifikalar `.gitignore` tarafından korunur ve asla depoya eklenmez.
+
+### Güvenlik Duvarı (Port 8443)
+
+Okul yerel ağında `8443/tcp` bağlantı noktasına izin verin:
+
+```bash
+sudo ufw allow 8443/tcp
+sudo ufw reload
+```
+
+### Android / Pardus Cihazlarda Kök Sertifikaya Güvenme
+
+Kamera izninin uyarısız açılması için `docker/tls/farabi-lan-ca.crt` dosyasını cihazlara bir kez kurun:
+
+- **Android:** `Ayarlar → Güvenlik → Şifreleme ve kimlik bilgileri → Sertifika yükle → CA sertifikası` yolunu izleyerek `farabi-lan-ca.crt` dosyasını seçin.
+- **Pardus / Debian:** Dosyayı `/usr/local/share/ca-certificates/farabi-lan-ca.crt` konumuna kopyalayıp `sudo update-ca-certificates` komutunu çalıştırın (Chrome/Chromium için gerekirse Ayarlar → Gizlilik ve güvenlik → Güvenlik → Sertifikaları yönet bölümünden **Yetkililer** sekmesine ekleyin).
+
+Kurulum tamamlandıktan sonra `https://<LAN_IP>:8443` adresinden bağlanıp Dolaşım Masası ve Katalog sayfalarındaki **Kamera** düğmesini kullanabilirsiniz.
+

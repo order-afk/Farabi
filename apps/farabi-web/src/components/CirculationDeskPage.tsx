@@ -12,8 +12,10 @@ import { formatApiError } from "../lib/api-client";
 import { checkoutCopy, returnCopy } from "../lib/circulation-client";
 import { formatDateTimeTr, formatDateTr } from "../lib/date-format";
 import { lookupBarcode } from "../lib/inventory-client";
+import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 
 type DeskMode = "checkout" | "return";
+type CameraTarget = "student" | "checkout_copy" | "return_copy" | null;
 
 interface SelectedStudent {
   kind: "card" | "schoolNumber";
@@ -63,6 +65,7 @@ export default function CirculationDeskPage() {
   const [promotedReservation, setPromotedReservation] =
     useState<ReservationDto | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLogEntry[]>([]);
+  const [cameraTarget, setCameraTarget] = useState<CameraTarget>(null);
   const inFlightRef = useRef(false);
 
   const appendLog = useCallback((entry: Omit<SessionLogEntry, "id" | "time">) => {
@@ -310,12 +313,15 @@ export default function CirculationDeskPage() {
   );
 
   useBarcodeScanner({
-    enabled: true,
+    enabled: cameraTarget === null,
     onScan: handleGlobalScan,
   });
 
   // Escape resets selected student / banners for rapid keyboard-first desk use
   useEffect(() => {
+    if (cameraTarget !== null) {
+      return;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setFeedback(null);
@@ -327,7 +333,96 @@ export default function CirculationDeskPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode]);
+  }, [mode, cameraTarget]);
+
+  const handleCameraDetected = useCallback(
+    (value: string) => {
+      const target = cameraTarget;
+      setCameraTarget(null);
+      if (!target || busy) {
+        return;
+      }
+      const trimmed = value.trim();
+      if (!trimmed) {
+        return;
+      }
+      const parsed = parseBarcode(trimmed);
+
+      if (target === "student") {
+        setStudentInput(trimmed);
+        if (parsed.kind === "STUDENT_CARD") {
+          void resolveStudentFromCard(parsed.normalized);
+          return;
+        }
+        setSelectedStudent({
+          kind: "schoolNumber",
+          schoolNumber: trimmed,
+        });
+        setStudentInput("");
+        setFeedback({
+          tone: "success",
+          message: `Okul numarası seçildi: ${trimmed}. Şimdi kitabın demirbaş barkodunu girin veya okutun.`,
+        });
+        return;
+      }
+
+      if (parsed.kind === "ISBN_13") {
+        setCopyInput(trimmed);
+        setFeedback({
+          tone: "warning",
+          message:
+            "ISBN okutuldu; ödünç/iade işlemi için fiziksel nüshanın demirbaş barkodunu okutun.",
+        });
+        return;
+      }
+
+      if (parsed.kind !== "ASSET_CODE") {
+        setCopyInput(trimmed);
+        setFeedback({
+          tone: "warning",
+          message:
+            "Lütfen geçerli bir demirbaş numarası girin (örn. FRB-2026-000001).",
+        });
+        return;
+      }
+
+      setCopyInput(parsed.normalized);
+      if (target === "return_copy") {
+        void performReturn(parsed.normalized, returnCondition);
+        return;
+      }
+
+      let studentToUse = selectedStudent;
+      if (!studentToUse && studentInput.trim()) {
+        const parsedStudent = parseBarcode(studentInput.trim());
+        if (parsedStudent.kind === "STUDENT_CARD") {
+          setFeedback({
+            tone: "warning",
+            message:
+              "Öğrenci kart kodunu önce 'Öğrenciyi Seç' ile doğrulayın veya kartı USB okuyucu ile okutun.",
+          });
+          return;
+        }
+        studentToUse = {
+          kind: "schoolNumber",
+          schoolNumber: studentInput.trim(),
+        };
+        setSelectedStudent(studentToUse);
+      }
+
+      void performCheckout(parsed.normalized, studentToUse ?? undefined);
+    },
+    [
+      busy,
+      cameraTarget,
+      performCheckout,
+      performReturn,
+      resolveStudentFromCard,
+      returnCondition,
+      selectedStudent,
+      studentInput,
+    ],
+  );
 
   const handleSelectStudentSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -638,6 +733,20 @@ export default function CirculationDeskPage() {
                 }}
               />
               <button
+                type="button"
+                disabled={busy}
+                onClick={() => setCameraTarget("student")}
+                data-testid="desk-student-camera-button"
+                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                Kamera
+              </button>
+              <button
                 type="submit"
                 disabled={busy || studentInput.trim().length === 0}
                 data-testid="desk-select-student-submit"
@@ -682,6 +791,20 @@ export default function CirculationDeskPage() {
                   color: "var(--text-primary)",
                 }}
               />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setCameraTarget("checkout_copy")}
+                data-testid="desk-checkout-camera-button"
+                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                Kamera
+              </button>
               <button
                 type="submit"
                 disabled={busy || copyInput.trim().length === 0}
@@ -757,6 +880,20 @@ export default function CirculationDeskPage() {
                 }}
               />
               <button
+                type="button"
+                disabled={busy}
+                onClick={() => setCameraTarget("return_copy")}
+                data-testid="desk-return-camera-button"
+                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--surface-card)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                Kamera
+              </button>
+              <button
                 type="submit"
                 disabled={busy || copyInput.trim().length === 0}
                 data-testid="desk-return-submit"
@@ -831,6 +968,24 @@ export default function CirculationDeskPage() {
           </ul>
         )}
       </div>
+
+      <CameraBarcodeScannerModal
+        open={cameraTarget !== null}
+        title={
+          cameraTarget === "student"
+            ? "Öğrenci Kartı Okut"
+            : cameraTarget === "return_copy"
+              ? "İade Nüsha Barkodu Okut"
+              : "Ödünç Nüsha Barkodu Okut"
+        }
+        hint={
+          cameraTarget === "student"
+            ? "Öğrenci kartındaki Code 128 barkodunu çerçeve içine hizalayın."
+            : "Kitabın demirbaş barkodunu (FRB-...) çerçeve içine hizalayın."
+        }
+        onDetected={handleCameraDetected}
+        onClose={() => setCameraTarget(null)}
+      />
     </section>
   );
 }

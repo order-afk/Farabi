@@ -1,5 +1,6 @@
 export * from "./constants";
 export * from "./barcode";
+export * from "./barcode-scan";
 export * from "./code128";
 export * from "./schemas";
 export * from "./auth-schemas";
