@@ -56,7 +56,7 @@ test.describe("FARABİ Reports, Policy Settings & Safe Backup E2E", () => {
       );
       await expect(loanPeriodInput).toHaveValue(updatedLoanPeriod);
       await expect(page.getByTestId("audit-feed-table")).toContainText(
-        "SCHOOL_POLICY_UPDATED",
+        "Dolaşım Politikası Güncelleme",
       );
 
       const backupDownloadPromise = page.waitForEvent("download");
