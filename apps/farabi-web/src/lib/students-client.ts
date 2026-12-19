@@ -1,0 +1,153 @@
+import {
+  issuedCardResponseSchema,
+  paginatedStudentsResponseSchema,
+  revokeCardResponseSchema,
+  studentDetailDtoSchema,
+  studentProfileResponseSchema,
+  type CreateStudentInput,
+  type IssuedCardResponse,
+  type PaginatedStudentsResponse,
+  type RevokeCardInput,
+  type RevokeCardResponse,
+  type StudentCardsPdfRequest,
+  type StudentDetailDto,
+  type StudentProfileResponse,
+  type StudentsListQuery,
+  type UpdateStudentInput,
+} from "@farabi/shared";
+import {
+  authorizedFetch,
+  extractError,
+  requestJson,
+  toQueryString,
+} from "./api-client";
+import type { DownloadedFile } from "./transfer-client";
+
+function parseContentDispositionFilename(
+  header: string | null,
+  fallback: string,
+): string {
+  if (!header) {
+    return fallback;
+  }
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return fallback;
+    }
+  }
+  const plainMatch = /filename="?([^";]+)"?/i.exec(header);
+  if (plainMatch?.[1]) {
+    return plainMatch[1].trim();
+  }
+  return fallback;
+}
+
+export function listStudents(
+  query: Partial<StudentsListQuery> = {},
+): Promise<PaginatedStudentsResponse> {
+  const qs = toQueryString({
+    page: query.page,
+    limit: query.limit,
+    q: query.q,
+    grade: query.grade,
+    section: query.section,
+    isActive: query.isActive,
+  });
+  return requestJson(
+    `/api/v1/students${qs}`,
+    paginatedStudentsResponseSchema,
+    "Öğrenci listesi yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export function getStudentProfile(
+  studentId: string,
+): Promise<StudentProfileResponse> {
+  return requestJson(
+    `/api/v1/students/${encodeURIComponent(studentId)}`,
+    studentProfileResponseSchema,
+    "Öğrenci detayları yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export function createStudent(
+  input: CreateStudentInput,
+): Promise<StudentDetailDto> {
+  return requestJson(
+    "/api/v1/students",
+    studentDetailDtoSchema,
+    "Öğrenci kaydı oluşturulamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateStudent(
+  studentId: string,
+  input: UpdateStudentInput,
+): Promise<StudentDetailDto> {
+  return requestJson(
+    `/api/v1/students/${encodeURIComponent(studentId)}`,
+    studentDetailDtoSchema,
+    "Öğrenci bilgileri güncellenemedi.",
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function issueStudentCard(
+  studentId: string,
+): Promise<IssuedCardResponse> {
+  return requestJson(
+    `/api/v1/students/${encodeURIComponent(studentId)}/cards/issue`,
+    issuedCardResponseSchema,
+    "Öğrenci kütüphane kartı üretilemedi.",
+    { method: "POST" },
+  );
+}
+
+export function revokeStudentCard(
+  studentId: string,
+  cardId: string,
+  input: RevokeCardInput = {},
+): Promise<RevokeCardResponse> {
+  return requestJson(
+    `/api/v1/students/${encodeURIComponent(studentId)}/cards/${encodeURIComponent(cardId)}/revoke`,
+    revokeCardResponseSchema,
+    "Öğrenci kütüphane kartı iptal edilemedi.",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function downloadStudentCardsPdf(
+  input: StudentCardsPdfRequest = {},
+): Promise<DownloadedFile> {
+  const res = await authorizedFetch("/api/v1/students/cards/pdf", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw await extractError(
+      res,
+      "Öğrenci kütüphane kartı PDF dosyası oluşturulamadı.",
+    );
+  }
+  const blob = await res.blob();
+  const filename = parseContentDispositionFilename(
+    res.headers.get("content-disposition"),
+    "farabi-ogrenci-kartlari.pdf",
+  );
+  return { blob, filename };
+}

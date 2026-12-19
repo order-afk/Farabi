@@ -28,6 +28,7 @@ import { registerCopyRoutes } from "./modules/copies/routes";
 import { registerLabelRoutes } from "./modules/labels/routes";
 import { registerMebTransferRoutes } from "./modules/meb-transfer/routes";
 import { registerReservationRoutes } from "./modules/reservations/routes";
+import { registerStudentRoutes } from "./modules/students/routes";
 import { registerUnitRoutes } from "./modules/units/routes";
 import { createAuthGuards } from "./plugins/auth-guard";
 
@@ -188,6 +189,7 @@ export async function buildApp(
   await registerReservationRoutes(app, { db, guards });
   await registerMebTransferRoutes(app, { db, guards });
   await registerLabelRoutes(app, { db, guards });
+  await registerStudentRoutes(app, { db, guards });
 
   app.get(
     "/api/v1/admin/ping",
