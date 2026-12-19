@@ -70,11 +70,13 @@ export function Code128Barcode({
   return (
     <div
       data-testid={quietZoneTestId}
-      className={`w-full rounded border px-3 py-4 flex items-center justify-center ${className}`}
+      className={`barcode-light-lock w-full rounded border px-3 py-4 flex items-center justify-center ${className}`}
       style={{
         backgroundColor: "#ffffff",
         borderColor: "#cbd5e1",
         color: "#000000",
+        colorScheme: "only light",
+        forcedColorAdjust: "none",
       }}
     >
       <svg
@@ -90,6 +92,8 @@ export function Code128Barcode({
           minHeight: `${minHeightPx}px`,
           maxWidth: "100%",
           backgroundColor: "#ffffff",
+          colorScheme: "only light",
+          forcedColorAdjust: "none",
         }}
       >
         <rect

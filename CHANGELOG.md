@@ -5,6 +5,12 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-19
+
+### Fixed
+
+- Hardened digital library card Code 128B barcode quiet zones against Chromium/Cromite/Samsung Internet Auto-Dark and Force-Dark inversion by adding a `.barcode-light-lock` utility (`color-scheme: only light`, `forced-color-adjust: none`, explicit `#ffffff`/`#000000`) to `Code128Barcode` (container and `<svg>`) and the full-screen `Okutma Modu (Büyüt)` scan overlay, complementing the existing `<meta name="color-scheme" content="light dark" />` declaration and ISO/IEC 15417 `>= 10`-module `#ffffff` SVG quiet zone.
+
 ## [1.0.0] - 2026-12-19
 
 First production release of FARABİ for isolated school LANs (Pardus 23 / Debian 12, legacy 3–4 GB RAM PCs), completing Phases 1–3.

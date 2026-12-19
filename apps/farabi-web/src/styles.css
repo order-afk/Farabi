@@ -61,3 +61,10 @@ a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+.barcode-light-lock {
+  color-scheme: only light;
+  forced-color-adjust: none;
+  background-color: #ffffff;
+  color: #000000;
+}
