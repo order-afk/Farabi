@@ -5,9 +5,11 @@ import { PDFDocument, rgb } from "pdf-lib";
 import {
   STUDENT_CARDS_PDF_MAX_CARDS,
   STUDENT_CARD_PREFIX,
+  formatGradeSection,
   joinFullName,
   maskCardToken,
   parseBarcode,
+  parseGradeSection,
   splitFullName,
   type CreateStudentInput,
   type IssuedCardResponse,
@@ -74,7 +76,7 @@ function mapCardSummary(row: CardRow): LibraryCardSummaryDto {
   };
 }
 
-function generateStudentCardToken(): string {
+export function generateStudentCardToken(): string {
   const token = `${STUDENT_CARD_PREFIX}${randomBytes(24).toString("base64url")}`;
   const parsed = parseBarcode(token);
   if (parsed.kind !== "STUDENT_CARD") {
@@ -220,10 +222,21 @@ export async function listStudents(
     .offset(offset);
 
   const studentIds = rows.map((r) => r.id);
-  const [loanCounts, activeCards] = await Promise.all([
+  const [loanCounts, activeCards, classRows] = await Promise.all([
     getActiveLoanCountsByStudentIds(db, schoolId, studentIds),
     getActiveCardsByStudentIds(db, schoolId, studentIds),
+    db
+      .selectDistinct({
+        grade: students.grade,
+        section: students.section,
+      })
+      .from(students)
+      .where(and(eq(students.schoolId, schoolId), eq(students.isActive, true))),
   ]);
+
+  const gradeSections = classRows
+    .map((r) => formatGradeSection(r.grade, r.section))
+    .sort((a, b) => a.localeCompare(b, "tr-TR", { numeric: true }));
 
   const items: StudentDetailDto[] = rows.map((r) => ({
     id: r.id,
@@ -244,6 +257,7 @@ export async function listStudents(
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
     },
+    gradeSections,
   };
 }
 
@@ -958,14 +972,28 @@ export async function generateStudentCardsPdf(
       eq(libraryCards.status, "active"),
     ];
 
+    const hasGradeSectionFilter = Boolean(input.gradeSection);
     if (input.studentIds && input.studentIds.length > 0) {
       conditions.push(inArray(students.id, input.studentIds));
     }
-    if (input.grade) {
-      conditions.push(eq(students.grade, input.grade));
-    }
-    if (input.section) {
-      conditions.push(eq(students.section, input.section));
+    if (input.gradeSection) {
+      const parsedClass = parseGradeSection(input.gradeSection);
+      if (!parsedClass) {
+        throw new AppError(
+          400,
+          "INVALID_GRADE_SECTION",
+          "Sınıf / Şube filtresi '9/A' biçiminde olmalıdır.",
+        );
+      }
+      conditions.push(eq(students.grade, parsedClass.grade));
+      conditions.push(eq(students.section, parsedClass.section));
+    } else {
+      if (input.grade) {
+        conditions.push(eq(students.grade, input.grade));
+      }
+      if (input.section) {
+        conditions.push(eq(students.section, input.section));
+      }
     }
 
     const data = await tx
@@ -996,9 +1024,11 @@ export async function generateStudentCardsPdf(
 
     if (data.length === 0) {
       throw new AppError(
-        404,
+        hasGradeSectionFilter ? 400 : 404,
         "NO_ACTIVE_CARDS_FOUND",
-        "Yazdırılacak aktif öğrenci kütüphane kartı bulunamadı.",
+        hasGradeSectionFilter
+          ? `${input.gradeSection} sınıf/şubesinde yazdırılacak aktif kütüphane kartı bulunamadı.`
+          : "Yazdırılacak aktif öğrenci kütüphane kartı bulunamadı.",
       );
     }
 
@@ -1012,6 +1042,7 @@ export async function generateStudentCardsPdf(
       metadataJson: {
         cardCount: data.length,
         hasStudentIdFilter: Boolean(input.studentIds?.length),
+        hasGradeSectionFilter,
       },
     });
 

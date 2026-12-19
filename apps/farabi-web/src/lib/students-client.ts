@@ -4,6 +4,8 @@ import {
   paginatedStudentsResponseSchema,
   revokeCardResponseSchema,
   studentDetailDtoSchema,
+  studentImportCommitResponseSchema,
+  studentImportPreviewResponseSchema,
   studentProfileResponseSchema,
   type CreateStudentInput,
   type IssuedCardResponse,
@@ -13,6 +15,9 @@ import {
   type RevokeCardResponse,
   type StudentCardsPdfRequest,
   type StudentDetailDto,
+  type StudentImportCommitRequest,
+  type StudentImportCommitResponse,
+  type StudentImportPreviewResponse,
   type StudentProfileResponse,
   type StudentsListQuery,
   type UpdateStudentInput,
@@ -136,7 +141,10 @@ export function revokeStudentCard(
 export async function downloadStudentCardsPdf(
   input: StudentCardsPdfRequest = {},
 ): Promise<DownloadedFile> {
-  const res = await authorizedFetch("/api/v1/students/cards/pdf", {
+  const qs = input.gradeSection
+    ? toQueryString({ gradeSection: input.gradeSection })
+    : "";
+  const res = await authorizedFetch(`/api/v1/students/cards/pdf${qs}`, {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -152,6 +160,52 @@ export async function downloadStudentCardsPdf(
     "farabi-ogrenci-kartlari.pdf",
   );
   return { blob, filename };
+}
+
+export async function downloadStudentImportTemplate(): Promise<DownloadedFile> {
+  const res = await authorizedFetch("/api/v1/students/import/template", {
+    method: "GET",
+  });
+  if (!res.ok) {
+    throw await extractError(res, "Örnek Excel şablonu indirilemedi.");
+  }
+  const blob = await res.blob();
+  const filename = parseContentDispositionFilename(
+    res.headers.get("content-disposition"),
+    "farabi-ogrenci-aktarim-sablonu.xlsx",
+  );
+  return { blob, filename };
+}
+
+export async function previewStudentImportExcel(
+  file: File,
+): Promise<StudentImportPreviewResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return requestJson(
+    "/api/v1/students/import/preview",
+    studentImportPreviewResponseSchema,
+    "Excel önizlemesi oluşturulamadı.",
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
+}
+
+export function commitStudentImportExcel(
+  input: StudentImportCommitRequest,
+): Promise<StudentImportCommitResponse> {
+  return requestJson(
+    "/api/v1/students/import/commit",
+    studentImportCommitResponseSchema,
+    "Öğrenci Excel aktarımı tamamlanamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
 }
 
 /**
