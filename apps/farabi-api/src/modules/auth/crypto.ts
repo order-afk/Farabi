@@ -143,3 +143,46 @@ export function hashRefreshToken(
     .update(rawRefreshToken, "utf8")
     .digest("hex");
 }
+
+const TEMP_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const TEMP_LOWER = "abcdefghijkmnopqrstuvwxyz";
+const TEMP_DIGITS = "23456789";
+const TEMP_SYMBOLS = "!@#$%&*?";
+const TEMP_ALL = `${TEMP_UPPER}${TEMP_LOWER}${TEMP_DIGITS}`;
+
+function pickRandomChar(alphabet: string): string {
+  return alphabet[crypto.randomInt(0, alphabet.length)]!;
+}
+
+/**
+ * Generates a readable, unambiguous 14-character temporary password guaranteed
+ * to contain uppercase, lowercase, digit, and symbol characters.
+ * Format: XXXX-XXXX-XXX! (e.g., K7mP-4xQ9-Rn2!)
+ */
+export function generateTemporaryPassword(): string {
+  const chars: string[] = [
+    pickRandomChar(TEMP_UPPER),
+    pickRandomChar(TEMP_ALL),
+    pickRandomChar(TEMP_LOWER),
+    pickRandomChar(TEMP_UPPER),
+    pickRandomChar(TEMP_DIGITS),
+    pickRandomChar(TEMP_LOWER),
+    pickRandomChar(TEMP_UPPER),
+    pickRandomChar(TEMP_DIGITS),
+    pickRandomChar(TEMP_UPPER),
+    pickRandomChar(TEMP_LOWER),
+    pickRandomChar(TEMP_DIGITS),
+  ];
+
+  // Fisher-Yates shuffle over the 11 alphanumeric characters using CSPRNG
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = chars[i]!;
+    chars[i] = chars[j]!;
+    chars[j] = tmp;
+  }
+
+  const symbol = pickRandomChar(TEMP_SYMBOLS);
+  return `${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8, 11).join("")}${symbol}`;
+}
+

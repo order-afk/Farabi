@@ -6,6 +6,7 @@ import {
   studentDetailDtoSchema,
   studentImportCommitResponseSchema,
   studentImportPreviewResponseSchema,
+  studentPasswordResetResponseSchema,
   studentProfileResponseSchema,
   type CreateStudentInput,
   type IssuedCardResponse,
@@ -18,6 +19,7 @@ import {
   type StudentImportCommitRequest,
   type StudentImportCommitResponse,
   type StudentImportPreviewResponse,
+  type StudentPasswordResetResponse,
   type StudentProfileResponse,
   type StudentsListQuery,
   type UpdateStudentInput,
@@ -218,6 +220,21 @@ export function getMyLibraryCard(): Promise<MyLibraryCardResponse> {
     myLibraryCardResponseSchema,
     "Dijital kütüphane kartınız yüklenemedi.",
     { method: "GET" },
+  );
+}
+
+/**
+ * Requests a one-time temporary password reset (or initial student account activation).
+ * Never persist the returned temporaryPassword to storage.
+ */
+export function resetStudentPassword(
+  studentId: string,
+): Promise<StudentPasswordResetResponse> {
+  return requestJson(
+    `/api/v1/students/${encodeURIComponent(studentId)}/reset-password`,
+    studentPasswordResetResponseSchema,
+    "Öğrenci parolası sıfırlanamadı.",
+    { method: "POST" },
   );
 }
 

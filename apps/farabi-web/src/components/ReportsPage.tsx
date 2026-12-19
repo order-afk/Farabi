@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   REPORTS_PERIODS,
   REPORTS_PERIOD_LABELS_TR,
+  formatClearanceStatusLabel,
+  type ClearanceReportResponse,
   type ReportsMonthlyTrendItem,
   type ReportsOverviewResponse,
   type ReportsPeriod,
@@ -9,7 +11,9 @@ import {
 import { formatApiError } from "../lib/api-client";
 import { formatDateTr } from "../lib/date-format";
 import {
+  downloadClearanceReportExcel,
   downloadOverdueReportExcel,
+  fetchClearanceReport,
   fetchReportsOverview,
 } from "../lib/reports-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
@@ -186,6 +190,19 @@ export default function ReportsPage() {
 
   const exportLockRef = useRef(false);
 
+  // End-of-term clearance report state
+  const [clearanceGradeSection, setClearanceGradeSection] = useState("");
+  const [clearanceOnlyPending, setClearanceOnlyPending] = useState(true);
+  const [clearanceData, setClearanceData] =
+    useState<ClearanceReportResponse | null>(null);
+  const [clearanceLoading, setClearanceLoading] = useState(true);
+  const [clearanceError, setClearanceError] = useState<string | null>(null);
+  const [clearanceExportMessage, setClearanceExportMessage] = useState<
+    string | null
+  >(null);
+  const [clearanceExporting, setClearanceExporting] = useState(false);
+  const clearanceExportLockRef = useRef(false);
+
   const loadReports = useCallback(async (selectedPeriod: ReportsPeriod) => {
     setLoading(true);
     setError(null);
@@ -199,9 +216,34 @@ export default function ReportsPage() {
     }
   }, []);
 
+  const loadClearance = useCallback(
+    async (gradeSection: string, onlyPending: boolean) => {
+      setClearanceLoading(true);
+      setClearanceError(null);
+      try {
+        const response = await fetchClearanceReport({
+          gradeSection: gradeSection.trim() || undefined,
+          onlyPending,
+        });
+        setClearanceData(response);
+      } catch (err) {
+        setClearanceError(
+          formatApiError(err, "İlişik kesme raporu verileri alınamadı."),
+        );
+      } finally {
+        setClearanceLoading(false);
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     void loadReports(period);
   }, [loadReports, period]);
+
+  useEffect(() => {
+    void loadClearance(clearanceGradeSection, clearanceOnlyPending);
+  }, [loadClearance, clearanceGradeSection, clearanceOnlyPending]);
 
   const handleOverdueExport = async () => {
     if (exportLockRef.current) {
@@ -221,6 +263,34 @@ export default function ReportsPage() {
     } finally {
       exportLockRef.current = false;
       setExporting(false);
+    }
+  };
+
+  const handleClearanceExport = async () => {
+    if (clearanceExportLockRef.current) {
+      return;
+    }
+    clearanceExportLockRef.current = true;
+    setClearanceExporting(true);
+    setClearanceError(null);
+    setClearanceExportMessage(null);
+
+    try {
+      const file = await downloadClearanceReportExcel({
+        gradeSection: clearanceGradeSection.trim() || undefined,
+        onlyPending: clearanceOnlyPending,
+      });
+      triggerBrowserDownload(file);
+      setClearanceExportMessage(
+        `İlişik kesme raporu indirildi: ${file.filename}`,
+      );
+    } catch (err) {
+      setClearanceError(
+        formatApiError(err, "İlişik kesme raporu (.xlsx) indirilemedi."),
+      );
+    } finally {
+      clearanceExportLockRef.current = false;
+      setClearanceExporting(false);
     }
   };
 
@@ -552,6 +622,359 @@ export default function ReportsPage() {
           </section>
         </>
       )}
+
+      <section
+        className="space-y-3 rounded border p-4"
+        data-testid="clearance-report-section"
+        aria-label="Dönem Sonu İlişik Kesme"
+        style={{
+          backgroundColor: "var(--surface-page)",
+          borderColor: "var(--border-default)",
+        }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold">Dönem Sonu İlişik Kesme</h3>
+            <p
+              className="text-xs mt-0.5"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Sınıf veya okul genelinde üzerinde iade edilmemiş kitap bulunan
+              öğrencileri listeleyin ve Excel olarak dışa aktarın.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="clearance-grade-select" className="sr-only">
+              Sınıf / Şube
+            </label>
+            <select
+              id="clearance-grade-select"
+              data-testid="clearance-grade-select"
+              value={clearanceGradeSection}
+              onChange={(e) => setClearanceGradeSection(e.target.value)}
+              className="rounded border px-3 py-1.5 text-sm font-medium"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <option value="">Tüm Okul</option>
+              {(clearanceData?.availableGradeSections ?? []).map((gs) => (
+                <option key={gs} value={gs}>
+                  {gs}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              data-testid="clearance-refresh-btn"
+              onClick={() =>
+                void loadClearance(clearanceGradeSection, clearanceOnlyPending)
+              }
+              disabled={clearanceLoading}
+              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {clearanceLoading ? "Yükleniyor..." : "Listeyi Yenile"}
+            </button>
+
+            <button
+              type="button"
+              data-testid="clearance-export-btn"
+              onClick={() => void handleClearanceExport()}
+              disabled={clearanceExporting}
+              className="rounded px-3 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--brand-bg)",
+                color: "var(--brand-fg)",
+              }}
+            >
+              {clearanceExporting ? "Hazırlanıyor..." : "Excel İndir (.xlsx)"}
+            </button>
+          </div>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            data-testid="clearance-only-pending-toggle"
+            checked={clearanceOnlyPending}
+            onChange={(e) => setClearanceOnlyPending(e.target.checked)}
+          />
+          <span>Yalnızca üzerinde kitap bulunanları göster</span>
+        </label>
+
+        {clearanceError && (
+          <div
+            role="alert"
+            className="rounded border px-3 py-2 text-sm font-medium"
+            style={{
+              backgroundColor: "var(--error-bg, #fef2f2)",
+              borderColor: "var(--error-border, #dc2626)",
+              color: "var(--error-fg, #991b1b)",
+            }}
+          >
+            {clearanceError}
+          </div>
+        )}
+
+        {clearanceExportMessage && (
+          <div
+            role="status"
+            data-testid="clearance-export-status"
+            className="rounded border px-3 py-2 text-sm font-medium"
+            style={{
+              backgroundColor: "var(--badge-bg)",
+              borderColor: "var(--border-default)",
+              color: "var(--badge-fg)",
+            }}
+          >
+            {clearanceExportMessage}
+          </div>
+        )}
+
+        {clearanceData && (
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+            data-testid="clearance-summary-grid"
+          >
+            <div
+              className="rounded border p-3"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+              }}
+            >
+              <p
+                className="text-xs font-bold uppercase tracking-wider"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Toplam Öğrenci
+              </p>
+              <p className="text-xl font-bold mt-1">
+                {clearanceData.summary.totalStudents}
+              </p>
+            </div>
+            <div
+              className="rounded border p-3"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+              }}
+            >
+              <p
+                className="text-xs font-bold uppercase tracking-wider"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                İlişiksiz
+              </p>
+              <p
+                className="text-xl font-bold mt-1"
+                style={{ color: "var(--success-fg, #166534)" }}
+              >
+                {clearanceData.summary.clearedStudents}
+              </p>
+            </div>
+            <div
+              className="rounded border p-3"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor:
+                  clearanceData.summary.pendingStudents > 0
+                    ? "#dc2626"
+                    : "var(--border-default)",
+              }}
+            >
+              <p
+                className="text-xs font-bold uppercase tracking-wider"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Kitap İadesi Bekleyen
+              </p>
+              <p
+                className="text-xl font-bold mt-1"
+                style={{
+                  color:
+                    clearanceData.summary.pendingStudents > 0
+                      ? "#b91c1c"
+                      : "var(--text-primary)",
+                }}
+              >
+                {clearanceData.summary.pendingStudents}
+              </p>
+            </div>
+            <div
+              className="rounded border p-3"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-default)",
+              }}
+            >
+              <p
+                className="text-xs font-bold uppercase tracking-wider"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Aktif / Geciken Kitap
+              </p>
+              <p className="text-xl font-bold mt-1">
+                {clearanceData.summary.totalActiveLoans} /{" "}
+                <span
+                  style={{
+                    color:
+                      clearanceData.summary.totalOverdueLoans > 0
+                        ? "#b91c1c"
+                        : "inherit",
+                  }}
+                >
+                  {clearanceData.summary.totalOverdueLoans}
+                </span>
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div
+          className="overflow-x-auto rounded border"
+          style={{
+            backgroundColor: "var(--surface-card)",
+            borderColor: "var(--border-default)",
+          }}
+        >
+          <table
+            className="w-full text-sm text-left border-collapse"
+            data-testid="clearance-report-table"
+          >
+            <thead style={{ backgroundColor: "var(--surface-page)" }}>
+              <tr
+                className="border-b"
+                style={{ borderColor: "var(--border-default)" }}
+              >
+                <th className="px-3 py-2 font-bold">Okul No</th>
+                <th className="px-3 py-2 font-bold">Ad Soyad</th>
+                <th className="px-3 py-2 font-bold">Sınıf / Şube</th>
+                <th className="px-3 py-2 font-bold">Durum</th>
+                <th className="px-3 py-2 font-bold text-right">
+                  Aktif / Geciken
+                </th>
+                <th className="px-3 py-2 font-bold">Üzerindeki Kitaplar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {clearanceLoading && !clearanceData ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-3 py-4 text-center"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    İlişik kesme listesi yükleniyor...
+                  </td>
+                </tr>
+              ) : (clearanceData?.items.length ?? 0) === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-3 py-4 text-center"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {clearanceOnlyPending
+                      ? "Seçili kapsamda üzerinde iade edilmemiş kitap bulunan öğrenci yok."
+                      : "Seçili kapsamda aktif öğrenci kaydı bulunamadı."}
+                  </td>
+                </tr>
+              ) : (
+                clearanceData!.items.map((item) => {
+                  const isPending = item.clearanceStatus === "pending";
+                  return (
+                    <tr
+                      key={item.studentId}
+                      className="border-b last:border-b-0 align-top"
+                      style={{ borderColor: "var(--border-default)" }}
+                    >
+                      <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                        {item.schoolNumber}
+                      </td>
+                      <td className="px-3 py-2 font-medium whitespace-nowrap">
+                        {item.fullName}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {item.gradeSection}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span
+                          className="rounded px-2 py-0.5 text-xs font-bold"
+                          style={
+                            isPending
+                              ? {
+                                  backgroundColor: "var(--alert-bg, #fef2f2)",
+                                  color: "var(--alert-fg, #991b1b)",
+                                }
+                              : {
+                                  backgroundColor: "var(--success-bg, #dcfce7)",
+                                  color: "var(--success-fg, #166534)",
+                                }
+                          }
+                        >
+                          {formatClearanceStatusLabel(item.clearanceStatus)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-semibold">
+                        {item.activeLoanCount} /{" "}
+                        <span
+                          style={{
+                            color:
+                              item.overdueLoanCount > 0 ? "#b91c1c" : "inherit",
+                          }}
+                        >
+                          {item.overdueLoanCount}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-xs">
+                        {item.unreturnedBooks.length === 0 ? (
+                          <span style={{ color: "var(--text-secondary)" }}>
+                            —
+                          </span>
+                        ) : (
+                          <ul className="space-y-1">
+                            {item.unreturnedBooks.map((book) => (
+                              <li key={book.loanId}>
+                                <span className="font-mono font-semibold">
+                                  {book.copyBarcode}
+                                </span>{" "}
+                                — {book.title}{" "}
+                                <span
+                                  style={{
+                                    color: book.isOverdue
+                                      ? "#b91c1c"
+                                      : "var(--text-secondary)",
+                                  }}
+                                >
+                                  (Son: {formatDateTr(book.dueAt)}
+                                  {book.isOverdue
+                                    ? `, ${book.overdueDays}g gecikmiş`
+                                    : ""}
+                                  )
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

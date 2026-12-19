@@ -1,9 +1,11 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   USER_ROLE_LABELS_TR,
+  changePasswordRequestSchema,
   type AuthUser,
   type UserRole,
 } from "@farabi/shared";
+import { changePassword } from "../lib/auth-client";
 import { BarcodeLookupBar } from "./BarcodeLookupBar";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -97,7 +99,84 @@ export function AppShell({ user, onLogout }: AppShellProps) {
   );
   const [loggingOut, setLoggingOut] = useState(false);
 
+  // Self-service change password modal state
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [changePasswordError, setChangePasswordError] = useState<string | null>(
+    null,
+  );
+  const [changePasswordSuccess, setChangePasswordSuccess] = useState<
+    string | null
+  >(null);
+
   const roleLabel = USER_ROLE_LABELS_TR[user.role];
+
+  const closeChangePasswordModal = useCallback(() => {
+    setShowChangePassword(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setChangePasswordError(null);
+    setChangePasswordSuccess(null);
+    setChangingPassword(false);
+  }, []);
+
+  useEffect(() => {
+    if (!showChangePassword) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !changingPassword) {
+        closeChangePasswordModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showChangePassword, changingPassword, closeChangePasswordModal]);
+
+  const handleChangePasswordSubmit = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setChangePasswordError(null);
+    setChangePasswordSuccess(null);
+
+    if (newPassword !== confirmNewPassword) {
+      setChangePasswordError("Yeni parola ve tekrarı eşleşmiyor.");
+      return;
+    }
+
+    const parsed = changePasswordRequestSchema.safeParse({
+      currentPassword,
+      newPassword,
+    });
+    if (!parsed.success) {
+      setChangePasswordError(
+        parsed.error.issues[0]?.message ?? "Lütfen parola alanlarını kontrol edin.",
+      );
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      await changePassword(parsed.data);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setChangePasswordSuccess("Parolanız başarıyla güncellendi.");
+    } catch (err) {
+      setChangePasswordError(
+        err instanceof Error
+          ? err.message
+          : "Parola değiştirme işlemi başarısız oldu.",
+      );
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   const handleLogoutClick = async () => {
     setLoggingOut(true);
@@ -237,6 +316,23 @@ export function AppShell({ user, onLogout }: AppShellProps) {
               {roleLabel}
             </span>
             <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => {
+                setChangePasswordError(null);
+                setChangePasswordSuccess(null);
+                setShowChangePassword(true);
+              }}
+              data-testid="change-password-button"
+              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+              style={{
+                backgroundColor: "var(--surface-page)",
+                borderColor: "var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              Parola Değiştir
+            </button>
             <button
               type="button"
               onClick={handleLogoutClick}
@@ -383,6 +479,195 @@ export function AppShell({ user, onLogout }: AppShellProps) {
             );
           })}
         </nav>
+      )}
+
+      {showChangePassword && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="change-password-modal-title"
+            data-testid="change-password-modal"
+            className="w-full max-w-md rounded border p-5 space-y-4"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2
+                id="change-password-modal-title"
+                className="text-base font-bold"
+              >
+                Parola Değiştir
+              </h2>
+              <button
+                type="button"
+                onClick={closeChangePasswordModal}
+                disabled={changingPassword}
+                data-testid="change-password-modal-close"
+                className="rounded border px-2 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{
+                  backgroundColor: "var(--surface-page)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                Kapat
+              </button>
+            </div>
+
+            {changePasswordError && (
+              <div
+                role="alert"
+                data-testid="change-password-error"
+                className="rounded border p-2.5 text-sm"
+                style={{
+                  backgroundColor: "var(--alert-bg, #fef2f2)",
+                  borderColor: "var(--alert-border, #dc2626)",
+                  color: "var(--alert-fg, #991b1b)",
+                }}
+              >
+                {changePasswordError}
+              </div>
+            )}
+
+            {changePasswordSuccess && (
+              <div
+                role="status"
+                data-testid="change-password-success"
+                className="rounded border p-2.5 text-sm font-medium"
+                style={{
+                  backgroundColor: "var(--success-bg, #dcfce7)",
+                  borderColor: "var(--success-border, #16a34a)",
+                  color: "var(--success-fg, #166534)",
+                }}
+              >
+                {changePasswordSuccess}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => void handleChangePasswordSubmit(e)}
+              className="space-y-3"
+            >
+              <div>
+                <label
+                  htmlFor="cp-current-password"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Mevcut Parola
+                </label>
+                <input
+                  id="cp-current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  data-testid="change-password-current"
+                  className="w-full rounded border px-3 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-page)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="cp-new-password"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Yeni Parola
+                </label>
+                <input
+                  id="cp-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  data-testid="change-password-new"
+                  className="w-full rounded border px-3 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-page)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+                <p
+                  className="text-xs mt-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  En az 8 karakter; büyük harf, küçük harf, rakam ve sembol
+                  içermelidir.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="cp-confirm-password"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Yeni Parola (Tekrar)
+                </label>
+                <input
+                  id="cp-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  data-testid="change-password-confirm"
+                  className="w-full rounded border px-3 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-page)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closeChangePasswordModal}
+                  disabled={changingPassword}
+                  className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: "var(--surface-page)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  data-testid="change-password-submit"
+                  className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
+                  style={{
+                    backgroundColor: "var(--brand-bg)",
+                    color: "var(--brand-fg)",
+                  }}
+                >
+                  {changingPassword ? "Kaydediliyor..." : "Parolayı Güncelle"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

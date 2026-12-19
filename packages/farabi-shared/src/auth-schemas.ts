@@ -72,3 +72,64 @@ export const authMeResponseSchema = z.object({
 });
 
 export type AuthMeResponse = z.infer<typeof authMeResponseSchema>;
+
+/**
+ * Checks password complexity using a single linear O(n) pass (zero backtracking regexes).
+ */
+export function isStrongPassword(password: string): boolean {
+  if (password.length < 8 || password.length > 128) {
+    return false;
+  }
+  let hasUpper = false;
+  let hasLower = false;
+  let hasDigit = false;
+  let hasSymbol = false;
+
+  for (let i = 0; i < password.length; i += 1) {
+    const code = password.charCodeAt(i);
+    if (code >= 65 && code <= 90) {
+      hasUpper = true;
+    } else if (code >= 97 && code <= 122) {
+      hasLower = true;
+    } else if (code >= 48 && code <= 57) {
+      hasDigit = true;
+    } else if (code > 32 && code <= 126) {
+      hasSymbol = true;
+    } else {
+      // Allow non-ASCII printable characters (e.g. Turkish letters) as letters
+      const ch = password[i]!;
+      if (ch.toLocaleLowerCase("tr-TR") !== ch) {
+        hasUpper = true;
+      } else if (ch.toLocaleUpperCase("tr-TR") !== ch) {
+        hasLower = true;
+      }
+    }
+  }
+
+  return hasUpper && hasLower && hasDigit && hasSymbol;
+}
+
+export const strongPasswordSchema = z
+  .string({ error: "Parola zorunludur." })
+  .min(8, "Parola en az 8 karakter olmalıdır.")
+  .max(128, "Parola en fazla 128 karakter olabilir.")
+  .refine(isStrongPassword, {
+    message:
+      "Parola en az bir büyük harf, bir küçük harf, bir rakam ve bir sembol (!@#$% vb.) içermelidir.",
+  });
+
+export const changePasswordRequestSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: "Mevcut parola zorunludur." })
+      .min(1, "Mevcut parola boş bırakılamaz.")
+      .max(128, "Mevcut parola en fazla 128 karakter olabilir."),
+    newPassword: strongPasswordSchema,
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: "Yeni parola mevcut paroladan farklı olmalıdır.",
+    path: ["newPassword"],
+  });
+
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+

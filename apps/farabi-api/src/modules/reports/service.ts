@@ -1,7 +1,16 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import writeXlsxFile, { type Row } from "write-excel-file/node";
 import {
+  CLEARANCE_REPORT_HEADERS,
   OVERDUE_REPORT_HEADERS,
+  formatClearanceStatusLabel,
+  formatGradeSection,
+  formatUnreturnedBooksSummary,
+  joinFullName,
+  type ClearanceReportItem,
+  type ClearanceReportQuery,
+  type ClearanceReportResponse,
+  type ClearanceUnreturnedBook,
   type ReportsMonthlyTrendItem,
   type ReportsOverdueItem,
   type ReportsOverviewResponse,
@@ -527,3 +536,330 @@ export async function exportOverdueReportWorkbook(
   const filename = `farabi-gecikmis-oduncler-${formatIsoDate(now)}.xlsx`;
   return { buffer, filename, rowCount: rows.length };
 }
+
+function buildClearanceDataFromRows(params: {
+  studentRows: ReadonlyArray<{
+    id: string;
+    schoolNumber: string;
+    firstName: string;
+    lastName: string;
+    grade: string;
+    section: string;
+  }>;
+  openLoanRows: ReadonlyArray<{
+    loanId: string;
+    studentId: string | null;
+    copyBarcode: string;
+    title: string;
+    dueAt: Date;
+  }>;
+  gradeSectionFilter: string | undefined;
+  onlyPending: boolean;
+  now: Date;
+}): ClearanceReportResponse {
+  const { studentRows, openLoanRows, gradeSectionFilter, onlyPending, now } =
+    params;
+
+  const gradeSectionSet = new Set<string>();
+  for (const s of studentRows) {
+    gradeSectionSet.add(formatGradeSection(s.grade, s.section));
+  }
+  const availableGradeSections = [...gradeSectionSet].sort((a, b) =>
+    a.localeCompare(b, "tr-TR", { numeric: true }),
+  );
+
+  const normalizedFilter = gradeSectionFilter
+    ? gradeSectionFilter.toLocaleUpperCase("tr-TR")
+    : null;
+
+  const scopedStudents = normalizedFilter
+    ? studentRows.filter(
+        (s) =>
+          formatGradeSection(s.grade, s.section).toLocaleUpperCase("tr-TR") ===
+          normalizedFilter,
+      )
+    : studentRows;
+
+  const booksByStudent = new Map<string, ClearanceUnreturnedBook[]>();
+  for (const loan of openLoanRows) {
+    if (!loan.studentId) {
+      continue;
+    }
+    const overdueDays = computeOverdueDays(loan.dueAt, now);
+    const list = booksByStudent.get(loan.studentId) ?? [];
+    list.push({
+      loanId: loan.loanId,
+      copyBarcode: loan.copyBarcode,
+      title: loan.title,
+      dueAt: loan.dueAt.toISOString(),
+      isOverdue: overdueDays > 0,
+      overdueDays,
+    });
+    booksByStudent.set(loan.studentId, list);
+  }
+
+  let clearedStudents = 0;
+  let pendingStudents = 0;
+  let totalActiveLoans = 0;
+  let totalOverdueLoans = 0;
+
+  const allItems: ClearanceReportItem[] = scopedStudents.map((s) => {
+    const unreturnedBooks = booksByStudent.get(s.id) ?? [];
+    const activeLoanCount = unreturnedBooks.length;
+    const overdueLoanCount = unreturnedBooks.filter((b) => b.isOverdue).length;
+    const clearanceStatus = activeLoanCount > 0 ? "pending" : "cleared";
+
+    if (clearanceStatus === "pending") {
+      pendingStudents += 1;
+    } else {
+      clearedStudents += 1;
+    }
+    totalActiveLoans += activeLoanCount;
+    totalOverdueLoans += overdueLoanCount;
+
+    return {
+      studentId: s.id,
+      schoolNumber: s.schoolNumber,
+      fullName: joinFullName(s.firstName, s.lastName),
+      gradeSection: formatGradeSection(s.grade, s.section),
+      clearanceStatus,
+      activeLoanCount,
+      overdueLoanCount,
+      unreturnedBooks,
+    };
+  });
+
+  allItems.sort((a, b) => {
+    const classCmp = a.gradeSection.localeCompare(b.gradeSection, "tr-TR", {
+      numeric: true,
+    });
+    if (classCmp !== 0) {
+      return classCmp;
+    }
+    if (a.clearanceStatus !== b.clearanceStatus) {
+      return a.clearanceStatus === "pending" ? -1 : 1;
+    }
+    return a.schoolNumber.localeCompare(b.schoolNumber, "tr-TR", {
+      numeric: true,
+    });
+  });
+
+  const items = onlyPending
+    ? allItems.filter((item) => item.clearanceStatus === "pending")
+    : allItems;
+
+  return {
+    summary: {
+      totalStudents: scopedStudents.length,
+      clearedStudents,
+      pendingStudents,
+      totalActiveLoans,
+      totalOverdueLoans,
+    },
+    availableGradeSections,
+    items,
+  };
+}
+
+export async function getClearanceReport(
+  db: FarabiDatabase,
+  schoolId: string,
+  query: ClearanceReportQuery,
+): Promise<ClearanceReportResponse> {
+  const now = await getDbNow(db);
+
+  const [studentRows, openLoanRows] = await Promise.all([
+    db
+      .select({
+        id: students.id,
+        schoolNumber: students.schoolNumber,
+        firstName: students.firstName,
+        lastName: students.lastName,
+        grade: students.grade,
+        section: students.section,
+      })
+      .from(students)
+      .where(
+        and(eq(students.schoolId, schoolId), eq(students.isActive, true)),
+      ),
+    db
+      .select({
+        loanId: loans.id,
+        studentId: loans.studentId,
+        copyBarcode: copies.assetNumber,
+        title: catalogRecords.title,
+        dueAt: loans.dueAt,
+      })
+      .from(loans)
+      .innerJoin(
+        copies,
+        and(eq(copies.schoolId, loans.schoolId), eq(copies.id, loans.copyId)),
+      )
+      .innerJoin(
+        schoolMaterials,
+        and(
+          eq(schoolMaterials.schoolId, copies.schoolId),
+          eq(schoolMaterials.id, copies.schoolMaterialId),
+        ),
+      )
+      .innerJoin(
+        catalogRecords,
+        eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+      )
+      .where(
+        and(
+          eq(loans.schoolId, schoolId),
+          isNull(loans.returnedAt),
+          isNotNull(loans.studentId),
+        ),
+      )
+      .orderBy(asc(loans.dueAt), asc(copies.assetNumber)),
+  ]);
+
+  return buildClearanceDataFromRows({
+    studentRows,
+    openLoanRows,
+    gradeSectionFilter: query.gradeSection,
+    onlyPending: query.onlyPending,
+    now,
+  });
+}
+
+export async function exportClearanceReportWorkbook(
+  db: FarabiDatabase,
+  auth: { schoolId: string; userId: string },
+  query: ClearanceReportQuery,
+): Promise<{ buffer: Buffer; filename: string; rowCount: number }> {
+  const { schoolId, userId } = auth;
+
+  const { now, report } = await db.transaction(async (tx) => {
+    const nowResult = await tx.execute<{ now: Date | string }>(
+      sql`SELECT NOW() AS now`,
+    );
+    const rawNow = nowResult.rows[0]?.now;
+    const dbNow = rawNow instanceof Date ? rawNow : new Date(rawNow ?? Date.now());
+
+    const [studentRows, openLoanRows] = await Promise.all([
+      tx
+        .select({
+          id: students.id,
+          schoolNumber: students.schoolNumber,
+          firstName: students.firstName,
+          lastName: students.lastName,
+          grade: students.grade,
+          section: students.section,
+        })
+        .from(students)
+        .where(
+          and(eq(students.schoolId, schoolId), eq(students.isActive, true)),
+        ),
+      tx
+        .select({
+          loanId: loans.id,
+          studentId: loans.studentId,
+          copyBarcode: copies.assetNumber,
+          title: catalogRecords.title,
+          dueAt: loans.dueAt,
+        })
+        .from(loans)
+        .innerJoin(
+          copies,
+          and(eq(copies.schoolId, loans.schoolId), eq(copies.id, loans.copyId)),
+        )
+        .innerJoin(
+          schoolMaterials,
+          and(
+            eq(schoolMaterials.schoolId, copies.schoolId),
+            eq(schoolMaterials.id, copies.schoolMaterialId),
+          ),
+        )
+        .innerJoin(
+          catalogRecords,
+          eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+        )
+        .where(
+          and(
+            eq(loans.schoolId, schoolId),
+            isNull(loans.returnedAt),
+            isNotNull(loans.studentId),
+          ),
+        )
+        .orderBy(asc(loans.dueAt), asc(copies.assetNumber)),
+    ]);
+
+    const clearance = buildClearanceDataFromRows({
+      studentRows,
+      openLoanRows,
+      gradeSectionFilter: query.gradeSection,
+      onlyPending: query.onlyPending,
+      now: dbNow,
+    });
+
+    // KVKK: log aggregate counts only — zero student names or school numbers.
+    await writeAuditLog(tx, {
+      schoolId,
+      actorUserId: userId,
+      action: "CLEARANCE_REPORT_EXPORTED",
+      entityType: "report",
+      entityId: schoolId,
+      metadataJson: {
+        hasGradeFilter: Boolean(query.gradeSection),
+        onlyPending: query.onlyPending,
+        totalStudents: clearance.summary.totalStudents,
+        pendingStudents: clearance.summary.pendingStudents,
+        totalActiveLoans: clearance.summary.totalActiveLoans,
+      },
+    });
+
+    return { now: dbNow, report: clearance };
+  });
+
+  const headerRow: Row = CLEARANCE_REPORT_HEADERS.map((header) => ({
+    value: header,
+    type: String,
+    fontWeight: "bold",
+  }));
+
+  const dataRows: Row[] = report.items.map((item) => {
+    const booksSummary = formatUnreturnedBooksSummary(
+      item.unreturnedBooks.map((book) => ({
+        copyBarcode: book.copyBarcode,
+        title: book.title,
+        dueAtTr: formatDateTr(new Date(book.dueAt)),
+      })),
+    );
+
+    return [
+      { value: sanitizeExcelFormulaCell(item.schoolNumber), type: String },
+      { value: sanitizeExcelFormulaCell(item.fullName), type: String },
+      { value: sanitizeExcelFormulaCell(item.gradeSection), type: String },
+      {
+        value: sanitizeExcelFormulaCell(
+          formatClearanceStatusLabel(item.clearanceStatus),
+        ),
+        type: String,
+      },
+      { value: item.activeLoanCount, type: Number },
+      { value: item.overdueLoanCount, type: Number },
+      { value: sanitizeExcelFormulaCell(booksSummary), type: String },
+    ];
+  });
+
+  const buffer = await writeXlsxFile([headerRow, ...dataRows], {
+    sheet: "İlişik Kesme",
+    stickyRowsCount: 1,
+    columns: [
+      { width: 14 },
+      { width: 28 },
+      { width: 14 },
+      { width: 20 },
+      { width: 18 },
+      { width: 20 },
+      { width: 52 },
+    ],
+  }).toBuffer();
+
+  const filename = `farabi-ilisik-kesme-${formatIsoDate(now)}.xlsx`;
+  return { buffer, filename, rowCount: report.items.length };
+}
+

@@ -4,6 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import {
   authMeResponseSchema,
   authResponseSchema,
+  changePasswordRequestSchema,
   loginRequestSchema,
   type AuthUser,
 } from "@farabi/shared";
@@ -20,6 +21,7 @@ import { AppError, zodErrorToAppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
   generateRefreshToken,
+  hashPassword,
   hashRefreshToken,
   REFRESH_TOKEN_TTL_MS,
   REFRESH_TOKEN_TTL_SECONDS,
@@ -513,6 +515,121 @@ export async function registerAuthRoutes(
         user: req.authUser,
       });
       return reply.code(200).send(payload);
+    },
+  );
+
+  app.post(
+    "/api/v1/auth/change-password",
+    {
+      preHandler: [deps.guards.requireAuth],
+      config: {
+        rateLimit: authRateLimitConfig,
+      },
+    },
+    async (req, reply) => {
+      if (!req.auth || !req.authUser) {
+        throw new AppError(
+          401,
+          "UNAUTHORIZED",
+          "Bu işlem için oturum açmanız gerekmektedir.",
+        );
+      }
+
+      const parsedBody = changePasswordRequestSchema.safeParse(req.body);
+      if (!parsedBody.success) {
+        throw zodErrorToAppError(parsedBody.error);
+      }
+
+      const { currentPassword, newPassword } = parsedBody.data;
+      const { userId, schoolId, role } = req.auth;
+
+      const userRows = await deps.db
+        .select({
+          id: users.id,
+          passwordHash: users.passwordHash,
+          isActive: users.isActive,
+        })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      const userRow = userRows[0];
+      const currentValid = await verifyPasswordTimingSafe(
+        userRow?.passwordHash,
+        currentPassword,
+      );
+
+      if (!userRow || !userRow.isActive || !currentValid) {
+        throw new AppError(
+          400,
+          "INVALID_CURRENT_PASSWORD",
+          "Mevcut parola hatalı.",
+        );
+      }
+
+      const newPasswordHash = await hashPassword(newPassword);
+      const nextRawRefreshToken = generateRefreshToken();
+      const nextTokenHash = hashRefreshToken(
+        nextRawRefreshToken,
+        deps.config.jwtRefreshSecret,
+      );
+      const now = new Date();
+      const nextExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_TTL_MS);
+
+      await deps.db.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({
+            passwordHash: newPasswordHash,
+            updatedAt: now,
+          })
+          .where(eq(users.id, userId));
+
+        // Revoke all previous refresh tokens across sessions/devices.
+        await tx
+          .update(refreshTokens)
+          .set({ revokedAt: now })
+          .where(
+            and(
+              eq(refreshTokens.userId, userId),
+              isNull(refreshTokens.revokedAt),
+            ),
+          );
+
+        // Issue a fresh refresh token so the active session stays logged in cleanly.
+        await tx.insert(refreshTokens).values({
+          schoolId,
+          userId,
+          tokenHash: nextTokenHash,
+          expiresAt: nextExpiresAt,
+        });
+
+        await tx.insert(auditLogs).values({
+          schoolId,
+          actorUserId: userId,
+          action: "auth.password_changed",
+          entityType: "user",
+          entityId: userId,
+          metadataJson: {},
+        });
+      });
+
+      const nextAccessToken = await signAccessToken(
+        { userId, schoolId, role },
+        deps.config.jwtAccessSecret,
+      );
+
+      const payload = authResponseSchema.parse({
+        accessToken: nextAccessToken,
+        user: req.authUser,
+      });
+
+      reply.setCookie(
+        REFRESH_COOKIE_NAME,
+        nextRawRefreshToken,
+        buildRefreshCookieOptions(req, deps.config),
+      );
+      return reply.code(200).header("Cache-Control", "no-store").send(payload);
     },
   );
 }

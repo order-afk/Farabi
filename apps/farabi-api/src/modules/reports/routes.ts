@@ -1,8 +1,16 @@
 import type { FastifyInstance } from "fastify";
-import { reportsOverviewQuerySchema } from "@farabi/shared";
+import {
+  clearanceReportQuerySchema,
+  reportsOverviewQuerySchema,
+} from "@farabi/shared";
 import type { FarabiDatabase } from "../../db/index";
 import type { createAuthGuards } from "../../plugins/auth-guard";
-import { exportOverdueReportWorkbook, getReportsOverview } from "./service";
+import {
+  exportClearanceReportWorkbook,
+  exportOverdueReportWorkbook,
+  getClearanceReport,
+  getReportsOverview,
+} from "./service";
 
 interface RegisterReportsRoutesDeps {
   db: FarabiDatabase;
@@ -49,6 +57,46 @@ export async function registerReportsRoutes(
       const { buffer, filename } = await exportOverdueReportWorkbook(
         db,
         req.auth!,
+      );
+      return reply
+        .code(200)
+        .header("Content-Type", XLSX_MIME_TYPE)
+        .header("Content-Disposition", `attachment; filename="${filename}"`)
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Cache-Control", "no-store")
+        .send(buffer);
+    },
+  );
+
+  app.get(
+    "/api/v1/reports/clearance",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const query = clearanceReportQuerySchema.parse(req.query ?? {});
+      const report = await getClearanceReport(db, req.auth!.schoolId, query);
+      return reply.code(200).header("Cache-Control", "no-store").send(report);
+    },
+  );
+
+  app.get(
+    "/api/v1/reports/clearance/export",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const query = clearanceReportQuerySchema.parse(req.query ?? {});
+      const { buffer, filename } = await exportClearanceReportWorkbook(
+        db,
+        req.auth!,
+        query,
       );
       return reply
         .code(200)
