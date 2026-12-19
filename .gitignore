@@ -18,6 +18,7 @@ blob-report/
 # Environment Variables
 .env*
 !.env.example
+!.env.lan.example
 
 # Android / Capacitor Build Outputs & Signing Keys
 *.apk
