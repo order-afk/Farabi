@@ -52,6 +52,8 @@ if ! command -v openssl >/dev/null 2>&1; then
   exit 1
 fi
 
+LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+
 echo "==> [2/5] Ortam yapılandırması (.env.lan) kontrol ediliyor..."
 if [[ ! -f "${ENV_FILE}" ]]; then
   if [[ ! -f "${ENV_EXAMPLE}" ]]; then
@@ -62,14 +64,21 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   PG_PASS="$(openssl rand -hex 32)"
   JWT_ACCESS="$(openssl rand -hex 32)"
   JWT_REFRESH="$(openssl rand -hex 32)"
+  INIT_PORT="$(awk -F= '/^FARABI_PORT=/{print $2; exit}' "${ENV_EXAMPLE}")"
+  INIT_PORT="${INIT_PORT:-8080}"
+
+  sed_args=(
+    -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${PG_PASS}|"
+    -e "s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=${JWT_ACCESS}|"
+    -e "s|^JWT_REFRESH_SECRET=.*|JWT_REFRESH_SECRET=${JWT_REFRESH}|"
+  )
+  if [[ -n "${LAN_IP}" && "${LAN_IP}" != "127.0.0.1" ]]; then
+    sed_args+=(-e "s|^CORS_ORIGINS=\(.*\)|CORS_ORIGINS=\1,http://${LAN_IP}:${INIT_PORT}|")
+  fi
 
   (
     umask 077
-    sed \
-      -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${PG_PASS}|" \
-      -e "s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=${JWT_ACCESS}|" \
-      -e "s|^JWT_REFRESH_SECRET=.*|JWT_REFRESH_SECRET=${JWT_REFRESH}|" \
-      "${ENV_EXAMPLE}" > "${ENV_FILE}"
+    sed "${sed_args[@]}" "${ENV_EXAMPLE}" > "${ENV_FILE}"
   )
   chmod 600 "${ENV_FILE}"
   echo "  -> Yeni .env.lan dosyası güçlü rastgele anahtarlarla oluşturuldu (chmod 600)."
@@ -104,25 +113,49 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
-HAS_SCHEMA="$("${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -At -c \
-  "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'schools');")"
+"${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 >/dev/null <<'EOF'
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  filename TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO schema_migrations (filename)
+SELECT '0000_init_farabi.sql'
+WHERE EXISTS (
+  SELECT 1 FROM information_schema.tables
+  WHERE table_schema = 'public' AND table_name = 'schools'
+)
+AND NOT EXISTS (SELECT 1 FROM schema_migrations)
+ON CONFLICT (filename) DO NOTHING;
+EOF
 
-if [[ "${HAS_SCHEMA}" != "t" ]]; then
-  shopt -s nullglob
-  mapfile -t MIGRATIONS < <(LC_ALL=C printf '%s\n' "${REPO_ROOT}"/database/migrations/*.sql | sort)
-  shopt -u nullglob
-  if [[ ${#MIGRATIONS[@]} -eq 0 ]]; then
-    echo "HATA: database/migrations/*.sql altında geçiş dosyası bulunamadı." >&2
-    exit 1
+shopt -s nullglob
+mapfile -t MIGRATIONS < <(LC_ALL=C printf '%s\n' "${REPO_ROOT}"/database/migrations/*.sql | sort)
+shopt -u nullglob
+if [[ ${#MIGRATIONS[@]} -eq 0 ]]; then
+  echo "HATA: database/migrations/*.sql altında geçiş dosyası bulunamadı." >&2
+  exit 1
+fi
+
+APPLIED_COUNT=0
+for migration in "${MIGRATIONS[@]}"; do
+  MIGRATION_NAME="$(basename "${migration}")"
+  ESCAPED_NAME="${MIGRATION_NAME//\'/\'\'}"
+  IS_APPLIED="$("${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -At -c \
+    "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE filename = '${ESCAPED_NAME}');")"
+  if [[ "${IS_APPLIED}" == "t" ]]; then
+    continue
   fi
-  for migration in "${MIGRATIONS[@]}"; do
-    echo "  -> Uygulanıyor: $(basename "${migration}")"
-    "${compose_cmd[@]}" exec -T postgres \
-      psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 < "${migration}" >/dev/null
-  done
-  echo "  -> Veritabanı şeması başarıyla oluşturuldu."
+  echo "  -> Uygulanıyor: ${MIGRATION_NAME}"
+  "${compose_cmd[@]}" exec -T postgres \
+    psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 < "${migration}" >/dev/null
+  "${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 -c \
+    "INSERT INTO schema_migrations (filename) VALUES ('${ESCAPED_NAME}') ON CONFLICT (filename) DO NOTHING;" >/dev/null
+  APPLIED_COUNT=$((APPLIED_COUNT + 1))
+done
+if [[ "${APPLIED_COUNT}" -gt 0 ]]; then
+  echo "  -> ${APPLIED_COUNT} yeni veritabanı geçişi başarıyla uygulandı."
 else
-  echo "  -> Veritabanı şeması zaten mevcut; başlangıç migration adımı atlandı."
+  echo "  -> Tüm veritabanı geçişleri zaten uygulanmış."
 fi
 
 if [[ "${WITH_DEMO_SEED}" == "true" ]]; then
@@ -141,13 +174,10 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
-LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-if [[ -z "${LAN_IP}" ]]; then
-  LAN_IP="127.0.0.1"
-fi
+DISPLAY_LAN_IP="${LAN_IP:-127.0.0.1}"
 
 echo ""
 echo "FARABİ Okul Ağı (LAN) kurulumu tamamlandı."
 echo "Yerel erişim : http://127.0.0.1:${FARABI_PORT}"
-echo "Okul ağı URL : http://${LAN_IP}:${FARABI_PORT}"
+echo "Okul ağı URL : http://${DISPLAY_LAN_IP}:${FARABI_PORT}"
 echo "Not: Günlük yedekleme için crontab'a scripts/ops/backup-db.sh eklemeyi unutmayın."
