@@ -52,6 +52,7 @@ export const authUserSchema = z.object({
     .string({ error: "Okul adı zorunludur." })
     .trim()
     .min(1, "Okul adı boş olamaz."),
+  schoolLogoDataUrl: z.string().nullable().optional(),
   role: z.enum(USER_ROLES, { error: "Geçersiz kullanıcı rolü." }),
   permissions: z.record(z.string(), z.boolean()),
 });

@@ -40,5 +40,15 @@ export function App() {
     return <LoginPage onLoginSuccess={setUser} />;
   }
 
-  return <AppShell user={user} onLogout={handleLogout} />;
+  const handleSchoolLogoUpdated = (schoolLogoDataUrl: string | null) => {
+    setUser((prev) => (prev ? { ...prev, schoolLogoDataUrl } : prev));
+  };
+
+  return (
+    <AppShell
+      user={user}
+      onLogout={handleLogout}
+      onSchoolLogoUpdated={handleSchoolLogoUpdated}
+    />
+  );
 }

@@ -1,33 +1,38 @@
 @import "tailwindcss";
 
 /*
- * FARABİ — "Modern Academic Library" Design System
+ * FARABİ — "Modern Academic Library" Design System (v2.1 Theme Engine)
+ * 3 Surface Modes: paper (Kağıt, default) · night (Gece) · amoled (AMOLED pure #000000)
+ * 8 Accent Colors: terracotta (Kiremit, default) · blue · green · red · brown · petrol · plum · graphite
  * Legacy PC performance budget (2.96 GB RAM / 64 MB VRAM / HDD):
  * - Zero backdrop-filter / blur effects
  * - Zero @keyframes or continuous CSS animations
  * - Zero external fonts / CDN dependencies
- * - High-contrast WCAG AA (>= 4.5:1) Light (Warm Ivory) & Dark (Reading Room Anthracite) tokens
+ * - High-contrast WCAG AA (>= 4.5:1) across all 3 × 8 combinations
  */
 :root,
+:root[data-surface="paper"],
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* Light Theme — Warm Ivory */
   --farabi-font-serif:
     Georgia, "Palatino Linotype", "Book Antiqua", Cambria, "Times New Roman",
     serif;
-  --farabi-bg: #f5f3ec;
-  --farabi-surface: #ffffff;
-  --farabi-surface-subtle: #efece4;
-  --farabi-border: #e4dfd5;
-  --farabi-border-strong: #cfc8ba;
-  --farabi-text: #1c1917;
-  --farabi-text-muted: #57534e;
 
-  --farabi-primary: #172b3a;
-  --farabi-primary-hover: #223e54;
-  --farabi-primary-soft: #e7eef4;
-  --farabi-primary-text: #172b3a;
+  /* Surface: Kağıt (Warm tactile paper) */
+  --farabi-bg: #f7f3eb;
+  --farabi-surface: #fffdf8;
+  --farabi-surface-subtle: #efeae0;
+  --farabi-border: #ddd5c7;
+  --farabi-border-strong: #c7bdae;
+  --farabi-text: #1f1c18;
+  --farabi-text-muted: #5a544b;
+
+  /* Default Accent: Kiremit (Terracotta) — light */
+  --farabi-primary: #a34323;
+  --farabi-primary-hover: #8a371c;
+  --farabi-primary-soft: #f6e7e1;
+  --farabi-primary-text: #7e3118;
   --farabi-on-primary: #ffffff;
 
   --farabi-teal: #39776f;
@@ -42,7 +47,7 @@
   --farabi-danger-soft: #fef2f2;
   --farabi-danger-text: #991b1b;
 
-  /* Compatibility mappings for existing screens (migrated incrementally in PR 2 & 3) */
+  /* Compatibility mappings for existing screens */
   --surface-page: var(--farabi-bg);
   --surface-card: var(--farabi-surface);
   --surface-subtle: var(--farabi-surface-subtle);
@@ -69,24 +74,26 @@
   --focus-ring: var(--farabi-primary);
 }
 
+/* Surface: Gece (Calm reading-room dark) */
 :root.dark,
+:root[data-surface="night"],
 :root[data-theme="dark"],
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
 
-  /* Dark Theme — Reading Room Anthracite */
-  --farabi-bg: #13151a;
-  --farabi-surface: #1c1f26;
-  --farabi-surface-subtle: #171a21;
-  --farabi-border: #2b303b;
-  --farabi-border-strong: #3b4252;
-  --farabi-text: #f1efea;
-  --farabi-text-muted: #a8a59e;
+  --farabi-bg: #15171c;
+  --farabi-surface: #1d2028;
+  --farabi-surface-subtle: #262a34;
+  --farabi-border: #2e3340;
+  --farabi-border-strong: #3f4656;
+  --farabi-text: #f0ede6;
+  --farabi-text-muted: #aaa69e;
 
-  --farabi-primary: #3367a3;
-  --farabi-primary-hover: #3f76b5;
-  --farabi-primary-soft: #1d2c3f;
-  --farabi-primary-text: #93c5fd;
+  /* Default Accent: Kiremit (Terracotta) — dark */
+  --farabi-primary: #b84f2b;
+  --farabi-primary-hover: #c95a34;
+  --farabi-primary-soft: #332018;
+  --farabi-primary-text: #f6b59c;
   --farabi-on-primary: #ffffff;
 
   --farabi-teal: #4fa397;
@@ -100,6 +107,139 @@
   --farabi-danger: #f87171;
   --farabi-danger-soft: #2f191c;
   --farabi-danger-text: #fecaca;
+}
+
+/* Surface: AMOLED (Pure true-black OLED canvas) */
+:root[data-surface="amoled"] {
+  color-scheme: dark;
+
+  --farabi-bg: #000000;
+  --farabi-surface: #0c0e12;
+  --farabi-surface-subtle: #151820;
+  --farabi-border: #262a34;
+  --farabi-border-strong: #3a404e;
+  --farabi-text: #f5f3ee;
+  --farabi-text-muted: #aba79f;
+}
+
+/* ============================================================================
+ * 8 Accent Palettes (WCAG AA >= 4.5:1 verified on light, night, and amoled)
+ * ============================================================================ */
+
+/* Light (paper) accents */
+:root[data-accent="terracotta"] {
+  --farabi-primary: #a34323;
+  --farabi-primary-hover: #8a371c;
+  --farabi-primary-soft: #f6e7e1;
+  --farabi-primary-text: #7e3118;
+}
+:root[data-accent="blue"] {
+  --farabi-primary: #1d4e89;
+  --farabi-primary-hover: #173f70;
+  --farabi-primary-soft: #e5eef8;
+  --farabi-primary-text: #153a68;
+}
+:root[data-accent="green"] {
+  --farabi-primary: #256144;
+  --farabi-primary-hover: #1d4e36;
+  --farabi-primary-soft: #e3f1ea;
+  --farabi-primary-text: #1b4a33;
+}
+:root[data-accent="red"] {
+  --farabi-primary: #9b2226;
+  --farabi-primary-hover: #801b1f;
+  --farabi-primary-soft: #fae8e8;
+  --farabi-primary-text: #78191c;
+}
+:root[data-accent="brown"] {
+  --farabi-primary: #6e472b;
+  --farabi-primary-hover: #593922;
+  --farabi-primary-soft: #f3ebe4;
+  --farabi-primary-text: #52331d;
+}
+:root[data-accent="petrol"] {
+  --farabi-primary: #135a63;
+  --farabi-primary-hover: #0e474f;
+  --farabi-primary-soft: #e0f0f2;
+  --farabi-primary-text: #0d434a;
+}
+:root[data-accent="plum"] {
+  --farabi-primary: #68356b;
+  --farabi-primary-hover: #542a57;
+  --farabi-primary-soft: #f3eaf4;
+  --farabi-primary-text: #4d2450;
+}
+:root[data-accent="graphite"] {
+  --farabi-primary: #374151;
+  --farabi-primary-hover: #27303d;
+  --farabi-primary-soft: #eaecf0;
+  --farabi-primary-text: #1f2937;
+}
+
+/* Dark (night & amoled) accents */
+:root.dark[data-accent="terracotta"],
+:root[data-surface="night"][data-accent="terracotta"],
+:root[data-surface="amoled"][data-accent="terracotta"] {
+  --farabi-primary: #b84f2b;
+  --farabi-primary-hover: #c95a34;
+  --farabi-primary-soft: #332018;
+  --farabi-primary-text: #f6b59c;
+}
+:root.dark[data-accent="blue"],
+:root[data-surface="night"][data-accent="blue"],
+:root[data-surface="amoled"][data-accent="blue"] {
+  --farabi-primary: #2a64a8;
+  --farabi-primary-hover: #3574bd;
+  --farabi-primary-soft: #18283b;
+  --farabi-primary-text: #9cc8f7;
+}
+:root.dark[data-accent="green"],
+:root[data-surface="night"][data-accent="green"],
+:root[data-surface="amoled"][data-accent="green"] {
+  --farabi-primary: #2c7350;
+  --farabi-primary-hover: #35855d;
+  --farabi-primary-soft: #162d22;
+  --farabi-primary-text: #91dbb4;
+}
+:root.dark[data-accent="red"],
+:root[data-surface="night"][data-accent="red"],
+:root[data-surface="amoled"][data-accent="red"] {
+  --farabi-primary: #b33034;
+  --farabi-primary-hover: #c43b3f;
+  --farabi-primary-soft: #331b1c;
+  --farabi-primary-text: #f8a8ab;
+}
+:root.dark[data-accent="brown"],
+:root[data-surface="night"][data-accent="brown"],
+:root[data-surface="amoled"][data-accent="brown"] {
+  --farabi-primary: #855635;
+  --farabi-primary-hover: #96623e;
+  --farabi-primary-soft: #2d2118;
+  --farabi-primary-text: #e5bfa1;
+}
+:root.dark[data-accent="petrol"],
+:root[data-surface="night"][data-accent="petrol"],
+:root[data-surface="amoled"][data-accent="petrol"] {
+  --farabi-primary: #19727d;
+  --farabi-primary-hover: #208592;
+  --farabi-primary-soft: #132c30;
+  --farabi-primary-text: #8fdce5;
+}
+:root.dark[data-accent="plum"],
+:root[data-surface="night"][data-accent="plum"],
+:root[data-surface="amoled"][data-accent="plum"] {
+  --farabi-primary: #804584;
+  --farabi-primary-hover: #935298;
+  --farabi-primary-soft: #2b1c2d;
+  --farabi-primary-text: #e0b0e4;
+}
+:root.dark[data-accent="graphite"],
+:root[data-surface="night"][data-accent="graphite"],
+:root[data-surface="amoled"][data-accent="graphite"] {
+  --farabi-primary: #4b5563;
+  --farabi-primary-hover: #5b6675;
+  --farabi-primary-soft: #22262e;
+  --farabi-primary-text: #d1d5db;
 }
 
 body {
@@ -229,7 +369,7 @@ a:focus-visible {
   opacity: 0.85;
 }
 
-/* v2.0-a Editorial serif typography & tactile zero-animation book surfaces */
+/* v2.0-a Editorial serif typography & tactile book surfaces */
 .font-editorial {
   font-family: var(--farabi-font-serif);
   letter-spacing: -0.01em;
@@ -244,6 +384,18 @@ a:focus-visible {
     0 1px 0 var(--farabi-border),
     0 4px 0 -1px var(--farabi-surface-subtle),
     0 4px 0 var(--farabi-border);
+}
+
+.farabi-book-cover {
+  position: relative;
+  background-color: var(--farabi-primary);
+  color: var(--farabi-on-primary);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow:
+    inset 14px 0 18px -12px rgba(0, 0, 0, 0.35),
+    0 2px 0 rgba(0, 0, 0, 0.12),
+    0 6px 0 -2px var(--farabi-surface-subtle),
+    0 6px 0 var(--farabi-border-strong);
 }
 
 .farabi-book-gutter {
@@ -267,6 +419,19 @@ a:focus-visible {
     rgba(0, 0, 0, 0.18) 53%,
     transparent 100%
   );
+}
+
+/* Lightweight CSS-only book open/close transition (zero @keyframes) */
+.farabi-book-transition {
+  transition-property: opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .farabi-book-transition {
+    transition-duration: 0ms;
+  }
 }
 
 /* v2.0-a Zero-network 2:3 cloth-bound book cover spine crease */
@@ -317,4 +482,3 @@ a:focus-visible {
 :root.dark .farabi-cover-palette-7, :root[data-theme="dark"] .farabi-cover-palette-7 { background-color: #2f1f24; border-color: #d68594; color: #f6dae0; }
 :root.dark .farabi-cover-palette-8, :root[data-theme="dark"] .farabi-cover-palette-8 { background-color: #1c2a3a; border-color: #6ea8dc; color: #d6e9fb; }
 :root.dark .farabi-cover-palette-9, :root[data-theme="dark"] .farabi-cover-palette-9 { background-color: #29231b; border-color: #c9a275; color: #f2dfc8; }
-

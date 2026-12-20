@@ -72,6 +72,7 @@ export function createAuthGuards(deps: {
         schoolId: schools.id,
         schoolCode: schools.code,
         schoolName: schools.name,
+        schoolLogoDataUrl: schools.logoDataUrl,
         role: memberships.role,
         permissionsJson: memberships.permissionsJson,
         membershipActive: memberships.isActive,
@@ -112,6 +113,7 @@ export function createAuthGuards(deps: {
       schoolId: row.schoolId,
       schoolCode: row.schoolCode,
       schoolName: row.schoolName,
+      schoolLogoDataUrl: row.schoolLogoDataUrl ?? null,
       role: row.role,
       permissions: { ...frozenPermissions },
     });

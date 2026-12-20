@@ -117,6 +117,8 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
 
     // Switch to Dark theme & check overflow on both 1366x768 and 375x812
     await page.getByTestId("theme-toggle").click();
+    await page.getByTestId("surface-night").click();
+    await page.keyboard.press("Escape");
     await assertNoHorizontalOverflow(page, "Kitaplığım (Dark 1366x768)");
     await page.getByTestId("nav-reading-home").click();
     await assertNoHorizontalOverflow(page, "Okuma Alanım (Dark 1366x768)");

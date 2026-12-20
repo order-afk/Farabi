@@ -2,12 +2,14 @@ import {
   auditFeedResponseSchema,
   clearanceReportResponseSchema,
   reportsOverviewResponseSchema,
+  schoolLogoResponseSchema,
   schoolPolicyResponseSchema,
   type AuditFeedResponse,
   type ClearanceReportQuery,
   type ClearanceReportResponse,
   type ReportsOverviewResponse,
   type ReportsPeriod,
+  type SchoolLogoResponse,
   type SchoolPolicyResponse,
   type UpdateSchoolPolicyInput,
 } from "@farabi/shared";
@@ -147,4 +149,27 @@ export async function downloadSchoolBackupSnapshot(): Promise<DownloadedFile> {
     "farabi-okul-yedek.json",
   );
   return { blob, filename };
+}
+
+export function uploadSchoolLogo(dataUrl: string): Promise<SchoolLogoResponse> {
+  return requestJson(
+    "/api/v1/ops/school-logo",
+    schoolLogoResponseSchema,
+    "Okul logosu yüklenemedi.",
+    {
+      method: "PUT",
+      body: JSON.stringify({ dataUrl }),
+    },
+  );
+}
+
+export function deleteSchoolLogo(): Promise<SchoolLogoResponse> {
+  return requestJson(
+    "/api/v1/ops/school-logo",
+    schoolLogoResponseSchema,
+    "Okul logosu kaldırılamadı.",
+    {
+      method: "DELETE",
+    },
+  );
 }
