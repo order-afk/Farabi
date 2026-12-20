@@ -8,6 +8,7 @@ interface BookCoverProps {
   author?: string | null;
   deweyCode?: string | null;
   materialType?: MaterialType;
+  coverDataUrl?: string | null;
   size?: BookCoverSize;
   className?: string;
 }
@@ -73,6 +74,7 @@ function getPaletteClass(deweyClassName: string): string {
 
 /**
  * Zero-network 2:3 editorial cloth-bound typographic book cover.
+ * Renders an uploaded tenant-scoped cover image when provided, otherwise falls back to Dewey typography.
  * Decorative companion to visible heading text (aria-hidden="true").
  */
 export function BookCover({
@@ -80,6 +82,7 @@ export function BookCover({
   author,
   deweyCode,
   materialType,
+  coverDataUrl,
   size = "md",
   className = "",
 }: BookCoverProps) {
@@ -92,11 +95,49 @@ export function BookCover({
   const displayStamp =
     dewey.label !== "—" ? dewey.label : displayType ? displayType.slice(0, 3).toUpperCase() : "FRB";
 
+  if (coverDataUrl) {
+    return (
+      <div
+        aria-hidden="true"
+        data-testid="book-cover"
+        data-cover-size={size}
+        data-has-image="true"
+        className={`relative shrink-0 overflow-hidden rounded-l-[2px] rounded-r-[5px] border select-none ${styles.box} ${className}`}
+        style={{
+          borderColor: "var(--farabi-border)",
+          backgroundColor: "var(--farabi-surface-subtle)",
+        }}
+      >
+        <img
+          src={coverDataUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          data-testid="book-cover-image"
+        />
+        {/* Subtle left cloth-bound spine crease */}
+        <span className="farabi-cover-spine absolute inset-y-0 left-0 w-1.5 border-r border-black/15 pointer-events-none" />
+        {dewey.label !== "—" && (
+          <span
+            className={`absolute bottom-1 right-1 rounded px-1 py-0.5 font-mono font-bold tabular-nums leading-none pointer-events-none ${styles.stamp}`}
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              color: "var(--farabi-text)",
+              border: "1px solid var(--farabi-border)",
+            }}
+          >
+            {dewey.label}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       aria-hidden="true"
       data-testid="book-cover"
       data-cover-size={size}
+      data-has-image="false"
       className={`relative shrink-0 overflow-hidden rounded-l-[2px] rounded-r-[5px] border select-none ${styles.box} ${paletteClass} ${className}`}
     >
       {/* Left cloth-bound spine crease */}

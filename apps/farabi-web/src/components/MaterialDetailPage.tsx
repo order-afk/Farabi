@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
@@ -11,12 +11,15 @@ import {
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { createReservation } from "../lib/circulation-client";
+import { compressBookCoverFile } from "../lib/image-compress";
 import {
   createCopy,
   deleteCopy,
   deleteMaterial,
+  deleteMaterialCover,
   getMaterialDetail,
   listUnits,
+  uploadMaterialCover,
 } from "../lib/inventory-client";
 import {
   createReadingEntry,
@@ -58,7 +61,12 @@ export default function MaterialDetailPage({
   const [selectedUnitId, setSelectedUnitId] = useState("");
   const [assetNumberInput, setAssetNumberInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
+  const [donorNoteInput, setDonorNoteInput] = useState("");
   const [submittingCopy, setSubmittingCopy] = useState(false);
+
+  // Book cover upload state
+  const [savingCover, setSavingCover] = useState(false);
+  const coverFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -116,9 +124,11 @@ export default function MaterialDetailPage({
         unitId: selectedUnitId,
         assetNumber: assetNumberInput.trim() || undefined,
         notes: notesInput.trim() || undefined,
+        donorNote: donorNoteInput.trim() || undefined,
       });
       setAssetNumberInput("");
       setNotesInput("");
+      setDonorNoteInput("");
       await loadData();
     } catch (err) {
       setActionError(
@@ -126,6 +136,45 @@ export default function MaterialDetailPage({
       );
     } finally {
       setSubmittingCopy(false);
+    }
+  };
+
+  const handleCoverFileChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setSavingCover(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const compressed = await compressBookCoverFile(file);
+      const res = await uploadMaterialCover(schoolMaterialId, compressed);
+      setMaterial((prev) =>
+        prev ? { ...prev, coverDataUrl: res.coverDataUrl } : prev,
+      );
+      setActionSuccess("Kitap kapağı güncellendi.");
+    } catch (err) {
+      setActionError(formatApiError(err, "Kitap kapağı yüklenemedi."));
+    } finally {
+      setSavingCover(false);
+    }
+  };
+
+  const handleRemoveCover = async () => {
+    setSavingCover(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await deleteMaterialCover(schoolMaterialId);
+      setMaterial((prev) => (prev ? { ...prev, coverDataUrl: null } : prev));
+      setActionSuccess("Kitap kapağı kaldırıldı.");
+    } catch (err) {
+      setActionError(formatApiError(err, "Kitap kapağı kaldırılamadı."));
+    } finally {
+      setSavingCover(false);
     }
   };
 
@@ -328,6 +377,9 @@ export default function MaterialDetailPage({
       {/* Bibliographic Metadata Card (Material != Copy) */}
       {(() => {
         const hasAvailable = material.availableCopies > 0;
+        const donatedCopyCount = (material.copies ?? []).filter(
+          (c) => Boolean(c.donorNote && c.donorNote.trim().length > 0),
+        ).length;
         return (
           <div
             className="rounded-lg border p-4 sm:p-5"
@@ -338,13 +390,58 @@ export default function MaterialDetailPage({
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-start gap-4 min-w-0">
-                <BookCover
-                  title={material.title}
-                  author={material.author}
-                  deweyCode={material.deweyCode}
-                  materialType={material.materialType}
-                  size="lg"
-                />
+                <div className="flex flex-col items-center gap-2 shrink-0">
+                  <BookCover
+                    title={material.title}
+                    author={material.author}
+                    deweyCode={material.deweyCode}
+                    materialType={material.materialType}
+                    coverDataUrl={material.coverDataUrl}
+                    size="lg"
+                  />
+                  {canMutate && (
+                    <div className="flex flex-col items-center gap-1 w-32">
+                      <input
+                        ref={coverFileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        data-testid="material-cover-upload-input"
+                        onChange={handleCoverFileChange}
+                        className="sr-only"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingCover}
+                        onClick={() => coverFileInputRef.current?.click()}
+                        data-testid="material-cover-upload-button"
+                        className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                        style={{
+                          backgroundColor: "var(--farabi-surface)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        {savingCover ? "Kaydediliyor..." : "Kapak Yükle"}
+                      </button>
+                      {material.coverDataUrl && (
+                        <button
+                          type="button"
+                          disabled={savingCover}
+                          onClick={handleRemoveCover}
+                          data-testid="material-cover-remove-button"
+                          className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                          style={{
+                            backgroundColor: "var(--alert-bg)",
+                            borderColor: "var(--alert-border)",
+                            color: "var(--alert-fg)",
+                          }}
+                        >
+                          Kapağı Kaldır
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <div className="min-w-0">
                   <p
                     className="text-[11px] font-bold uppercase tracking-wider mb-1"
@@ -364,6 +461,18 @@ export default function MaterialDetailPage({
                   >
                     {material.author ?? "Yazar belirtilmemiş"}
                   </p>
+                  {donatedCopyCount > 0 && (
+                    <span
+                      data-testid="material-donor-badge"
+                      className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold mt-2"
+                      style={{
+                        backgroundColor: "var(--farabi-gold-soft)",
+                        color: "var(--farabi-gold-text)",
+                      }}
+                    >
+                      Bağış Nüshası ({donatedCopyCount})
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -590,6 +699,26 @@ export default function MaterialDetailPage({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Bağışlayan Notu (İsteğe bağlı)
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={donorNoteInput}
+                  onChange={(e) => setDonorNoteInput(e.target.value)}
+                  placeholder="Örn. 10-B'den Ayşe K. bağışı veya Anonim — telefon/T.C. yazmayınız"
+                  data-testid="copy-donor-note-input"
+                  className="w-full rounded border px-3 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+
               <button
                 type="submit"
                 disabled={submittingCopy || units.length === 0}
@@ -649,8 +778,21 @@ export default function MaterialDetailPage({
                       className="border-t"
                       style={{ borderColor: "var(--border-default)" }}
                     >
-                      <td className="px-3 py-2 font-mono font-semibold">
-                        {copy.assetNumber}
+                      <td className="px-3 py-2">
+                        <div className="font-mono font-semibold">
+                          {copy.assetNumber}
+                        </div>
+                        {copy.donorNote && (
+                          <span
+                            className="inline-block mt-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium"
+                            style={{
+                              backgroundColor: "var(--farabi-gold-soft)",
+                              color: "var(--farabi-gold-text)",
+                            }}
+                          >
+                            Bağış: {copy.donorNote}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2">{copy.unitName}</td>
                       <td className="px-3 py-2">

@@ -332,6 +332,7 @@ export async function registerCopyRoutes(
               loanStatus: "available",
               condition: "good",
               notes: body.notes ?? null,
+              donorNote: body.donorNote ?? null,
             })
             .returning();
 
@@ -474,6 +475,9 @@ export async function registerCopyRoutes(
               : {}),
             ...(body.notes !== undefined
               ? { notes: body.notes === "" ? null : body.notes }
+              : {}),
+            ...(body.donorNote !== undefined
+              ? { donorNote: body.donorNote === "" ? null : body.donorNote }
               : {}),
             updatedAt: new Date(),
           })

@@ -10,6 +10,10 @@ import {
   clearanceReportResponseSchema,
   formatClearanceStatusLabel,
   formatUnreturnedBooksSummary,
+  formatYearMonthLabelTr,
+  isValidYearMonthKey,
+  monthlyReadersQuerySchema,
+  monthlyReadersReportDtoSchema,
   normalizeGradeSectionFilter,
   reportsOverviewQuerySchema,
   reportsOverviewResponseSchema,
@@ -312,6 +316,9 @@ describe("reports-schemas", () => {
       "SCHOOL_BACKUP_EXPORTED",
       "SCHOOL_LOGO_UPDATED",
       "SCHOOL_LOGO_REMOVED",
+      "MATERIAL_COVER_UPDATED",
+      "MATERIAL_COVER_REMOVED",
+      "MONTHLY_READERS_PDF_GENERATED",
     ] as const;
 
     for (const action of requiredActions) {
@@ -326,5 +333,54 @@ describe("reports-schemas", () => {
     expect(AUDIT_ACTION_LABELS_TR.SCHOOL_LOGO_REMOVED).toBe(
       "Okul Logosu Kaldırıldı",
     );
+    expect(AUDIT_ACTION_LABELS_TR.MATERIAL_COVER_UPDATED).toBe(
+      "Kitap Kapağı Güncellendi",
+    );
+    expect(AUDIT_ACTION_LABELS_TR.MATERIAL_COVER_REMOVED).toBe(
+      "Kitap Kapağı Kaldırıldı",
+    );
+    expect(AUDIT_ACTION_LABELS_TR.MONTHLY_READERS_PDF_GENERATED).toBe(
+      "Ayın Okurları PDF Üretildi",
+    );
+  });
+
+  it("validates monthly readers YYYY-MM queries and response schema", () => {
+    expect(isValidYearMonthKey("2026-12")).toBe(true);
+    expect(isValidYearMonthKey("2026-13")).toBe(false);
+    expect(isValidYearMonthKey("2026-00")).toBe(false);
+    expect(isValidYearMonthKey("26-12")).toBe(false);
+    expect(formatYearMonthLabelTr("2026-12")).toBe("Aralık 2026");
+
+    expect(monthlyReadersQuerySchema.safeParse({ month: "2026-12" }).success).toBe(true);
+    expect(monthlyReadersQuerySchema.safeParse({ month: "invalid" }).success).toBe(false);
+
+    const sampleReport = {
+      month: "2026-12",
+      monthLabelTr: "Aralık 2026",
+      schoolName: "Farabi Anadolu Lisesi",
+      totalReturnedBooks: 3,
+      activeReadersCount: 2,
+      topStudents: [
+        {
+          rank: 1,
+          studentId: "11111111-1111-4111-8111-111111111111",
+          fullName: "Sentetik Okur",
+          grade: "10",
+          section: "A",
+          schoolNumber: "1001",
+          returnedBooksCount: 2,
+        },
+      ],
+      topClasses: [
+        {
+          rank: 1,
+          grade: "10",
+          section: "A",
+          returnedBooksCount: 3,
+          uniqueReadersCount: 2,
+        },
+      ],
+    };
+    expect(monthlyReadersReportDtoSchema.safeParse(sampleReport).success).toBe(true);
   });
 });

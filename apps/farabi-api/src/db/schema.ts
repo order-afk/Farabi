@@ -284,6 +284,7 @@ export const schoolMaterials = pgTable(
       .notNull()
       .references(() => catalogRecords.id, { onDelete: "restrict" }),
     isLoanable: boolean("is_loanable").notNull().default(true),
+    coverDataUrl: text("cover_data_url"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -311,6 +312,7 @@ export const copies = pgTable(
     loanStatus: copyLoanStatusEnum("loan_status").notNull().default("available"),
     condition: copyConditionEnum("condition").notNull().default("good"),
     notes: text("notes"),
+    donorNote: varchar("donor_note", { length: 120 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

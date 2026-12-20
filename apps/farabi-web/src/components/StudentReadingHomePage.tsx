@@ -66,6 +66,7 @@ export default function StudentReadingHomePage({
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalTargetInput, setGoalTargetInput] = useState("20");
   const [savingGoal, setSavingGoal] = useState(false);
+  const [showDonationHint, setShowDonationHint] = useState(false);
 
   // Add personal book modal state
   const [showAddBookModal, setShowAddBookModal] = useState(false);
@@ -133,12 +134,17 @@ export default function StudentReadingHomePage({
         ...(progressRating !== null ? { rating: progressRating } : {}),
       });
 
+      const finishedPersonalBook =
+        markAsRead && progressEntry.schoolMaterialId === null;
       setProgressEntry(null);
       setSuccessMessage(
         markAsRead
           ? "Tebrikler! Kitap bitirdiklerim rafına taşındı."
           : "Okuma ilerlemen güncellendi.",
       );
+      if (finishedPersonalBook) {
+        setShowDonationHint(true);
+      }
       await loadDashboard();
     } catch (err) {
       setErrorMessage(formatApiError(err, "İlerleme güncellenemedi."));
@@ -234,9 +240,28 @@ export default function StudentReadingHomePage({
       {/* Greeting Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-editorial text-xl sm:text-2xl font-bold leading-snug">
-            Hoş geldin, {firstName}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-editorial text-xl sm:text-2xl font-bold leading-snug">
+              Hoş geldin, {firstName}
+            </h1>
+            {dashboard?.topActiveClassThisMonth && (
+              <span
+                data-testid="top-active-class-badge"
+                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
+                style={{
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  color: "var(--farabi-gold-text)",
+                }}
+              >
+                Bu Ayın En Aktif Sınıfı:{" "}
+                {dashboard.topActiveClassThisMonth.grade}
+                {dashboard.topActiveClassThisMonth.section
+                  ? `-${dashboard.topActiveClassThisMonth.section}`
+                  : ""}{" "}
+                ({dashboard.topActiveClassThisMonth.completedLoans} kitap)
+              </span>
+            )}
+          </div>
           <p
             className="text-xs sm:text-sm mt-0.5"
             style={{ color: "var(--farabi-text-muted)" }}
@@ -273,6 +298,36 @@ export default function StudentReadingHomePage({
           </button>
         </div>
       </div>
+
+      {showDonationHint && (
+        <div
+          role="status"
+          data-testid="donation-encouragement-banner"
+          className="rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          style={{
+            backgroundColor: "var(--farabi-gold-soft)",
+            borderColor: "var(--farabi-gold)",
+            color: "var(--farabi-gold-text)",
+          }}
+        >
+          <p className="text-xs sm:text-sm font-medium">
+            Bu kitabı bitirdin! Okul kütüphanesine bağışlayarak başka
+            arkadaşlarının da okumasını ister misin?
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowDonationHint(false)}
+            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-text)",
+            }}
+          >
+            Kapat
+          </button>
+        </div>
+      )}
 
       {/* Offline Daily Literary Quote */}
       <blockquote
@@ -559,6 +614,7 @@ export default function StudentReadingHomePage({
                   author={entry.author}
                   deweyCode={entry.deweyCode}
                   materialType={entry.materialType ?? undefined}
+                  coverDataUrl={entry.coverDataUrl}
                   size="md"
                 />
                 <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">

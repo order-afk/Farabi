@@ -259,6 +259,7 @@ export default function AddPersonalBookModal({
                     author={matchedMaterial.author}
                     deweyCode={matchedMaterial.deweyCode}
                     materialType={matchedMaterial.materialType}
+                    coverDataUrl={matchedMaterial.coverDataUrl}
                     size="sm"
                   />
                   <div className="min-w-0 space-y-0.5">

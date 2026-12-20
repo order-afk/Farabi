@@ -46,6 +46,7 @@ interface MaterialCatalogSummaryRow {
   deweyCode: string | null;
   materialType: MaterialType;
   pageCount: number | null;
+  coverDataUrl: string | null;
   isbn: string | null;
   createdAt: Date;
   availableCopies: number;
@@ -96,6 +97,7 @@ async function fetchSchoolMaterialsWithAvailability(
       deweyCode: catalogRecords.deweyCode,
       materialType: catalogRecords.materialType,
       pageCount: catalogRecords.pageCount,
+      coverDataUrl: schoolMaterials.coverDataUrl,
       isbn: catalogRecords.isbn,
       createdAt: schoolMaterials.createdAt,
       totalCopies: sql<number>`count(${copies.id})::int`,
@@ -122,6 +124,7 @@ async function fetchSchoolMaterialsWithAvailability(
     )
     .groupBy(
       schoolMaterials.id,
+      schoolMaterials.coverDataUrl,
       catalogRecords.title,
       catalogRecords.author,
       catalogRecords.deweyCode,
@@ -150,6 +153,7 @@ function toDiscoverItem(
     deweyCode: row.deweyCode,
     materialType: row.materialType,
     pageCount: row.pageCount,
+    coverDataUrl: row.coverDataUrl ?? null,
     availableCopies: row.availableCopies,
     totalCopies: row.totalCopies,
     reasonLabel,
@@ -417,6 +421,7 @@ export async function lookupStudentIsbn(
       deweyCode: catalogRecords.deweyCode,
       materialType: catalogRecords.materialType,
       pageCount: catalogRecords.pageCount,
+      coverDataUrl: schoolMaterials.coverDataUrl,
       totalCopies: sql<number>`count(${copies.id})::int`,
       availableCopies: sql<number>`count(*) filter (where ${copies.id} is not null and ${copies.loanStatus} = 'available')::int`,
     })
@@ -443,6 +448,7 @@ export async function lookupStudentIsbn(
     )
     .groupBy(
       schoolMaterials.id,
+      schoolMaterials.coverDataUrl,
       catalogRecords.title,
       catalogRecords.author,
       catalogRecords.deweyCode,
@@ -467,6 +473,7 @@ export async function lookupStudentIsbn(
       deweyCode: match.deweyCode,
       materialType: match.materialType,
       pageCount: match.pageCount,
+      coverDataUrl: match.coverDataUrl ?? null,
       availableCopies: Number(match.availableCopies ?? 0),
       totalCopies: Number(match.totalCopies ?? 0),
     },

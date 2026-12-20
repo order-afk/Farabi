@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
+  MATERIAL_COVER_MAX_BYTES,
   catalogSearchQuerySchema,
   createMaterialSchema,
+  updateMaterialCoverInputSchema,
   updateMaterialSchema,
   type MaterialDetailDto,
   type UserRole,
@@ -15,6 +17,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import { validateAndCanonicalizeRasterDataUrl } from "../../lib/image-data-url";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
   COPY_DETAIL_SELECT_FIELDS,
@@ -298,6 +301,7 @@ export async function registerCatalogRoutes(
           language: catalog.language,
           pageCount: catalog.pageCount,
           isLoanable: material.isLoanable,
+          coverDataUrl: material.coverDataUrl ?? null,
           createdAt: material.createdAt,
         });
       });
@@ -593,6 +597,117 @@ export async function registerCatalogRoutes(
       });
 
       return reply.code(200).send({ deleted: true, id: schoolMaterialId });
+    },
+  );
+
+  app.put<{ Params: { materialId: string } }>(
+    "/api/v1/inventory/materials/:materialId/cover",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const schoolMaterialId = parseUuidParam(
+        req.params.materialId,
+        "materyal",
+      );
+      const body = updateMaterialCoverInputSchema.parse(req.body);
+      const validated = validateAndCanonicalizeRasterDataUrl(
+        body.dataUrl,
+        MATERIAL_COVER_MAX_BYTES,
+        {
+          codePrefix: "MATERIAL_COVER",
+          labelTr: "Kitap kapağı",
+        },
+      );
+      const { schoolId, userId } = req.auth!;
+
+      const result = await db.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(schoolMaterials)
+          .set({ coverDataUrl: validated.dataUrl })
+          .where(
+            and(
+              eq(schoolMaterials.id, schoolMaterialId),
+              eq(schoolMaterials.schoolId, schoolId),
+              isNull(schoolMaterials.deletedAt),
+            ),
+          )
+          .returning({
+            id: schoolMaterials.id,
+            coverDataUrl: schoolMaterials.coverDataUrl,
+          });
+
+        if (!updated) {
+          throw new AppError(404, "MATERIAL_NOT_FOUND", "Materyal bulunamadı.");
+        }
+
+        // Security: never log base64 image payloads in audit_logs.
+        await writeAuditLog(tx, {
+          schoolId,
+          actorUserId: userId,
+          action: "MATERIAL_COVER_UPDATED",
+          entityType: "school_material",
+          entityId: schoolMaterialId,
+          metadataJson: {
+            materialId: schoolMaterialId,
+            mime: validated.mime,
+            byteLength: validated.byteLength,
+          },
+        });
+
+        return { coverDataUrl: updated.coverDataUrl ?? null };
+      });
+
+      return reply.code(200).send(result);
+    },
+  );
+
+  app.delete<{ Params: { materialId: string } }>(
+    "/api/v1/inventory/materials/:materialId/cover",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const schoolMaterialId = parseUuidParam(
+        req.params.materialId,
+        "materyal",
+      );
+      const { schoolId, userId } = req.auth!;
+
+      await db.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(schoolMaterials)
+          .set({ coverDataUrl: null })
+          .where(
+            and(
+              eq(schoolMaterials.id, schoolMaterialId),
+              eq(schoolMaterials.schoolId, schoolId),
+              isNull(schoolMaterials.deletedAt),
+            ),
+          )
+          .returning({ id: schoolMaterials.id });
+
+        if (!updated) {
+          throw new AppError(404, "MATERIAL_NOT_FOUND", "Materyal bulunamadı.");
+        }
+
+        await writeAuditLog(tx, {
+          schoolId,
+          actorUserId: userId,
+          action: "MATERIAL_COVER_REMOVED",
+          entityType: "school_material",
+          entityId: schoolMaterialId,
+          metadataJson: { materialId: schoolMaterialId },
+        });
+      });
+
+      return reply.code(200).send({ coverDataUrl: null });
     },
   );
 }

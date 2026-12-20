@@ -36,6 +36,7 @@ function DiscoverCard({
         author={book.author}
         deweyCode={book.deweyCode}
         materialType={book.materialType}
+        coverDataUrl={book.coverDataUrl}
         size="md"
       />
       <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">

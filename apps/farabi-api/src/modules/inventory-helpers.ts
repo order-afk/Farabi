@@ -135,6 +135,7 @@ export interface MaterialJoinedRow {
   language: string;
   pageCount: number | null;
   isLoanable: boolean;
+  coverDataUrl: string | null;
   createdAt: Date;
 }
 
@@ -156,6 +157,7 @@ export function mapMaterialSummaryDto(
     language: row.language,
     pageCount: row.pageCount ?? null,
     isLoanable: row.isLoanable,
+    coverDataUrl: row.coverDataUrl ?? null,
     totalCopies: counts?.totalCopies ?? 0,
     availableCopies: counts?.availableCopies ?? 0,
     loanedCopies: counts?.loanedCopies ?? 0,
@@ -172,6 +174,7 @@ export interface CopyJoinedRow {
   loanStatus: CopyDetailDto["loanStatus"];
   condition: CopyDetailDto["condition"];
   notes: string | null;
+  donorNote: string | null;
   materialTitle: string;
   materialAuthor: string | null;
   materialIsbn: string | null;
@@ -192,6 +195,7 @@ export function mapCopyDetailDto(row: CopyJoinedRow): CopyDetailDto {
     loanStatus: row.loanStatus,
     condition: row.condition,
     notes: row.notes,
+    donorNote: row.donorNote ?? null,
     materialTitle: row.materialTitle,
     materialAuthor: row.materialAuthor,
     materialIsbn: row.materialIsbn,
@@ -212,6 +216,7 @@ export const COPY_DETAIL_SELECT_FIELDS = {
   loanStatus: copies.loanStatus,
   condition: copies.condition,
   notes: copies.notes,
+  donorNote: copies.donorNote,
   materialTitle: catalogRecords.title,
   materialAuthor: catalogRecords.author,
   materialIsbn: catalogRecords.isbn,
@@ -236,5 +241,6 @@ export const MATERIAL_SUMMARY_SELECT_FIELDS = {
   language: catalogRecords.language,
   pageCount: catalogRecords.pageCount,
   isLoanable: schoolMaterials.isLoanable,
+  coverDataUrl: schoolMaterials.coverDataUrl,
   createdAt: schoolMaterials.createdAt,
 } as const;
