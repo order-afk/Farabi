@@ -147,6 +147,7 @@ export function FarabiWelcomeBook() {
   const [turnActive, setTurnActive] = useState(false);
   const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null);
   const turnTimerRef = useRef<number | null>(null);
+  const turnRafRef = useRef<number | null>(null);
   const openTimerRef = useRef<number | null>(null);
   const dailyQuote = useMemo(() => getDailyLiteraryQuote(), []);
 
@@ -159,6 +160,9 @@ export function FarabiWelcomeBook() {
     return () => {
       if (turnTimerRef.current !== null) {
         window.clearTimeout(turnTimerRef.current);
+      }
+      if (turnRafRef.current !== null) {
+        window.cancelAnimationFrame(turnRafRef.current);
       }
       if (openTimerRef.current !== null) {
         window.clearTimeout(openTimerRef.current);
@@ -188,6 +192,10 @@ export function FarabiWelcomeBook() {
       window.clearTimeout(turnTimerRef.current);
       turnTimerRef.current = null;
     }
+    if (turnRafRef.current !== null) {
+      window.cancelAnimationFrame(turnRafRef.current);
+      turnRafRef.current = null;
+    }
     setTurnDir(null);
     setTurnActive(false);
     setOutgoingIndex(null);
@@ -211,12 +219,16 @@ export function FarabiWelcomeBook() {
     if (turnTimerRef.current !== null) {
       window.clearTimeout(turnTimerRef.current);
     }
+    if (turnRafRef.current !== null) {
+      window.cancelAnimationFrame(turnRafRef.current);
+    }
     setOutgoingIndex(activeIndex);
     setTurnDir(direction);
     setTurnActive(false);
     setActiveIndex(nextIndex);
 
-    window.requestAnimationFrame(() => {
+    turnRafRef.current = window.requestAnimationFrame(() => {
+      turnRafRef.current = null;
       setTurnActive(true);
     });
 

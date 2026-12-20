@@ -41,6 +41,21 @@ export default function EditPersonalBookModal({
     setErrorMessage(null);
   }, [entry]);
 
+  useEffect(() => {
+    if (!entry) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [entry, saving, onClose]);
+
   if (!entry) {
     return null;
   }

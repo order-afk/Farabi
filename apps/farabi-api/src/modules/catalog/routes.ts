@@ -759,8 +759,101 @@ export async function registerCatalogRoutes(
         );
       }
 
-      // SSRF guard: strictly hardcoded HTTPS host + normalized ISBN digits only
-      const MAX_RAW_DOWNLOAD_BYTES = 512 * 1024;
+      // SSRF guard: strictly hardcoded HTTPS host + normalized ISBN digits only,
+      // manual redirect hop-by-hop allowlist (max 3 hops), and streaming byte cap.
+      const MAX_REDIRECT_HOPS = 3;
+      const isAllowedCoverUrl = (rawUrl: string): boolean => {
+        try {
+          const parsed = new URL(rawUrl);
+          if (parsed.protocol !== "https:") {
+            return false;
+          }
+          const host = parsed.hostname.toLowerCase();
+          return (
+            host === "covers.openlibrary.org" ||
+            host === "archive.org" ||
+            host.endsWith(".archive.org")
+          );
+        } catch {
+          return false;
+        }
+      };
+
+      const fetchCoverWithManualRedirects = async (
+        initialUrl: string,
+      ): Promise<Response | null> => {
+        let currentUrl = initialUrl;
+        for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
+          if (!isAllowedCoverUrl(currentUrl)) {
+            return null;
+          }
+          const res = await fetch(currentUrl, {
+            method: "GET",
+            redirect: "manual",
+            signal: AbortSignal.timeout(5000),
+            headers: {
+              Accept: "image/jpeg, image/png, image/webp",
+            },
+          });
+          if (res.status >= 300 && res.status < 400) {
+            const location = res.headers.get("location");
+            if (!location || hop === MAX_REDIRECT_HOPS) {
+              return null;
+            }
+            try {
+              currentUrl = new URL(location, currentUrl).toString();
+            } catch {
+              return null;
+            }
+            continue;
+          }
+          return res;
+        }
+        return null;
+      };
+
+      const readBoundedBody = async (
+        res: Response,
+        maxBytes: number,
+      ): Promise<Buffer | null> => {
+        const contentLengthHeader = res.headers.get("content-length");
+        if (contentLengthHeader) {
+          const declaredLen = Number(contentLengthHeader);
+          if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+            await res.body?.cancel().catch(() => undefined);
+            return null;
+          }
+        }
+        if (!res.body) {
+          return null;
+        }
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) {
+              break;
+            }
+            if (value) {
+              total += value.byteLength;
+              if (total > maxBytes) {
+                await reader.cancel().catch(() => undefined);
+                return null;
+              }
+              chunks.push(value);
+            }
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        if (total === 0) {
+          return null;
+        }
+        return Buffer.concat(chunks, total);
+      };
+
       const candidates = [
         `https://covers.openlibrary.org/b/isbn/${normalizedIsbn}-L.jpg?default=false`,
         `https://covers.openlibrary.org/b/isbn/${normalizedIsbn}-M.jpg?default=false`,
@@ -770,16 +863,9 @@ export async function registerCatalogRoutes(
       let sawNotFound = false;
 
       for (const url of candidates) {
-        let response: Response;
+        let response: Response | null;
         try {
-          response = await fetch(url, {
-            method: "GET",
-            redirect: "follow",
-            signal: AbortSignal.timeout(5000),
-            headers: {
-              Accept: "image/jpeg, image/png, image/webp",
-            },
-          });
+          response = await fetchCoverWithManualRedirects(url);
         } catch {
           throw new AppError(
             502,
@@ -788,42 +874,26 @@ export async function registerCatalogRoutes(
           );
         }
 
+        if (!response) {
+          continue;
+        }
+
         if (response.status === 404) {
           sawNotFound = true;
+          await response.body?.cancel().catch(() => undefined);
           continue;
         }
         if (!response.ok) {
+          await response.body?.cancel().catch(() => undefined);
           continue;
         }
 
-        // Validate final host after redirect stays on Open Library / archive.org cover CDN
-        try {
-          const finalUrl = new URL(response.url || url);
-          const host = finalUrl.hostname.toLowerCase();
-          const allowedHost =
-            finalUrl.protocol === "https:" &&
-            (host === "covers.openlibrary.org" || host.endsWith(".archive.org"));
-          if (!allowedHost) {
-            continue;
-          }
-        } catch {
-          continue;
-        }
-
-        const contentLengthHeader = response.headers.get("content-length");
-        if (contentLengthHeader) {
-          const declaredLen = Number(contentLengthHeader);
-          if (Number.isFinite(declaredLen) && declaredLen > MAX_RAW_DOWNLOAD_BYTES) {
-            continue;
-          }
-        }
-
-        const arrayBuf = await response.arrayBuffer();
-        if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_RAW_DOWNLOAD_BYTES) {
-          continue;
-        }
-        if (arrayBuf.byteLength > MATERIAL_COVER_MAX_BYTES) {
-          // Larger than 180 KB limit: fall through to -M.jpg candidate
+        // Stream with strict byte cap (180 KB); if -L.jpg exceeds cap, fall through to -M.jpg
+        const buffer = await readBoundedBody(
+          response,
+          MATERIAL_COVER_MAX_BYTES,
+        );
+        if (!buffer) {
           continue;
         }
 
@@ -838,7 +908,6 @@ export async function registerCatalogRoutes(
             ? rawContentType
             : "image/jpeg";
 
-        const buffer = Buffer.from(arrayBuf);
         fetchedDataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
         break;
       }
