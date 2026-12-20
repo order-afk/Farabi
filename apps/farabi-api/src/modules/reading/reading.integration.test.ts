@@ -404,4 +404,58 @@ describe("Reading Hub, Private Journals & Goals Integration (PostgreSQL 16)", ()
     expect(returnRes.statusCode).toBe(200);
     expect(loanId).toBeTruthy();
   });
+
+  it("validates ISBN checksum and allows owner to edit personal book metadata", async () => {
+    const badIsbnRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/reading/entries",
+      headers: { authorization: `Bearer ${studentAToken}` },
+      payload: {
+        customTitle: "Hatalı ISBN Kitabı",
+        customAuthor: "Sentetik Yazar",
+        customIsbn: "1234567890",
+        shelf: "want_to_read",
+        totalPages: 120,
+      },
+    });
+    expect(badIsbnRes.statusCode).toBe(400);
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/reading/entries",
+      headers: { authorization: `Bearer ${studentAToken}` },
+      payload: {
+        customTitle: "İlk Başlık",
+        customAuthor: "İlk Yazar",
+        customIsbn: "9780743273565",
+        shelf: "want_to_read",
+        totalPages: 200,
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const createdId = createRes.json<{ id: string }>().id;
+
+    const editRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/reading/entries/${createdId}`,
+      headers: { authorization: `Bearer ${studentAToken}` },
+      payload: {
+        customTitle: "Güncellenmiş Başlık",
+        customAuthor: "Güncellenmiş Yazar",
+        customIsbn: "0-306-40615-2",
+        totalPages: 245,
+      },
+    });
+    expect(editRes.statusCode).toBe(200);
+    const edited = editRes.json<{
+      title: string;
+      author: string;
+      isbn: string;
+      totalPages: number;
+    }>();
+    expect(edited.title).toBe("Güncellenmiş Başlık");
+    expect(edited.author).toBe("Güncellenmiş Yazar");
+    expect(edited.isbn).toBe("0-306-40615-2");
+    expect(edited.totalPages).toBe(245);
+  });
 });

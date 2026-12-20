@@ -162,6 +162,17 @@ export const createReadingEntryInputSchema = z
   )
   .refine(
     (data) =>
+      data.customIsbn === undefined ||
+      data.customIsbn === null ||
+      data.customIsbn.trim().length === 0 ||
+      isValidIsbnChecksum(data.customIsbn),
+    {
+      message: "Geçersiz ISBN-10 veya ISBN-13 kontrol kodu.",
+      path: ["customIsbn"],
+    },
+  )
+  .refine(
+    (data) =>
       data.totalPages === undefined ||
       data.totalPages === null ||
       data.currentPage === undefined ||
@@ -181,6 +192,24 @@ export type CreateReadingEntryParsed = z.infer<
 
 export const updateReadingEntryInputSchema = z
   .object({
+    customTitle: z
+      .string({ error: "Kitap başlığı metin olmalıdır." })
+      .trim()
+      .min(1, "Kitap başlığı boş olamaz.")
+      .max(240, "Kitap başlığı en fazla 240 karakter olabilir.")
+      .optional(),
+    customAuthor: z
+      .string({ error: "Yazar adı metin olmalıdır." })
+      .trim()
+      .max(160, "Yazar adı en fazla 160 karakter olabilir.")
+      .nullable()
+      .optional(),
+    customIsbn: z
+      .string({ error: "ISBN metin olmalıdır." })
+      .trim()
+      .max(20, "ISBN en fazla 20 karakter olabilir.")
+      .nullable()
+      .optional(),
     shelf: readingShelfSchema.optional(),
     currentPage: z
       .number({ error: "Mevcut sayfa geçerli bir tam sayı olmalıdır." })
@@ -205,6 +234,20 @@ export const updateReadingEntryInputSchema = z
   })
   .refine(
     (data) =>
+      data.customIsbn === undefined ||
+      data.customIsbn === null ||
+      data.customIsbn.trim().length === 0 ||
+      isValidIsbnChecksum(data.customIsbn),
+    {
+      message: "Geçersiz ISBN-10 veya ISBN-13 kontrol kodu.",
+      path: ["customIsbn"],
+    },
+  )
+  .refine(
+    (data) =>
+      data.customTitle !== undefined ||
+      data.customAuthor !== undefined ||
+      data.customIsbn !== undefined ||
       data.shelf !== undefined ||
       data.currentPage !== undefined ||
       data.totalPages !== undefined ||
@@ -368,6 +411,38 @@ export function normalizeStudentIsbn(raw: string): string {
     return "";
   }
   return normalized;
+}
+
+/**
+ * Validates ISBN-10 (mod-11, trailing X allowed) and ISBN-13 (mod-10) checksums
+ * strictly in linear O(n) time without backtracking regexes.
+ */
+export function isValidIsbnChecksum(raw: string): boolean {
+  const normalized = normalizeStudentIsbn(raw);
+  if (normalized.length === 10) {
+    let sum = 0;
+    for (let i = 0; i < 10; i += 1) {
+      const ch = normalized[i]!;
+      const value = i === 9 && ch === "X" ? 10 : ch.charCodeAt(0) - 48;
+      if (value < 0 || value > 10) {
+        return false;
+      }
+      sum += (10 - i) * value;
+    }
+    return sum % 11 === 0;
+  }
+  if (normalized.length === 13) {
+    let sum = 0;
+    for (let i = 0; i < 13; i += 1) {
+      const value = normalized.charCodeAt(i) - 48;
+      if (value < 0 || value > 9) {
+        return false;
+      }
+      sum += i % 2 === 0 ? value : value * 3;
+    }
+    return sum % 10 === 0;
+  }
+  return false;
 }
 
 export const discoverBookItemSchema = z.object({

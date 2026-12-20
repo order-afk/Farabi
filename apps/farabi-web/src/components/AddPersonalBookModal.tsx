@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
-import type {
-  ReadingShelf,
-  StudentIsbnMatchedMaterialDto,
+import {
+  isValidIsbnChecksum,
+  normalizeStudentIsbn,
+  type ReadingShelf,
+  type StudentIsbnMatchedMaterialDto,
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { createReadingEntry, lookupStudentIsbn } from "../lib/reading-api";
@@ -32,6 +34,7 @@ export default function AddPersonalBookModal({
   const [customTitle, setCustomTitle] = useState("");
   const [customAuthor, setCustomAuthor] = useState("");
   const [customIsbn, setCustomIsbn] = useState("");
+  const [noIsbn, setNoIsbn] = useState(false);
   const [customTotalPages, setCustomTotalPages] = useState("");
   const [customShelf, setCustomShelf] = useState<ReadingShelf>(defaultShelf);
   const [saving, setSaving] = useState(false);
@@ -41,6 +44,10 @@ export default function AddPersonalBookModal({
     return null;
   }
 
+  const trimmedCustomIsbn = customIsbn.trim();
+  const isbnIsValid =
+    trimmedCustomIsbn.length > 0 && isValidIsbnChecksum(trimmedCustomIsbn);
+
   const resetAndClose = () => {
     setCameraOpen(false);
     setIsbnInput("");
@@ -49,6 +56,7 @@ export default function AddPersonalBookModal({
     setCustomTitle("");
     setCustomAuthor("");
     setCustomIsbn("");
+    setNoIsbn(false);
     setCustomTotalPages("");
     setCustomShelf(defaultShelf);
     setErrorMessage(null);
@@ -73,8 +81,9 @@ export default function AddPersonalBookModal({
         setCustomIsbn("");
       } else {
         setCustomIsbn(result.normalizedIsbn);
+        setNoIsbn(false);
         setIsbnMissNotice(
-          "Okul kataloğunda bulunamadı — ISBN eklendi, başlık ve yazarı girerek kişisel kitaplığına kaydedebilirsin.",
+          "Okul kataloğunda bulunamadı — ISBN eklendi, başlık, yazar ve sayfa sayısını girerek kaydedebilirsin.",
         );
       }
     } catch (err) {
@@ -105,18 +114,51 @@ export default function AddPersonalBookModal({
 
   const handleSubmitCustom = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSaving(true);
     setErrorMessage(null);
+
+    const title = customTitle.trim();
+    const author = customAuthor.trim();
+    const total = Number(customTotalPages.trim());
+
+    if (!title) {
+      setErrorMessage("Kitap başlığı zorunludur.");
+      return;
+    }
+    if (!author) {
+      setErrorMessage("Yazar adı zorunludur.");
+      return;
+    }
+    if (!Number.isInteger(total) || total < 1 || total > 20000) {
+      setErrorMessage("Toplam sayfa sayısı 1 ile 20000 arasında olmalıdır.");
+      return;
+    }
+    if (!noIsbn) {
+      if (!trimmedCustomIsbn) {
+        setErrorMessage(
+          "Lütfen geçerli bir ISBN-10 veya ISBN-13 girin ya da 'ISBN'siz eski veya özel baskı' kutusunu işaretleyin.",
+        );
+        return;
+      }
+      if (!isValidIsbnChecksum(trimmedCustomIsbn)) {
+        setErrorMessage("Geçersiz ISBN-10 veya ISBN-13 kontrol kodu.");
+        return;
+      }
+    } else if (trimmedCustomIsbn && !isValidIsbnChecksum(trimmedCustomIsbn)) {
+      setErrorMessage("Girilen ISBN kodu geçersiz görünüyor. Temizleyin veya düzeltin.");
+      return;
+    }
+
+    setSaving(true);
     try {
-      const total = customTotalPages.trim()
-        ? Number(customTotalPages.trim())
-        : undefined;
       await createReadingEntry({
-        customTitle: customTitle.trim(),
-        customAuthor: customAuthor.trim() || null,
-        customIsbn: customIsbn.trim() || null,
-        totalPages:
-          total !== undefined && Number.isFinite(total) ? total : null,
+        customTitle: title,
+        customAuthor: author,
+        customIsbn: noIsbn
+          ? trimmedCustomIsbn
+            ? normalizeStudentIsbn(trimmedCustomIsbn)
+            : null
+          : normalizeStudentIsbn(trimmedCustomIsbn),
+        totalPages: total,
         shelf: customShelf,
         currentPage: 0,
       });
@@ -334,9 +376,10 @@ export default function AddPersonalBookModal({
               />
             </label>
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold">Yazar</span>
+              <span className="font-semibold">Yazar *</span>
               <input
                 type="text"
+                required
                 value={customAuthor}
                 onChange={(e) => setCustomAuthor(e.target.value)}
                 data-testid="custom-book-author-input"
@@ -348,11 +391,69 @@ export default function AddPersonalBookModal({
                 }}
               />
             </label>
+
+            <div className="space-y-1.5">
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold">
+                  ISBN (ISBN-10 veya ISBN-13){noIsbn ? "" : " *"}
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required={!noIsbn}
+                  disabled={noIsbn}
+                  value={customIsbn}
+                  onChange={(e) => setCustomIsbn(e.target.value)}
+                  placeholder="978..."
+                  data-testid="custom-book-isbn-input"
+                  className="w-full rounded border px-3 py-2 text-sm tabular-nums disabled:opacity-60"
+                  style={{
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                />
+              </label>
+              {!noIsbn && trimmedCustomIsbn.length > 0 && (
+                <p
+                  data-testid="custom-book-isbn-feedback"
+                  className="text-[11px] font-medium"
+                  style={{
+                    color: isbnIsValid
+                      ? "var(--farabi-teal-text)"
+                      : "var(--farabi-danger-text)",
+                  }}
+                >
+                  {isbnIsValid
+                    ? "Geçerli ISBN kontrol kodu."
+                    : "Geçersiz ISBN-10 veya ISBN-13 kontrol kodu."}
+                </p>
+              )}
+              <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={noIsbn}
+                  onChange={(e) => {
+                    setNoIsbn(e.target.checked);
+                    if (e.target.checked) {
+                      setCustomIsbn("");
+                    }
+                  }}
+                  data-testid="personal-book-no-isbn-checkbox"
+                  className="rounded border"
+                />
+                <span style={{ color: "var(--farabi-text-muted)" }}>
+                  ISBN'siz eski veya özel baskı
+                </span>
+              </label>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1 text-xs">
-                <span className="font-semibold">Sayfa Sayısı</span>
+                <span className="font-semibold">Sayfa Sayısı *</span>
                 <input
                   type="number"
+                  required
                   min={1}
                   max={20000}
                   value={customTotalPages}

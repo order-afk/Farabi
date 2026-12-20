@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import {
+  findSimilarAuthorMatch,
   normalizeStudentIsbn,
   type DiscoverBookItemDto,
   type MaterialType,
@@ -236,6 +237,7 @@ export async function getReadingDiscover(
   // 1. Build personalized preferences from user's own reading history
   const excludedMaterialIds = new Set<string>();
   const preferredAuthors = new Map<string, number>();
+  const likedAuthorNamesByKey = new Map<string, { name: string; weight: number }>();
   const preferredDewey3 = new Map<string, number>();
   const preferredDewey1 = new Map<string, number>();
 
@@ -257,12 +259,15 @@ export async function getReadingDiscover(
       continue;
     }
 
-    const authorKey = normalizeTextKey(entry.materialAuthor ?? entry.customAuthor);
+    const rawAuthor = (entry.materialAuthor ?? entry.customAuthor ?? "").trim();
+    const authorKey = normalizeTextKey(rawAuthor);
     if (authorKey) {
-      preferredAuthors.set(
-        authorKey,
-        (preferredAuthors.get(authorKey) ?? 0) + weight,
-      );
+      const nextWeight = (preferredAuthors.get(authorKey) ?? 0) + weight;
+      preferredAuthors.set(authorKey, nextWeight);
+      likedAuthorNamesByKey.set(authorKey, {
+        name: rawAuthor,
+        weight: nextWeight,
+      });
     }
     const d3 = extractDewey3(entry.materialDeweyCode);
     if (d3) {
@@ -273,6 +278,10 @@ export async function getReadingDiscover(
       preferredDewey1.set(d1, (preferredDewey1.get(d1) ?? 0) + weight);
     }
   }
+
+  const likedAuthorsOrdered = Array.from(likedAuthorNamesByKey.values())
+    .sort((a, b) => b.weight - a.weight)
+    .map((item) => item.name);
 
   const hasPreferences =
     preferredAuthors.size > 0 ||
@@ -302,31 +311,45 @@ export async function getReadingDiscover(
       if (authorKey && preferredAuthors.has(authorKey)) {
         rankedPersonalized.push({
           row: mat,
-          tier: 3,
+          tier: 4,
           weight: preferredAuthors.get(authorKey) ?? 1,
           reasonLabel: "Aynı yazardan",
         });
-      } else if (d3 && preferredDewey3.has(d3)) {
-        rankedPersonalized.push({
-          row: mat,
-          tier: 2,
-          weight: preferredDewey3.get(d3) ?? 1,
-          reasonLabel: `Dewey ${d3} · Benzer tür`,
-        });
-      } else if (d1 && preferredDewey1.has(d1)) {
-        rankedPersonalized.push({
-          row: mat,
-          tier: 1,
-          weight: preferredDewey1.get(d1) ?? 1,
-          reasonLabel: "Sevdiğin türden",
-        });
       } else {
-        rankedPersonalized.push({
-          row: mat,
-          tier: 0,
-          weight: 0,
-          reasonLabel: "Rafta seni bekliyor",
-        });
+        const similarMatch = findSimilarAuthorMatch(
+          mat.author,
+          likedAuthorsOrdered,
+        );
+        if (similarMatch) {
+          const matchedKey = normalizeTextKey(similarMatch.matchedLikedAuthor);
+          rankedPersonalized.push({
+            row: mat,
+            tier: 3,
+            weight: preferredAuthors.get(matchedKey) ?? 1,
+            reasonLabel: `Benzer yazar · ${similarMatch.matchedLikedAuthor} sevenlere`,
+          });
+        } else if (d3 && preferredDewey3.has(d3)) {
+          rankedPersonalized.push({
+            row: mat,
+            tier: 2,
+            weight: preferredDewey3.get(d3) ?? 1,
+            reasonLabel: `Dewey ${d3} · Benzer tür`,
+          });
+        } else if (d1 && preferredDewey1.has(d1)) {
+          rankedPersonalized.push({
+            row: mat,
+            tier: 1,
+            weight: preferredDewey1.get(d1) ?? 1,
+            reasonLabel: "Sevdiğin türden",
+          });
+        } else {
+          rankedPersonalized.push({
+            row: mat,
+            tier: 0,
+            weight: 0,
+            reasonLabel: "Rafta seni bekliyor",
+          });
+        }
       }
     } else {
       rankedPersonalized.push({

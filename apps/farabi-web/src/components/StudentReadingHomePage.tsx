@@ -16,6 +16,7 @@ import {
 } from "../lib/reading-api";
 import { BookCover } from "./BookCover";
 import AddPersonalBookModal from "./AddPersonalBookModal";
+import EditPersonalBookModal from "./EditPersonalBookModal";
 import {
   CardIcon,
   CloseIcon,
@@ -68,8 +69,9 @@ export default function StudentReadingHomePage({
   const [savingGoal, setSavingGoal] = useState(false);
   const [showDonationHint, setShowDonationHint] = useState(false);
 
-  // Add personal book modal state
+  // Add/Edit personal book modal state
   const [showAddBookModal, setShowAddBookModal] = useState(false);
+  const [editTarget, setEditTarget] = useState<ReadingEntryDto | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -694,6 +696,21 @@ export default function StudentReadingHomePage({
                     >
                       Günlük Notu Ekle
                     </button>
+                    {entry.schoolMaterialId === null && (
+                      <button
+                        type="button"
+                        onClick={() => setEditTarget(entry)}
+                        data-testid="edit-reading-entry-btn"
+                        className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[40px] sm:min-h-0"
+                        style={{
+                          backgroundColor: "var(--farabi-surface)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        Düzenle
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -1071,6 +1088,17 @@ export default function StudentReadingHomePage({
         onClose={() => setShowAddBookModal(false)}
         onAdded={(_shelf, message) => {
           setSuccessMessage(message);
+          void loadDashboard();
+        }}
+      />
+
+      {/* Edit Personal Book Modal */}
+      <EditPersonalBookModal
+        entry={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={() => {
+          setEditTarget(null);
+          setSuccessMessage("Kitap bilgileri güncellendi.");
           void loadDashboard();
         }}
       />

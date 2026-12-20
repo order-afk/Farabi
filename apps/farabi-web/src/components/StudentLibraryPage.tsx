@@ -21,6 +21,7 @@ import {
   updateReadingEntry,
 } from "../lib/reading-api";
 import AddPersonalBookModal from "./AddPersonalBookModal";
+import EditPersonalBookModal from "./EditPersonalBookModal";
 import { BookCover } from "./BookCover";
 import { CloseIcon, JournalIcon, PlusIcon, StarIcon } from "./Icons";
 
@@ -40,8 +41,9 @@ export default function StudentLibraryPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [showDonationHint, setShowDonationHint] = useState(false);
 
-  // Add personal book modal
+  // Add/Edit personal book modal
   const [showAddBookModal, setShowAddBookModal] = useState(false);
+  const [editTarget, setEditTarget] = useState<ReadingEntryDto | null>(null);
 
   // Private journal drawer/modal
   const [journalTarget, setJournalTarget] = useState<ReadingEntryDto | null>(
@@ -517,6 +519,20 @@ export default function StudentLibraryPage() {
 
                   <button
                     type="button"
+                    onClick={() => setEditTarget(entry)}
+                    data-testid="edit-reading-entry-btn"
+                    className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--farabi-surface)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
+                  >
+                    Düzenle
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => void handleDeleteEntry(entry.id)}
                     className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer"
                     style={{
@@ -714,6 +730,17 @@ export default function StudentLibraryPage() {
           setActiveShelf(shelf);
           setStatusMessage(message);
           void loadData(shelf);
+        }}
+      />
+
+      {/* Edit Personal Book Modal */}
+      <EditPersonalBookModal
+        entry={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={() => {
+          setEditTarget(null);
+          setStatusMessage("Kitap bilgileri güncellendi.");
+          void loadData(activeShelf);
         }}
       />
     </section>
