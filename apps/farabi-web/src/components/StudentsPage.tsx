@@ -181,6 +181,7 @@ export default function StudentsPage() {
   }, [openMenu]);
 
   const loadStudents = useCallback(async () => {
+    setOpenMenu(null);
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -1174,16 +1175,28 @@ export default function StudentsPage() {
                             const rect =
                               e.currentTarget.getBoundingClientRect();
                             const estimatedMenuHeight = 140;
+                            const menuWidth = 192; // w-48
                             const openUp =
                               window.innerHeight - rect.bottom <
-                              estimatedMenuHeight;
+                                estimatedMenuHeight &&
+                              rect.top > estimatedMenuHeight;
+                            const maxRight = Math.max(
+                              8,
+                              window.innerWidth - menuWidth - 8,
+                            );
+                            const clampedRight = Math.min(
+                              Math.max(8, window.innerWidth - rect.right),
+                              maxRight,
+                            );
                             setOpenMenu({
                               student,
-                              top: openUp ? rect.top - 6 : rect.bottom + 6,
-                              right: Math.max(
-                                8,
-                                window.innerWidth - rect.right,
-                              ),
+                              top: openUp
+                                ? Math.max(8, rect.top - 6)
+                                : Math.min(
+                                    window.innerHeight - estimatedMenuHeight,
+                                    rect.bottom + 6,
+                                  ),
+                              right: clampedRight,
                               openUp,
                             });
                           }}
