@@ -51,19 +51,19 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
         <h3 className="text-sm font-bold">Son 6 Ay Ödünç / İade Grafiği</h3>
         <div
           className="flex items-center gap-4 text-xs font-medium"
-          style={{ color: "var(--text-secondary)" }}
+          style={{ color: "var(--farabi-text-muted)" }}
         >
           <span className="inline-flex items-center gap-1.5">
             <span
               className="inline-block w-3 h-3 rounded-sm"
-              style={{ backgroundColor: "var(--brand-bg)" }}
+              style={{ backgroundColor: "var(--farabi-primary)" }}
             />
             Ödünç
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
               className="inline-block w-3 h-3 rounded-sm"
-              style={{ backgroundColor: "#0f766e" }}
+              style={{ backgroundColor: "var(--farabi-teal)" }}
             />
             İade
           </span>
@@ -85,7 +85,7 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
                 y1={y}
                 x2={width - paddingRight}
                 y2={y}
-                stroke="var(--border-default)"
+                stroke="var(--farabi-border)"
                 strokeDasharray={tick === 0 ? undefined : "3 3"}
                 strokeWidth="1"
               />
@@ -94,7 +94,7 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
                 y={y + 4}
                 textAnchor="end"
                 fontSize="11"
-                fill="var(--text-secondary)"
+                fill="var(--farabi-text-muted)"
               >
                 {tick}
               </text>
@@ -122,7 +122,7 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
                 width={barWidth}
                 height={Math.max(0, checkoutHeight)}
                 rx="2"
-                fill="var(--brand-bg)"
+                fill="var(--farabi-primary)"
               >
                 <title>{`${item.label} — Ödünç: ${item.checkoutCount}`}</title>
               </rect>
@@ -133,7 +133,7 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
                   textAnchor="middle"
                   fontSize="10"
                   fontWeight="700"
-                  fill="var(--text-primary)"
+                  fill="var(--farabi-text)"
                 >
                   {item.checkoutCount}
                 </text>
@@ -145,7 +145,7 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
                 width={barWidth}
                 height={Math.max(0, returnHeight)}
                 rx="2"
-                fill="#0f766e"
+                fill="var(--farabi-teal)"
               >
                 <title>{`${item.label} — İade: ${item.returnCount}`}</title>
               </rect>
@@ -180,7 +180,10 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
   );
 }
 
+type ReportsTab = "overview" | "overdue" | "clearance";
+
 export default function ReportsPage() {
+  const [activeTab, setActiveTab] = useState<ReportsTab>("overview");
   const [period, setPeriod] = useState<ReportsPeriod>("90d");
   const [data, setData] = useState<ReportsOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -349,43 +352,115 @@ export default function ReportsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="reports-period-select" className="sr-only">
-            Rapor dönemi
-          </label>
-          <select
-            id="reports-period-select"
-            data-testid="reports-period-select"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as ReportsPeriod)}
-            className="rounded border px-3 py-1.5 text-sm font-medium"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
-          >
-            {REPORTS_PERIODS.map((p) => (
-              <option key={p} value={p}>
-                {REPORTS_PERIOD_LABELS_TR[p]}
-              </option>
-            ))}
-          </select>
+        {activeTab !== "clearance" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="reports-period-select" className="sr-only">
+              Rapor dönemi
+            </label>
+            <select
+              id="reports-period-select"
+              data-testid="reports-period-select"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as ReportsPeriod)}
+              className="rounded border px-3 py-1.5 text-sm font-medium"
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              {REPORTS_PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {REPORTS_PERIOD_LABELS_TR[p]}
+                </option>
+              ))}
+            </select>
 
-          <button
-            type="button"
-            onClick={() => void loadReports(period)}
-            disabled={loading}
-            className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
-          >
-            {loading ? "Yükleniyor..." : "Yenile"}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => void loadReports(period)}
+              disabled={loading}
+              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              {loading ? "Yükleniyor..." : "Yenile"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Accessible 3-tab navigation */}
+      <div
+        role="tablist"
+        aria-label="Rapor sekmeleri"
+        className="flex flex-wrap gap-1 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
+        {(
+          [
+            { id: "overview", label: "Genel Bakış" },
+            {
+              id: "overdue",
+              label: "Gecikmeler",
+              badge: data?.summary.overdueLoans ?? 0,
+              danger: (data?.summary.overdueLoans ?? 0) > 0,
+            },
+            {
+              id: "clearance",
+              label: "Dönem Sonu İlişik Kesme",
+            },
+          ] as const
+        ).map((tab) => {
+          const selected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              data-testid={`reports-tab-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold cursor-pointer border-b-2 -mb-px whitespace-nowrap"
+              style={
+                selected
+                  ? {
+                      borderBottomColor: "var(--farabi-primary)",
+                      color: "var(--farabi-primary-text)",
+                      backgroundColor: "var(--farabi-surface)",
+                    }
+                  : {
+                      borderBottomColor: "transparent",
+                      color: "var(--farabi-text-muted)",
+                      backgroundColor: "transparent",
+                    }
+              }
+            >
+              <span>{tab.label}</span>
+              {"badge" in tab && (
+                <span
+                  className="rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none"
+                  style={
+                    tab.danger
+                      ? {
+                          backgroundColor: "var(--farabi-danger-soft)",
+                          color: "var(--farabi-danger-text)",
+                        }
+                      : {
+                          backgroundColor: "var(--farabi-surface-subtle)",
+                          color: "var(--farabi-text-muted)",
+                        }
+                  }
+                >
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {error && (
@@ -393,9 +468,9 @@ export default function ReportsPage() {
           role="alert"
           className="rounded border px-3 py-2 text-sm font-medium"
           style={{
-            backgroundColor: "var(--error-bg, #fef2f2)",
-            borderColor: "var(--error-border, #dc2626)",
-            color: "var(--error-fg, #991b1b)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -407,61 +482,72 @@ export default function ReportsPage() {
           role="status"
           className="rounded border px-3 py-2 text-sm font-medium"
           style={{
-            backgroundColor: "var(--badge-bg)",
-            borderColor: "var(--border-default)",
-            color: "var(--badge-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {exportMessage}
         </div>
       )}
 
-      {loading && !data ? (
-        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+      {activeTab !== "clearance" && loading && !data ? (
+        <p className="text-sm" style={{ color: "var(--farabi-text-muted)" }}>
           Rapor verileri yükleniyor...
         </p>
       ) : null}
 
-      {data && (
-        <>
+      {data && activeTab === "overview" && (
+        <div className="space-y-5" role="tabpanel" aria-label="Genel Bakış">
           <div
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
             data-testid="reports-kpi-grid"
           >
-            {summaryCards.map((card) => (
-              <div
-                key={card.id}
-                data-testid={card.id}
-                className="rounded border p-4"
-                style={{
-                  backgroundColor: "var(--surface-page)",
-                  borderColor: card.highlight
-                    ? "#dc2626"
-                    : "var(--border-default)",
-                }}
-              >
-                <p
-                  className="text-xs font-bold uppercase tracking-wider"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  {card.label}
-                </p>
-                <p
-                  className="text-2xl font-bold mt-1"
+            {summaryCards.map((card) => {
+              const accentColor = card.highlight
+                ? "var(--farabi-danger)"
+                : card.id === "kpi-active-loans" ||
+                    card.id === "kpi-total-copies"
+                  ? "var(--farabi-teal)"
+                  : card.id === "kpi-waiting-reservations"
+                    ? "var(--farabi-gold)"
+                    : "var(--farabi-primary)";
+              return (
+                <div
+                  key={card.id}
+                  data-testid={card.id}
+                  className="rounded border border-t-[3px] p-4"
                   style={{
-                    color: card.highlight ? "#b91c1c" : "var(--text-primary)",
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    borderTopColor: accentColor,
                   }}
                 >
-                  {card.value}
-                </p>
-                <p
-                  className="text-xs mt-1"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  {card.detail}
-                </p>
-              </div>
-            ))}
+                  <p
+                    className="text-xs font-bold uppercase tracking-wider"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    {card.label}
+                  </p>
+                  <p
+                    className="text-2xl font-bold mt-1 tabular-nums"
+                    style={{
+                      color: card.highlight
+                        ? "var(--farabi-danger-text)"
+                        : "var(--farabi-text)",
+                    }}
+                  >
+                    {card.value}
+                  </p>
+                  <p
+                    className="text-xs mt-1 tabular-nums"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    {card.detail}
+                  </p>
+                </div>
+              );
+            })}
           </div>
 
           <MonthlyTrendChart items={data.monthlyTrend} />
@@ -533,8 +619,15 @@ export default function ReportsPage() {
               </table>
             </div>
           </section>
+        </div>
+      )}
 
-          <section className="space-y-2">
+      {data && activeTab === "overdue" && (
+        <section
+          className="space-y-3"
+          role="tabpanel"
+          aria-label="Gecikmeler"
+        >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold">
                 Gecikmiş Ödünçler ({data.summary.overdueLoans})
@@ -546,8 +639,8 @@ export default function ReportsPage() {
                 disabled={exporting}
                 className="rounded px-3 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
                 style={{
-                  backgroundColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
+                  backgroundColor: "var(--farabi-primary)",
+                  color: "var(--farabi-on-primary)",
                 }}
               >
                 {exporting ? "Hazırlanıyor..." : "Gecikme Raporu (.xlsx)"}
@@ -556,21 +649,27 @@ export default function ReportsPage() {
 
             <div
               className="overflow-x-auto rounded border"
-              style={{ borderColor: "var(--border-default)" }}
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                borderColor: "var(--farabi-border)",
+              }}
             >
               <table className="w-full text-sm text-left border-collapse">
-                <thead style={{ backgroundColor: "var(--surface-page)" }}>
+                <thead style={{ backgroundColor: "var(--farabi-surface-subtle)" }}>
                   <tr
-                    className="border-b"
-                    style={{ borderColor: "var(--border-default)" }}
+                    className="border-b text-xs uppercase tracking-wider"
+                    style={{
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text-muted)",
+                    }}
                   >
-                    <th className="px-3 py-2 font-bold">Okul No</th>
-                    <th className="px-3 py-2 font-bold">Ad Soyad</th>
-                    <th className="px-3 py-2 font-bold">Sınıf</th>
-                    <th className="px-3 py-2 font-bold">Eser Adı</th>
-                    <th className="px-3 py-2 font-bold">Demirbaş No</th>
-                    <th className="px-3 py-2 font-bold">Son Teslim</th>
-                    <th className="px-3 py-2 font-bold text-right">Gecikme</th>
+                    <th className="px-3 py-2.5 font-bold">Okul No</th>
+                    <th className="px-3 py-2.5 font-bold">Ad Soyad</th>
+                    <th className="px-3 py-2.5 font-bold">Sınıf</th>
+                    <th className="px-3 py-2.5 font-bold">Eser Adı</th>
+                    <th className="px-3 py-2.5 font-bold">Demirbaş No</th>
+                    <th className="px-3 py-2.5 font-bold">Son Teslim</th>
+                    <th className="px-3 py-2.5 font-bold text-right">Gecikme</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -578,8 +677,8 @@ export default function ReportsPage() {
                     <tr>
                       <td
                         colSpan={7}
-                        className="px-3 py-4 text-center"
-                        style={{ color: "var(--text-secondary)" }}
+                        className="px-3 py-6 text-center"
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         Şu anda gecikmiş aktif ödünç bulunmamaktadır.
                       </td>
@@ -589,27 +688,29 @@ export default function ReportsPage() {
                       <tr
                         key={item.loanId}
                         className="border-b last:border-b-0"
-                        style={{ borderColor: "var(--border-default)" }}
+                        style={{ borderColor: "var(--farabi-border)" }}
                       >
-                        <td className="px-3 py-2 font-mono text-xs">
+                        <td className="px-3 py-2 font-mono text-xs tabular-nums">
                           {item.schoolNumber ?? "—"}
                         </td>
                         <td className="px-3 py-2 font-medium">
                           {item.studentFullName ?? "—"}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-2 tabular-nums">
                           {item.grade && item.section
                             ? `${item.grade}/${item.section}`
                             : (item.grade ?? item.section ?? "—")}
                         </td>
                         <td className="px-3 py-2">{item.title}</td>
-                        <td className="px-3 py-2 font-mono text-xs">
+                        <td className="px-3 py-2 font-mono text-xs tabular-nums">
                           {item.assetNumber}
                         </td>
-                        <td className="px-3 py-2">{formatDateTr(item.dueAt)}</td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {formatDateTr(item.dueAt)}
+                        </td>
                         <td
-                          className="px-3 py-2 text-right font-bold"
-                          style={{ color: "#b91c1c" }}
+                          className="px-3 py-2 text-right font-bold tabular-nums"
+                          style={{ color: "var(--farabi-danger-text)" }}
                         >
                           {item.overdueDays} gün
                         </td>
@@ -619,19 +720,20 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
-          </section>
-        </>
+        </section>
       )}
 
-      <section
-        className="space-y-3 rounded border p-4"
-        data-testid="clearance-report-section"
-        aria-label="Dönem Sonu İlişik Kesme"
-        style={{
-          backgroundColor: "var(--surface-page)",
-          borderColor: "var(--border-default)",
-        }}
-      >
+      {activeTab === "clearance" && (
+        <section
+          role="tabpanel"
+          className="space-y-3 rounded border p-4"
+          data-testid="clearance-report-section"
+          aria-label="Dönem Sonu İlişik Kesme"
+          style={{
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+          }}
+        >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-bold">Dönem Sonu İlişik Kesme</h3>
@@ -974,7 +1076,8 @@ export default function ReportsPage() {
             </tbody>
           </table>
         </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

@@ -62,6 +62,26 @@ test.describe("FARABİ v1.2.0-a Design System & Shell Layout Regression E2E", ()
     await page.getByTestId("nav-students").click();
     await assertNoHorizontalOverflow(page, "Öğrenciler (Light 1366x768)");
 
+    // Reports & Clearance tab: zero overflow in Light mode
+    await page.getByTestId("nav-reports").click();
+    await expect(page.getByTestId("reports-page")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Raporlar Genel (Light 1366x768)");
+    await page.getByTestId("reports-tab-clearance").click();
+    await expect(page.getByTestId("clearance-report-section")).toBeVisible();
+    await assertNoHorizontalOverflow(
+      page,
+      "Raporlar İlişik Kesme (Light 1366x768)",
+    );
+
+    // Ops & Settings: zero overflow + Turkish audit labels (no raw AUTH_LOGIN)
+    await page.getByTestId("nav-ops").click();
+    await expect(page.getByTestId("ops-settings-page")).toBeVisible();
+    await expect(page.getByTestId("audit-feed-table")).toBeVisible();
+    await expect(page.getByTestId("audit-feed-table")).not.toContainText(
+      "AUTH_LOGIN",
+    );
+    await assertNoHorizontalOverflow(page, "Ayarlar & Yedek (Light 1366x768)");
+
     // Toggle to Dark Mode (Reading Room Anthracite) and re-check layout
     const themeToggle = page.getByTestId("theme-toggle");
     await themeToggle.click();
@@ -73,6 +93,8 @@ test.describe("FARABİ v1.2.0-a Design System & Shell Layout Regression E2E", ()
     expect(darkState.dataTheme).toBe("dark");
     expect(darkState.hasDarkClass).toBe(true);
 
+    await assertNoHorizontalOverflow(page, "Ayarlar & Yedek (Dark 1366x768)");
+    await page.getByTestId("nav-students").click();
     await assertNoHorizontalOverflow(page, "Öğrenciler (Dark 1366x768)");
     await page.getByTestId("nav-catalog").click();
     await assertNoHorizontalOverflow(page, "Katalog (Dark 1366x768)");

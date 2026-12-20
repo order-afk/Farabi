@@ -509,11 +509,19 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     }
 
     if (activeSection === "loans" && isLibrarianMode) {
-      return <LoansPage />;
+      return (
+        <LoansPage
+          onNavigateToCirculation={() => handleNavClick("circulation")}
+        />
+      );
     }
 
     if (activeSection === "reservations" && isLibrarianMode) {
-      return <ReservationsPage />;
+      return (
+        <ReservationsPage
+          onNavigateToCirculation={() => handleNavClick("circulation")}
+        />
+      );
     }
 
     if (activeSection === "catalog" || activeSection === "browse") {

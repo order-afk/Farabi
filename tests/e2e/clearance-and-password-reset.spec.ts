@@ -20,8 +20,9 @@ test.describe("FARABİ End-of-Term Clearance & Student Password Reset E2E", () =
     await page.getByTestId("login-submit").click();
     await expect(page.getByTestId("nav-librarian-mode")).toBeVisible();
 
-    // 2. Reports -> End-of-Term Clearance Report + .xlsx export
+    // 2. Reports -> End-of-Term Clearance Report tab + .xlsx export
     await page.getByTestId("nav-reports").click();
+    await page.getByTestId("reports-tab-clearance").click();
     await expect(page.getByTestId("clearance-report-section")).toBeVisible();
     await expect(page.getByTestId("clearance-summary-grid")).toBeVisible();
     await expect(page.getByTestId("clearance-only-pending-toggle")).toBeChecked();
@@ -52,7 +53,7 @@ test.describe("FARABİ End-of-Term Clearance & Student Password Reset E2E", () =
       tempSchoolNumber,
     );
 
-    // Filter to the temporary student and click "Parola Sıfırla"
+    // Filter to the temporary student and open row İşlemler menu -> "Parola Sıfırla"
     await page.getByTestId("students-search").fill(tempSchoolNumber);
     await page.getByTestId("students-search").press("Enter");
     const row = page
@@ -60,7 +61,9 @@ test.describe("FARABİ End-of-Term Clearance & Student Password Reset E2E", () =
       .locator("tbody tr", { hasText: tempSchoolNumber });
     await expect(row).toBeVisible();
 
-    await row.getByTestId("reset-password-btn").click();
+    await row.getByTestId("student-row-actions-btn").click();
+    await expect(page.getByTestId("student-row-actions-menu")).toBeVisible();
+    await page.getByTestId("reset-password-btn").click();
     await expect(page.getByTestId("reset-password-modal")).toBeVisible();
     await page.getByTestId("confirm-reset-password-btn").click();
 

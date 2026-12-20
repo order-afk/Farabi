@@ -20,6 +20,7 @@ import {
   updateStudent,
 } from "../lib/students-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
+import { MoreHorizontalIcon } from "./Icons";
 import StudentBulkImportPanel from "./StudentBulkImportPanel";
 
 const PAGE_SIZE = 25;
@@ -93,6 +94,15 @@ export default function StudentsPage() {
   const [busyStudentId, setBusyStudentId] = useState<string | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
+  // Compact row actions popover menu state (fixed-positioned to avoid clipping inside overflow-x-auto)
+  const [openMenu, setOpenMenu] = useState<{
+    student: StudentDetailDto;
+    top: number;
+    right: number;
+    openUp: boolean;
+  } | null>(null);
+  const menuPopoverRef = useRef<HTMLDivElement | null>(null);
+
   // One-time student password reset modal state (cleared immediately on close/unmount)
   const [resetTarget, setResetTarget] = useState<StudentDetailDto | null>(null);
   const [resetSubmitting, setResetSubmitting] = useState(false);
@@ -136,7 +146,42 @@ export default function StudentsPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [resetTarget, resetSubmitting, closeResetModal]);
 
+  useEffect(() => {
+    if (!openMenu) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+      }
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        menuPopoverRef.current &&
+        target &&
+        !menuPopoverRef.current.contains(target) &&
+        !target.closest('[data-testid="student-row-actions-btn"]')
+      ) {
+        setOpenMenu(null);
+      }
+    };
+    const onScrollOrResize = () => setOpenMenu(null);
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    window.addEventListener("resize", onScrollOrResize);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [openMenu]);
+
   const loadStudents = useCallback(async () => {
+    setOpenMenu(null);
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -1046,7 +1091,7 @@ export default function StudentsPage() {
                     className="border-t"
                     style={{ borderColor: "var(--border-default)" }}
                   >
-                    <td className="px-2 py-2">
+                    <td className="px-2 py-2.5">
                       <input
                         type="checkbox"
                         aria-label={`${student.fullName} seç`}
@@ -1054,39 +1099,41 @@ export default function StudentsPage() {
                         onChange={() => toggleSelectStudent(student.id)}
                       />
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs">
+                    <td className="px-3 py-2.5 font-mono text-xs tabular-nums whitespace-nowrap">
                       {student.schoolNumber}
                     </td>
-                    <td className="px-3 py-2 font-semibold">
+                    <td className="px-3 py-2.5 font-semibold whitespace-nowrap">
                       {student.fullName}
                       {!student.isActive && (
                         <span
-                          className="ml-2 rounded px-1.5 py-0.5 text-xs font-semibold"
+                          className="ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold"
                           style={{
-                            backgroundColor: "var(--warning-bg)",
-                            color: "var(--warning-fg)",
+                            backgroundColor: "var(--farabi-gold-soft)",
+                            color: "var(--farabi-gold-text)",
                           }}
                         >
                           Pasif
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">
                       {student.grade}-{student.section}
                     </td>
-                    <td className="px-3 py-2">{student.activeLoanCount}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">
+                      {student.activeLoanCount}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <span
-                        className="rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap"
+                        className="rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap tabular-nums"
                         style={
                           hasActiveCard
                             ? {
-                                backgroundColor: "var(--success-bg)",
-                                color: "var(--success-fg)",
+                                backgroundColor: "var(--farabi-teal-soft)",
+                                color: "var(--farabi-teal-text)",
                               }
                             : {
-                                backgroundColor: "var(--warning-bg)",
-                                color: "var(--warning-fg)",
+                                backgroundColor: "var(--farabi-gold-soft)",
+                                color: "var(--farabi-gold-text)",
                               }
                         }
                       >
@@ -1095,71 +1142,79 @@ export default function StudentsPage() {
                           : "Kart Yok / İptal"}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           disabled={isBusy || !student.isActive}
                           onClick={() => void handleIssueCard(student)}
                           data-testid="issue-card-btn"
-                          className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           style={{
-                            backgroundColor: "var(--surface-page)",
-                            borderColor: "var(--border-default)",
-                            color: "var(--text-primary)",
+                            backgroundColor: "var(--farabi-surface)",
+                            borderColor: "var(--farabi-border)",
+                            color: "var(--farabi-text)",
                           }}
                         >
                           Kart Üret / Yenile
                         </button>
 
-                        {hasActiveCard && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleRevokeCard(student)}
-                            data-testid="revoke-card-btn"
-                            className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                            style={{
-                              backgroundColor: "var(--alert-bg)",
-                              borderColor: "var(--alert-border)",
-                              color: "var(--alert-fg)",
-                            }}
-                          >
-                            Kartı İptal Et
-                          </button>
-                        )}
-
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => openEditPanel(student)}
-                          data-testid="edit-student-btn"
-                          className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          data-testid="student-row-actions-btn"
+                          aria-haspopup="menu"
+                          aria-expanded={openMenu?.student.id === student.id}
+                          aria-label="Öğrenci işlemleri"
+                          title="İşlemler"
+                          onClick={(e) => {
+                            if (openMenu?.student.id === student.id) {
+                              setOpenMenu(null);
+                              return;
+                            }
+                            const rect =
+                              e.currentTarget.getBoundingClientRect();
+                            const estimatedMenuHeight = 140;
+                            const menuWidth = 192; // w-48
+                            const openUp =
+                              window.innerHeight - rect.bottom <
+                                estimatedMenuHeight &&
+                              rect.top > estimatedMenuHeight;
+                            const maxRight = Math.max(
+                              8,
+                              window.innerWidth - menuWidth - 8,
+                            );
+                            const clampedRight = Math.min(
+                              Math.max(8, window.innerWidth - rect.right),
+                              maxRight,
+                            );
+                            setOpenMenu({
+                              student,
+                              top: openUp
+                                ? Math.max(8, rect.top - 6)
+                                : Math.min(
+                                    window.innerHeight - estimatedMenuHeight,
+                                    rect.bottom + 6,
+                                  ),
+                              right: clampedRight,
+                              openUp,
+                            });
+                          }}
+                          className="inline-flex items-center justify-center rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
                           style={{
-                            backgroundColor: "var(--surface-page)",
-                            borderColor: "var(--border-default)",
-                            color: "var(--text-primary)",
+                            backgroundColor:
+                              openMenu?.student.id === student.id
+                                ? "var(--farabi-primary-soft)"
+                                : "var(--farabi-surface)",
+                            borderColor:
+                              openMenu?.student.id === student.id
+                                ? "var(--farabi-primary)"
+                                : "var(--farabi-border)",
+                            color: "var(--farabi-text)",
                           }}
                         >
-                          Düzenle / Pasife Al
+                          <MoreHorizontalIcon width={16} height={16} />
                         </button>
-
-                        {student.isActive && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => openResetModal(student)}
-                            data-testid="reset-password-btn"
-                            className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                            style={{
-                              backgroundColor: "var(--surface-page)",
-                              borderColor: "var(--border-default)",
-                              color: "var(--text-primary)",
-                            }}
-                          >
-                            Parola Sıfırla
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -1169,6 +1224,82 @@ export default function StudentsPage() {
           </tbody>
         </table>
       </div>
+
+      {openMenu && (
+        <div
+          ref={menuPopoverRef}
+          role="menu"
+          aria-label={`${openMenu.student.fullName} işlemleri`}
+          data-testid="student-row-actions-menu"
+          className="fixed z-50 w-48 rounded border py-1 shadow-md"
+          style={{
+            top: openMenu.openUp ? undefined : `${openMenu.top}px`,
+            bottom: openMenu.openUp
+              ? `${window.innerHeight - openMenu.top}px`
+              : undefined,
+            right: `${openMenu.right}px`,
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border-strong)",
+            color: "var(--farabi-text)",
+          }}
+        >
+          {openMenu.student.activeCard !== null && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="revoke-card-btn"
+              onClick={() => {
+                const target = openMenu.student;
+                setOpenMenu(null);
+                void handleRevokeCard(target);
+              }}
+              className="w-full text-left px-3 py-2 text-xs font-semibold cursor-pointer"
+              style={{
+                color: "var(--farabi-danger-text)",
+                backgroundColor: "transparent",
+              }}
+            >
+              Kartı İptal Et
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="edit-student-btn"
+            onClick={() => {
+              const target = openMenu.student;
+              setOpenMenu(null);
+              openEditPanel(target);
+            }}
+            className="w-full text-left px-3 py-2 text-xs font-semibold cursor-pointer"
+            style={{
+              color: "var(--farabi-text)",
+              backgroundColor: "transparent",
+            }}
+          >
+            Düzenle / Pasife Al
+          </button>
+          {openMenu.student.isActive && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="reset-password-btn"
+              onClick={() => {
+                const target = openMenu.student;
+                setOpenMenu(null);
+                openResetModal(target);
+              }}
+              className="w-full text-left px-3 py-2 text-xs font-semibold cursor-pointer"
+              style={{
+                color: "var(--farabi-text)",
+                backgroundColor: "transparent",
+              }}
+            >
+              Parola Sıfırla
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span style={{ color: "var(--text-secondary)" }}>

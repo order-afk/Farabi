@@ -7,6 +7,7 @@ import type {
 import { formatApiError } from "../lib/api-client";
 import { listLoans, renewLoan, returnCopy } from "../lib/circulation-client";
 import { formatDateTr } from "../lib/date-format";
+import { DeskIcon, LoansIcon } from "./Icons";
 
 const DEFAULT_LIMIT = 25;
 
@@ -17,7 +18,11 @@ const STATUS_FILTERS: ReadonlyArray<{ id: LoanListStatus; label: string }> = [
   { id: "all", label: "Tümü" },
 ];
 
-export default function LoansPage() {
+interface LoansPageProps {
+  onNavigateToCirculation?: () => void;
+}
+
+export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
   const [statusFilter, setStatusFilter] = useState<LoanListStatus>("active");
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -289,12 +294,46 @@ export default function LoansPage() {
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td
-                  colSpan={5}
-                  className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Seçili filtreye uygun ödünç kaydı bulunamadı.
+                <td colSpan={5} className="px-4 py-10 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
+                    <span
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: "var(--farabi-surface-subtle)",
+                        color: "var(--farabi-text-muted)",
+                      }}
+                    >
+                      <LoansIcon width={20} height={20} />
+                    </span>
+                    <p
+                      className="text-sm font-semibold"
+                      style={{ color: "var(--farabi-text)" }}
+                    >
+                      Seçili filtreye uygun ödünç kaydı bulunamadı.
+                    </p>
+                    <p
+                      className="text-xs"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      Yeni ödünç veya iade işlemi başlatmak için dolaşım masasına
+                      geçebilirsiniz.
+                    </p>
+                    {onNavigateToCirculation && (
+                      <button
+                        type="button"
+                        onClick={onNavigateToCirculation}
+                        data-testid="loans-goto-circulation-btn"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor: "var(--farabi-primary)",
+                          color: "var(--farabi-on-primary)",
+                        }}
+                      >
+                        <DeskIcon width={14} height={14} />
+                        <span>Dolaşım Masasına Git</span>
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -305,15 +344,15 @@ export default function LoansPage() {
                   <tr
                     key={loan.id}
                     className="border-t"
-                    style={{ borderColor: "var(--border-default)" }}
+                    style={{ borderColor: "var(--farabi-border)" }}
                   >
                     <td className="px-3 py-2.5">
                       <p className="font-semibold">
                         {loan.studentFullName ?? "Öğrenci"}
                       </p>
                       <p
-                        className="text-xs"
-                        style={{ color: "var(--text-secondary)" }}
+                        className="text-xs tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         {loan.studentSchoolNumber ?? "—"}
                         {loan.studentGrade && loan.studentSection
@@ -324,8 +363,8 @@ export default function LoansPage() {
                     <td className="px-3 py-2.5">
                       <p className="font-semibold">{loan.materialTitle}</p>
                       <p
-                        className="text-xs font-mono"
-                        style={{ color: "var(--text-secondary)" }}
+                        className="text-xs font-mono tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         {loan.assetNumber}
                         {loan.renewalCount > 0
@@ -333,13 +372,13 @@ export default function LoansPage() {
                           : ""}
                       </p>
                     </td>
-                    <td className="px-3 py-2.5 text-xs">
+                    <td className="px-3 py-2.5 text-xs tabular-nums">
                       <p>Veriliş: {formatDateTr(loan.loanedAt)}</p>
                       <p className="font-semibold">
                         Son Teslim: {formatDateTr(loan.dueAt)}
                       </p>
                       {loan.returnedAt && (
-                        <p style={{ color: "var(--text-secondary)" }}>
+                        <p style={{ color: "var(--farabi-text-muted)" }}>
                           İade: {formatDateTr(loan.returnedAt)}
                         </p>
                       )}

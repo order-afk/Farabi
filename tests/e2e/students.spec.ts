@@ -59,8 +59,10 @@ test.describe("FARABİ Student Registry & Digital Library Card E2E", () => {
     const pdfDownload = await pdfDownloadPromise;
     expect(pdfDownload.suggestedFilename()).toMatch(/\.pdf$/i);
 
-    // 6. Revoke card and verify status reverts to Kart Yok / İptal
-    await studentRow.getByTestId("revoke-card-btn").click();
+    // 6. Revoke card via row İşlemler menu and verify status reverts to Kart Yok / İptal
+    await studentRow.getByTestId("student-row-actions-btn").click();
+    await expect(page.getByTestId("student-row-actions-menu")).toBeVisible();
+    await page.getByTestId("revoke-card-btn").click();
     await expect(page.getByTestId("students-status")).toContainText(
       "iptal edildi",
     );

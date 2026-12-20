@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUDIT_ACTION_LABELS_TR,
   CLEARANCE_REPORT_HEADERS,
   DEFAULT_SCHOOL_POLICY,
   OVERDUE_REPORT_HEADERS,
@@ -272,5 +273,50 @@ describe("reports-schemas", () => {
     expect(clearanceReportResponseSchema.parse(responseSample)).toEqual(
       responseSample,
     );
+  });
+
+  it("maps all emitted API audit actions to non-empty Turkish labels", () => {
+    const requiredActions = [
+      "AUTH_LOGIN",
+      "AUTH_LOGOUT",
+      "AUTH_REFRESH_REUSE_DETECTED",
+      "auth.password_changed",
+      "UNIT_CREATED",
+      "UNIT_UPDATED",
+      "MATERIAL_CREATED",
+      "MATERIAL_UPDATED",
+      "MATERIAL_DELETED",
+      "COPY_CREATED",
+      "COPY_UPDATED",
+      "COPY_DELETED",
+      "STUDENT_CREATED",
+      "STUDENT_UPDATED",
+      "STUDENT_BULK_IMPORT",
+      "LIBRARY_CARD_ISSUED",
+      "LIBRARY_CARD_REVOKED",
+      "STUDENT_CARDS_PDF_GENERATED",
+      "student.password_reset",
+      "MEB_EXCEL_IMPORT",
+      "MEB_EXCEL_EXPORT",
+      "LABELS_PDF_GENERATED",
+      "LOAN_CHECKOUT",
+      "LOAN_RETURN",
+      "LOAN_RENEWED",
+      "RESERVATION_CREATED",
+      "RESERVATION_READY",
+      "RESERVATION_EXPIRED",
+      "RESERVATION_CANCELLED",
+      "OVERDUE_REPORT_EXPORTED",
+      "CLEARANCE_REPORT_EXPORTED",
+      "SCHOOL_POLICY_UPDATED",
+      "SCHOOL_BACKUP_EXPORTED",
+    ] as const;
+
+    for (const action of requiredActions) {
+      const label = AUDIT_ACTION_LABELS_TR[action];
+      expect(label, `Missing Turkish label for ${action}`).toBeTruthy();
+      expect(label).not.toBe(action);
+    }
+    expect(AUDIT_ACTION_LABELS_TR.AUTH_LOGIN).toBe("Oturum Açıldı");
   });
 });

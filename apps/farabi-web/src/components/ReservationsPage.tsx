@@ -12,10 +12,17 @@ import {
   listReservations,
 } from "../lib/circulation-client";
 import { formatDateTimeTr, formatDateTr } from "../lib/date-format";
+import { DeskIcon, ReserveIcon } from "./Icons";
 
 const DEFAULT_LIMIT = 25;
 
-export default function ReservationsPage() {
+interface ReservationsPageProps {
+  onNavigateToCirculation?: () => void;
+}
+
+export default function ReservationsPage({
+  onNavigateToCirculation,
+}: ReservationsPageProps) {
   const [statusFilter, setStatusFilter] = useState<ReservationStatus | "all">(
     "all",
   );
@@ -265,12 +272,46 @@ export default function ReservationsPage() {
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td
-                  colSpan={6}
-                  className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Seçili filtreye uygun rezervasyon bulunamadı.
+                <td colSpan={6} className="px-4 py-10 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
+                    <span
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: "var(--farabi-surface-subtle)",
+                        color: "var(--farabi-text-muted)",
+                      }}
+                    >
+                      <ReserveIcon width={20} height={20} />
+                    </span>
+                    <p
+                      className="text-sm font-semibold"
+                      style={{ color: "var(--farabi-text)" }}
+                    >
+                      Seçili filtreye uygun rezervasyon bulunamadı.
+                    </p>
+                    <p
+                      className="text-xs"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      İade edilen kitaplar bekleyen sıraya otomatik olarak
+                      ayrılır.
+                    </p>
+                    {onNavigateToCirculation && (
+                      <button
+                        type="button"
+                        onClick={onNavigateToCirculation}
+                        data-testid="reservations-goto-circulation-btn"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor: "var(--farabi-primary)",
+                          color: "var(--farabi-on-primary)",
+                        }}
+                      >
+                        <DeskIcon width={14} height={14} />
+                        <span>Dolaşım Masasına Git</span>
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -281,19 +322,19 @@ export default function ReservationsPage() {
                   <tr
                     key={res.id}
                     className="border-t"
-                    style={{ borderColor: "var(--border-default)" }}
+                    style={{ borderColor: "var(--farabi-border)" }}
                   >
-                    <td className="px-3 py-2.5 text-xs">
+                    <td className="px-3 py-2.5 text-xs tabular-nums">
                       <p className="font-bold">#{res.queuePosition}</p>
-                      <p style={{ color: "var(--text-secondary)" }}>
+                      <p style={{ color: "var(--farabi-text-muted)" }}>
                         {formatDateTr(res.createdAt)}
                       </p>
                     </td>
                     <td className="px-3 py-2.5">
                       <p className="font-semibold">{res.studentFullName}</p>
                       <p
-                        className="text-xs"
-                        style={{ color: "var(--text-secondary)" }}
+                        className="text-xs tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         {res.studentSchoolNumber}
                       </p>
@@ -302,21 +343,21 @@ export default function ReservationsPage() {
                       <p className="font-semibold">{res.materialTitle}</p>
                       <p
                         className="text-xs"
-                        style={{ color: "var(--text-secondary)" }}
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         {res.materialAuthor ?? "Yazar belirtilmemiş"}
                       </p>
                     </td>
-                    <td className="px-3 py-2.5 text-xs">
+                    <td className="px-3 py-2.5 text-xs tabular-nums">
                       {res.assignedCopyAssetNumber ? (
                         <p className="font-mono font-semibold">
                           {res.assignedCopyAssetNumber}
                         </p>
                       ) : (
-                        <p style={{ color: "var(--text-secondary)" }}>—</p>
+                        <p style={{ color: "var(--farabi-text-muted)" }}>—</p>
                       )}
                       {res.expiresAt && (
-                        <p style={{ color: "var(--text-secondary)" }}>
+                        <p style={{ color: "var(--farabi-text-muted)" }}>
                           Son: {formatDateTimeTr(res.expiresAt)}
                         </p>
                       )}
