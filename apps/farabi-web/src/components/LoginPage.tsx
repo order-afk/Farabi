@@ -83,15 +83,15 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
         <ThemeToggle compact />
       </header>
 
-      <main className="flex-1 flex items-start lg:items-center justify-center px-4 py-6 sm:px-6 sm:py-8">
-        <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start lg:items-center min-w-0">
+      <main className="flex-1 flex items-start lg:items-center justify-center px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+        <div className="w-full max-w-6xl xl:max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 xl:gap-12 items-start lg:items-center min-w-0">
           <div className="order-2 lg:order-1 lg:col-span-7 min-w-0">
             <FarabiWelcomeBook />
           </div>
 
           <section
             aria-labelledby="login-heading"
-            className="order-1 lg:order-2 lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none rounded-lg border p-6 sm:p-8 min-w-0"
+            className="order-1 lg:order-2 lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none rounded-lg border p-6 sm:p-8 lg:p-9 min-w-0"
             style={{
               backgroundColor: "var(--farabi-surface)",
               borderColor: "var(--farabi-border)",

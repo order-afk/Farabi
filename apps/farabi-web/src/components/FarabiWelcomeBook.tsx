@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { getDailyLiteraryQuote } from "../lib/literary-quotes";
 import { FarabiMarkIcon } from "./Icons";
 
@@ -127,25 +127,113 @@ const WELCOME_SPREADS: readonly BookSpread[] = [
   },
 ];
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /**
  * Interactive closed-to-open welcome book for the login screen.
- * Uses only lightweight CSS transitions (transform/opacity, zero @keyframes,
+ * Uses only lightweight CSS transitions (perspective + rotateY / opacity, zero @keyframes,
  * zero backdrop-filter) to stay smooth on legacy school PCs.
  */
 export function FarabiWelcomeBook() {
   const [isOpen, setIsOpen] = useState(false);
+  const [coverOpening, setCoverOpening] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [turnDir, setTurnDir] = useState<"next" | "prev" | null>(null);
+  const [turnActive, setTurnActive] = useState(false);
+  const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null);
+  const turnTimerRef = useRef<number | null>(null);
+  const openTimerRef = useRef<number | null>(null);
   const dailyQuote = useMemo(() => getDailyLiteraryQuote(), []);
 
   const spread = WELCOME_SPREADS[activeIndex]!;
+  const outgoingSpread =
+    outgoingIndex !== null ? WELCOME_SPREADS[outgoingIndex] ?? null : null;
   const totalPages = WELCOME_SPREADS.length;
 
+  useEffect(() => {
+    return () => {
+      if (turnTimerRef.current !== null) {
+        window.clearTimeout(turnTimerRef.current);
+      }
+      if (openTimerRef.current !== null) {
+        window.clearTimeout(openTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleOpenBook = () => {
+    if (prefersReducedMotion()) {
+      setIsOpen(true);
+      setCoverOpening(false);
+      return;
+    }
+    setCoverOpening(true);
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current);
+    }
+    openTimerRef.current = window.setTimeout(() => {
+      setIsOpen(true);
+      setCoverOpening(false);
+      openTimerRef.current = null;
+    }, 340);
+  };
+
+  const handleCloseBook = () => {
+    if (turnTimerRef.current !== null) {
+      window.clearTimeout(turnTimerRef.current);
+      turnTimerRef.current = null;
+    }
+    setTurnDir(null);
+    setTurnActive(false);
+    setOutgoingIndex(null);
+    setIsOpen(false);
+    setCoverOpening(false);
+  };
+
+  const navigateToSpread = (nextIndex: number) => {
+    if (
+      nextIndex === activeIndex ||
+      nextIndex < 0 ||
+      nextIndex >= totalPages
+    ) {
+      return;
+    }
+    const direction: "next" | "prev" = nextIndex > activeIndex ? "next" : "prev";
+    if (prefersReducedMotion()) {
+      setActiveIndex(nextIndex);
+      return;
+    }
+    if (turnTimerRef.current !== null) {
+      window.clearTimeout(turnTimerRef.current);
+    }
+    setOutgoingIndex(activeIndex);
+    setTurnDir(direction);
+    setTurnActive(false);
+    setActiveIndex(nextIndex);
+
+    window.requestAnimationFrame(() => {
+      setTurnActive(true);
+    });
+
+    turnTimerRef.current = window.setTimeout(() => {
+      setTurnDir(null);
+      setTurnActive(false);
+      setOutgoingIndex(null);
+      turnTimerRef.current = null;
+    }, 360);
+  };
+
   const goPrev = () => {
-    setActiveIndex((prev) => (prev > 0 ? prev - 1 : prev));
+    navigateToSpread(activeIndex - 1);
   };
 
   const goNext = () => {
-    setActiveIndex((prev) => (prev < totalPages - 1 ? prev + 1 : prev));
+    navigateToSpread(activeIndex + 1);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -161,18 +249,31 @@ export function FarabiWelcomeBook() {
     }
   };
 
+  const mobileSlideClass =
+    turnDir === "next"
+      ? turnActive
+        ? "farabi-book-mobile-slide farabi-book-mobile-slide-active"
+        : "farabi-book-mobile-slide farabi-book-mobile-slide-next-start"
+      : turnDir === "prev"
+        ? turnActive
+          ? "farabi-book-mobile-slide farabi-book-mobile-slide-active"
+          : "farabi-book-mobile-slide farabi-book-mobile-slide-prev-start"
+        : "";
+
   return (
     <section
       aria-label="FARABİ Tanıtım Kitapçığı"
       data-testid="welcome-book"
       onKeyDown={handleKeyDown}
-      className="w-full min-w-0"
+      className="farabi-book-stage w-full min-w-0"
     >
       {!isOpen ? (
-        /* Closed cloth-bound book cover */
+        /* Closed cloth-bound book cover with left-spine 3D hinge */
         <div
           data-testid="welcome-book-cover"
-          className="farabi-book-transition farabi-book-cover rounded-r-xl rounded-l-sm max-w-md mx-auto lg:max-w-[440px] p-6 sm:p-8 pl-9 sm:pl-11 flex flex-col justify-between min-h-[420px] sm:min-h-[460px]"
+          className={`farabi-book-hinge farabi-book-cover rounded-r-xl rounded-l-sm max-w-md mx-auto lg:max-w-[480px] p-6 sm:p-8 lg:p-9 pl-9 sm:pl-11 flex flex-col justify-between min-h-[430px] sm:min-h-[480px] ${
+            coverOpening ? "farabi-book-hinge-opening" : ""
+          }`}
         >
           {/* Left binding spine crease */}
           <span
@@ -256,7 +357,7 @@ export function FarabiWelcomeBook() {
               <button
                 type="button"
                 data-testid="welcome-book-open-btn"
-                onClick={() => setIsOpen(true)}
+                onClick={handleOpenBook}
                 className="w-full sm:w-auto rounded-md px-6 py-2.5 text-sm font-bold cursor-pointer min-h-[42px] border"
                 style={{
                   backgroundColor: "#fffdf8",
@@ -299,7 +400,7 @@ export function FarabiWelcomeBook() {
                     aria-selected={isSelected}
                     aria-controls={`welcome-panel-${item.id}`}
                     data-testid={`welcome-book-tab-${idx + 1}`}
-                    onClick={() => setActiveIndex(idx)}
+                    onClick={() => navigateToSpread(idx)}
                     className="rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
                     style={
                       isSelected
@@ -324,7 +425,7 @@ export function FarabiWelcomeBook() {
             <button
               type="button"
               data-testid="welcome-book-close-btn"
-              onClick={() => setIsOpen(false)}
+              onClick={handleCloseBook}
               className="rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
               style={{
                 backgroundColor: "var(--farabi-surface)",
@@ -380,12 +481,65 @@ export function FarabiWelcomeBook() {
             </div>
 
             {/* Two-page academic spread */}
-            <div className="relative grid grid-cols-1 md:grid-cols-2 min-w-0">
+            <div
+              className={`relative grid grid-cols-1 md:grid-cols-2 min-w-0 ${mobileSlideClass}`}
+              style={{ perspective: "1400px" }}
+            >
               {/* Center gutter crease on md+ */}
               <div
                 aria-hidden="true"
                 className="farabi-book-gutter hidden md:block pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-8"
               />
+
+              {/* Bidirectional transient 3D turning leaf overlay (md+ only, zero @keyframes) */}
+              {turnDir !== null && outgoingSpread !== null && (
+                <div
+                  aria-hidden="true"
+                  data-testid={`welcome-book-turn-leaf-${turnDir}`}
+                  className={`hidden md:block farabi-book-turn-leaf ${
+                    turnDir === "next"
+                      ? "farabi-book-turn-leaf-next"
+                      : "farabi-book-turn-leaf-prev"
+                  } ${turnActive ? "is-turning" : ""}`}
+                >
+                  {/* Front face: outgoing page */}
+                  <div className="farabi-book-turn-face border-x p-5 sm:p-6 flex flex-col justify-between">
+                    <p
+                      className="text-[11px] font-bold uppercase tracking-wider"
+                      style={{ color: "var(--farabi-primary-text)" }}
+                    >
+                      {outgoingSpread.chapterCode} •{" "}
+                      {turnDir === "next"
+                        ? outgoingSpread.highlightsTitle
+                        : outgoingSpread.kicker}
+                    </p>
+                    <p
+                      className="font-editorial text-sm italic opacity-75"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      {turnDir === "next"
+                        ? outgoingSpread.footnote
+                        : `“${outgoingSpread.quote}”`}
+                    </p>
+                  </div>
+                  {/* Back face: incoming page */}
+                  <div className="farabi-book-turn-face farabi-book-turn-face-back border-x p-5 sm:p-6 flex flex-col justify-between">
+                    <p
+                      className="text-[11px] font-bold uppercase tracking-wider"
+                      style={{ color: "var(--farabi-primary-text)" }}
+                    >
+                      {spread.chapterCode} •{" "}
+                      {turnDir === "next" ? spread.kicker : spread.highlightsTitle}
+                    </p>
+                    <p
+                      className="font-editorial text-sm font-bold leading-snug"
+                      style={{ color: "var(--farabi-text)" }}
+                    >
+                      {spread.title}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Left page — Editorial narrative & pull-quote */}
               <div

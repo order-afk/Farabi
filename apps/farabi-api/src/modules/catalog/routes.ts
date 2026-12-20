@@ -4,6 +4,7 @@ import {
   MATERIAL_COVER_MAX_BYTES,
   catalogSearchQuerySchema,
   createMaterialSchema,
+  normalizeStudentIsbn,
   updateMaterialCoverInputSchema,
   updateMaterialSchema,
   type MaterialDetailDto,
@@ -708,6 +709,203 @@ export async function registerCatalogRoutes(
       });
 
       return reply.code(200).send({ coverDataUrl: null });
+    },
+  );
+
+  app.post<{ Params: { materialId: string } }>(
+    "/api/v1/inventory/materials/:materialId/cover/fetch-isbn",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const schoolMaterialId = parseUuidParam(
+        req.params.materialId,
+        "materyal",
+      );
+      const { schoolId, userId } = req.auth!;
+
+      const [existing] = await db
+        .select({
+          id: schoolMaterials.id,
+          isbn: catalogRecords.isbn,
+        })
+        .from(schoolMaterials)
+        .innerJoin(
+          catalogRecords,
+          eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+        )
+        .where(
+          and(
+            eq(schoolMaterials.id, schoolMaterialId),
+            eq(schoolMaterials.schoolId, schoolId),
+            isNull(schoolMaterials.deletedAt),
+          ),
+        )
+        .limit(1);
+
+      if (!existing) {
+        throw new AppError(404, "MATERIAL_NOT_FOUND", "Materyal bulunamadı.");
+      }
+
+      const normalizedIsbn = normalizeStudentIsbn(existing.isbn ?? "");
+      if (!normalizedIsbn) {
+        throw new AppError(
+          400,
+          "MATERIAL_ISBN_REQUIRED",
+          "Bu materyalde geçerli bir ISBN kodu kayıtlı değil.",
+        );
+      }
+
+      // SSRF guard: strictly hardcoded HTTPS host + normalized ISBN digits only
+      const MAX_RAW_DOWNLOAD_BYTES = 512 * 1024;
+      const candidates = [
+        `https://covers.openlibrary.org/b/isbn/${normalizedIsbn}-L.jpg?default=false`,
+        `https://covers.openlibrary.org/b/isbn/${normalizedIsbn}-M.jpg?default=false`,
+      ];
+
+      let fetchedDataUrl: string | null = null;
+      let sawNotFound = false;
+
+      for (const url of candidates) {
+        let response: Response;
+        try {
+          response = await fetch(url, {
+            method: "GET",
+            redirect: "follow",
+            signal: AbortSignal.timeout(5000),
+            headers: {
+              Accept: "image/jpeg, image/png, image/webp",
+            },
+          });
+        } catch {
+          throw new AppError(
+            502,
+            "COVER_FETCH_OFFLINE",
+            "Çevrimdışı ortamda veya kapak sunucusuna erişilemedi — kapağı cihazınızdan manuel yükleyebilirsiniz.",
+          );
+        }
+
+        if (response.status === 404) {
+          sawNotFound = true;
+          continue;
+        }
+        if (!response.ok) {
+          continue;
+        }
+
+        // Validate final host after redirect stays on Open Library / archive.org cover CDN
+        try {
+          const finalUrl = new URL(response.url || url);
+          const host = finalUrl.hostname.toLowerCase();
+          const allowedHost =
+            finalUrl.protocol === "https:" &&
+            (host === "covers.openlibrary.org" || host.endsWith(".archive.org"));
+          if (!allowedHost) {
+            continue;
+          }
+        } catch {
+          continue;
+        }
+
+        const contentLengthHeader = response.headers.get("content-length");
+        if (contentLengthHeader) {
+          const declaredLen = Number(contentLengthHeader);
+          if (Number.isFinite(declaredLen) && declaredLen > MAX_RAW_DOWNLOAD_BYTES) {
+            continue;
+          }
+        }
+
+        const arrayBuf = await response.arrayBuffer();
+        if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_RAW_DOWNLOAD_BYTES) {
+          continue;
+        }
+        if (arrayBuf.byteLength > MATERIAL_COVER_MAX_BYTES) {
+          // Larger than 180 KB limit: fall through to -M.jpg candidate
+          continue;
+        }
+
+        const rawContentType = (
+          response.headers.get("content-type") ?? "image/jpeg"
+        )
+          .split(";")[0]!
+          .trim()
+          .toLowerCase();
+        const mime =
+          rawContentType === "image/png" || rawContentType === "image/webp"
+            ? rawContentType
+            : "image/jpeg";
+
+        const buffer = Buffer.from(arrayBuf);
+        fetchedDataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
+        break;
+      }
+
+      if (!fetchedDataUrl) {
+        if (sawNotFound) {
+          throw new AppError(
+            404,
+            "COVER_NOT_FOUND",
+            "Bu ISBN için çevrimiçi kapak bulunamadı — kapağı manuel yükleyebilirsiniz.",
+          );
+        }
+        throw new AppError(
+          502,
+          "COVER_FETCH_FAILED",
+          "Bu ISBN için uygun boyutta kapak görseli alınamadı — kapağı manuel yükleyebilirsiniz.",
+        );
+      }
+
+      const validated = validateAndCanonicalizeRasterDataUrl(
+        fetchedDataUrl,
+        MATERIAL_COVER_MAX_BYTES,
+        {
+          codePrefix: "MATERIAL_COVER",
+          labelTr: "Kitap kapağı",
+        },
+      );
+
+      const result = await db.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(schoolMaterials)
+          .set({ coverDataUrl: validated.dataUrl })
+          .where(
+            and(
+              eq(schoolMaterials.id, schoolMaterialId),
+              eq(schoolMaterials.schoolId, schoolId),
+              isNull(schoolMaterials.deletedAt),
+            ),
+          )
+          .returning({
+            id: schoolMaterials.id,
+            coverDataUrl: schoolMaterials.coverDataUrl,
+          });
+
+        if (!updated) {
+          throw new AppError(404, "MATERIAL_NOT_FOUND", "Materyal bulunamadı.");
+        }
+
+        // Security: never log base64 image payloads in audit_logs.
+        await writeAuditLog(tx, {
+          schoolId,
+          actorUserId: userId,
+          action: "MATERIAL_COVER_UPDATED",
+          entityType: "school_material",
+          entityId: schoolMaterialId,
+          metadataJson: {
+            materialId: schoolMaterialId,
+            source: "isbn_fetch",
+            mime: validated.mime,
+            byteLength: validated.byteLength,
+          },
+        });
+
+        return { coverDataUrl: updated.coverDataUrl ?? null };
+      });
+
+      return reply.code(200).send(result);
     },
   );
 }

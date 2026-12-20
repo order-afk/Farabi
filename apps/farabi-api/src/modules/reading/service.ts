@@ -810,6 +810,9 @@ export async function updateReadingEntry(
       .select({
         id: readingEntries.id,
         schoolMaterialId: readingEntries.schoolMaterialId,
+        customTitle: readingEntries.customTitle,
+        customAuthor: readingEntries.customAuthor,
+        customIsbn: readingEntries.customIsbn,
         shelf: readingEntries.shelf,
         currentPage: readingEntries.currentPage,
         totalPages: readingEntries.totalPages,
@@ -882,9 +885,30 @@ export async function updateReadingEntry(
     const nextFinishedAt =
       nextShelf === "read" ? (existing.finishedAt ?? now) : existing.finishedAt;
 
+    const isPersonalEntry = existing.schoolMaterialId === null;
+    const nextCustomTitle =
+      isPersonalEntry && input.customTitle !== undefined
+        ? input.customTitle
+        : existing.customTitle;
+    const nextCustomAuthor =
+      isPersonalEntry && input.customAuthor !== undefined
+        ? input.customAuthor === ""
+          ? null
+          : input.customAuthor
+        : existing.customAuthor;
+    const nextCustomIsbn =
+      isPersonalEntry && input.customIsbn !== undefined
+        ? input.customIsbn === ""
+          ? null
+          : input.customIsbn
+        : existing.customIsbn;
+
     await tx
       .update(readingEntries)
       .set({
+        customTitle: nextCustomTitle,
+        customAuthor: nextCustomAuthor,
+        customIsbn: nextCustomIsbn,
         shelf: nextShelf,
         currentPage: nextCurrentPage,
         totalPages: nextTotalPages,

@@ -103,10 +103,41 @@ test.describe("FARABİ v2.1 Theme Engine, Closed-to-Open Book, Logo & Shell Layo
     await page.getByTestId("welcome-book-close-btn").click();
     await expect(cover).toBeVisible();
 
-    // Switch to Night & AMOLED + Petrol accent and verify persistence across reload
+    // Switch to Night & AMOLED + verify accent switch ACTUALLY updates computed --farabi-primary
+    await selectAppearance(page, { surface: "night", accent: "terracotta" });
+    const nightTerracottaPrimary = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--farabi-primary")
+        .trim()
+        .toLowerCase(),
+    );
     await selectAppearance(page, { surface: "night", accent: "petrol" });
+    const nightPetrolPrimary = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--farabi-primary")
+        .trim()
+        .toLowerCase(),
+    );
+    expect(nightPetrolPrimary).toBe("#19727d");
+    expect(nightPetrolPrimary).not.toBe(nightTerracottaPrimary);
     await assertNoHorizontalOverflow(page, "Landing Login (Night Petrol 1366x768)");
-    await selectAppearance(page, { surface: "amoled" });
+
+    await selectAppearance(page, { surface: "amoled", accent: "terracotta" });
+    const amoledTerracottaPrimary = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--farabi-primary")
+        .trim()
+        .toLowerCase(),
+    );
+    await selectAppearance(page, { surface: "amoled", accent: "petrol" });
+    const amoledPetrolPrimary = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--farabi-primary")
+        .trim()
+        .toLowerCase(),
+    );
+    expect(amoledPetrolPrimary).toBe("#19727d");
+    expect(amoledPetrolPrimary).not.toBe(amoledTerracottaPrimary);
     await assertNoHorizontalOverflow(page, "Landing Login (AMOLED Petrol 1366x768)");
 
     await page.reload();

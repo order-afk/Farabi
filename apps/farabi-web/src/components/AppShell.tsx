@@ -512,7 +512,9 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
         }}
       >
         <span>Tarih: {formatTurkishToday()}</span>
-        <span className="font-semibold">v1.2</span>
+        <span className="font-semibold" data-testid="shell-app-version">
+          v{__APP_VERSION__}
+        </span>
       </div>
     </div>
   );
@@ -940,12 +942,12 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
 
         {/* Fluid main content workspace */}
         <div
-          className={`w-full max-w-[1440px] mx-auto flex-1 px-3 sm:px-4 lg:px-6 py-4 lg:py-5 min-w-0 ${
+          className={`w-full max-w-7xl mx-auto flex-1 px-4 sm:px-6 lg:px-8 py-5 lg:py-8 min-w-0 ${
             isStudent && !isDesktop ? "pb-28" : ""
           }`}
         >
           <main
-            className="rounded-lg border p-4 sm:p-5 lg:p-6 min-w-0"
+            className="rounded-lg border p-5 sm:p-6 lg:p-7 min-w-0"
             style={{
               backgroundColor: "var(--farabi-surface)",
               borderColor: "var(--farabi-border)",

@@ -17,6 +17,7 @@ import {
   deleteCopy,
   deleteMaterial,
   deleteMaterialCover,
+  fetchMaterialCoverByIsbn,
   getMaterialDetail,
   listUnits,
   uploadMaterialCover,
@@ -173,6 +174,25 @@ export default function MaterialDetailPage({
       setActionSuccess("Kitap kapağı kaldırıldı.");
     } catch (err) {
       setActionError(formatApiError(err, "Kitap kapağı kaldırılamadı."));
+    } finally {
+      setSavingCover(false);
+    }
+  };
+
+  const handleFetchCoverByIsbn = async () => {
+    setSavingCover(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const res = await fetchMaterialCoverByIsbn(schoolMaterialId);
+      setMaterial((prev) =>
+        prev ? { ...prev, coverDataUrl: res.coverDataUrl } : prev,
+      );
+      setActionSuccess("ISBN üzerinden kitap kapağı getirildi ve kaydedildi.");
+    } catch (err) {
+      setActionError(
+        formatApiError(err, "ISBN üzerinden kapak getirilemedi."),
+      );
     } finally {
       setSavingCover(false);
     }
@@ -422,6 +442,25 @@ export default function MaterialDetailPage({
                         }}
                       >
                         {savingCover ? "Kaydediliyor..." : "Kapak Yükle"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingCover || !material.isbn}
+                        title={
+                          material.isbn
+                            ? "Open Library üzerinden ISBN kapağını indirip yerel olarak kaydeder."
+                            : "Bu materyalde kayıtlı ISBN kodu yok."
+                        }
+                        onClick={() => void handleFetchCoverByIsbn()}
+                        data-testid="material-cover-fetch-isbn-btn"
+                        className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        style={{
+                          backgroundColor: "var(--farabi-primary-soft)",
+                          borderColor: "var(--farabi-primary)",
+                          color: "var(--farabi-primary-text)",
+                        }}
+                      >
+                        ISBN'den Kapak Getir
                       </button>
                       {material.coverDataUrl && (
                         <button

@@ -77,8 +77,7 @@
 /* Surface: Gece (Calm reading-room dark) */
 :root.dark,
 :root[data-surface="night"],
-:root[data-theme="dark"],
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+:root[data-theme="dark"] {
   color-scheme: dark;
 
   --farabi-bg: #15171c;
@@ -127,49 +126,57 @@
  * ============================================================================ */
 
 /* Light (paper) accents */
-:root[data-accent="terracotta"] {
+:root[data-accent="terracotta"],
+:root[data-surface="paper"][data-accent="terracotta"] {
   --farabi-primary: #a34323;
   --farabi-primary-hover: #8a371c;
   --farabi-primary-soft: #f6e7e1;
   --farabi-primary-text: #7e3118;
 }
-:root[data-accent="blue"] {
+:root[data-accent="blue"],
+:root[data-surface="paper"][data-accent="blue"] {
   --farabi-primary: #1d4e89;
   --farabi-primary-hover: #173f70;
   --farabi-primary-soft: #e5eef8;
   --farabi-primary-text: #153a68;
 }
-:root[data-accent="green"] {
+:root[data-accent="green"],
+:root[data-surface="paper"][data-accent="green"] {
   --farabi-primary: #256144;
   --farabi-primary-hover: #1d4e36;
   --farabi-primary-soft: #e3f1ea;
   --farabi-primary-text: #1b4a33;
 }
-:root[data-accent="red"] {
+:root[data-accent="red"],
+:root[data-surface="paper"][data-accent="red"] {
   --farabi-primary: #9b2226;
   --farabi-primary-hover: #801b1f;
   --farabi-primary-soft: #fae8e8;
   --farabi-primary-text: #78191c;
 }
-:root[data-accent="brown"] {
+:root[data-accent="brown"],
+:root[data-surface="paper"][data-accent="brown"] {
   --farabi-primary: #6e472b;
   --farabi-primary-hover: #593922;
   --farabi-primary-soft: #f3ebe4;
   --farabi-primary-text: #52331d;
 }
-:root[data-accent="petrol"] {
+:root[data-accent="petrol"],
+:root[data-surface="paper"][data-accent="petrol"] {
   --farabi-primary: #135a63;
   --farabi-primary-hover: #0e474f;
   --farabi-primary-soft: #e0f0f2;
   --farabi-primary-text: #0d434a;
 }
-:root[data-accent="plum"] {
+:root[data-accent="plum"],
+:root[data-surface="paper"][data-accent="plum"] {
   --farabi-primary: #68356b;
   --farabi-primary-hover: #542a57;
   --farabi-primary-soft: #f3eaf4;
   --farabi-primary-text: #4d2450;
 }
-:root[data-accent="graphite"] {
+:root[data-accent="graphite"],
+:root[data-surface="paper"][data-accent="graphite"] {
   --farabi-primary: #374151;
   --farabi-primary-hover: #27303d;
   --farabi-primary-soft: #eaecf0;
@@ -421,17 +428,120 @@ a:focus-visible {
   );
 }
 
-/* Lightweight CSS-only book open/close transition (zero @keyframes) */
+/* Lightweight CSS-only bidirectional book open/close & page-turn transitions (zero @keyframes) */
+.farabi-book-stage {
+  perspective: 1400px;
+}
+
 .farabi-book-transition {
   transition-property: opacity, transform;
-  transition-duration: 220ms;
+  transition-duration: 240ms;
   transition-timing-function: ease-out;
 }
 
+.farabi-book-hinge {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transition-property: transform, opacity;
+  transition-duration: 480ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotateY(0deg);
+  opacity: 1;
+}
+
+.farabi-book-hinge-opening {
+  transform: rotateY(-165deg);
+  opacity: 0;
+}
+
+.farabi-book-turn-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  pointer-events: none;
+  z-index: 20;
+  transform-style: preserve-3d;
+  transition-property: transform, opacity;
+  transition-duration: 340ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.farabi-book-turn-leaf-next {
+  left: 50%;
+  transform-origin: left center;
+  transform: rotateY(0deg);
+}
+
+.farabi-book-turn-leaf-next.is-turning {
+  transform: rotateY(-180deg);
+}
+
+.farabi-book-turn-leaf-prev {
+  left: 0;
+  transform-origin: right center;
+  transform: rotateY(0deg);
+}
+
+.farabi-book-turn-leaf-prev.is-turning {
+  transform: rotateY(180deg);
+}
+
+.farabi-book-turn-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  overflow: hidden;
+  background-color: var(--farabi-surface);
+  border-color: var(--farabi-border);
+}
+
+.farabi-book-turn-face-back {
+  transform: rotateY(180deg);
+}
+
+.farabi-book-mobile-slide {
+  transition-property: transform, opacity;
+  transition-duration: 240ms;
+  transition-timing-function: ease-out;
+}
+
+.farabi-book-mobile-slide-next-start {
+  opacity: 0.25;
+  transform: translateX(18px);
+}
+
+.farabi-book-mobile-slide-prev-start {
+  opacity: 0.25;
+  transform: translateX(-18px);
+}
+
+.farabi-book-mobile-slide-active {
+  opacity: 1;
+  transform: translateX(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .farabi-book-transition {
+  .farabi-book-transition,
+  .farabi-book-hinge,
+  .farabi-book-turn-leaf,
+  .farabi-book-mobile-slide {
     transition-duration: 0ms;
   }
+}
+
+/* v2.2-a Subtle deterministic cloth-cover tint variants for visual diversity */
+.farabi-cover-variant-0 {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+.farabi-cover-variant-1 {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  filter: brightness(0.97);
+}
+.farabi-cover-variant-2 {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  filter: saturate(1.12);
 }
 
 /* v2.0-a Zero-network 2:3 cloth-bound book cover spine crease */

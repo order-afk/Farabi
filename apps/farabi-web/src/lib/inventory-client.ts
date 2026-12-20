@@ -169,6 +169,19 @@ export function deleteMaterialCover(
   );
 }
 
+export function fetchMaterialCoverByIsbn(
+  materialId: string,
+): Promise<MaterialCoverResponse> {
+  return requestJson(
+    `/api/v1/inventory/materials/${encodeURIComponent(materialId)}/cover/fetch-isbn`,
+    materialCoverResponseSchema,
+    "ISBN üzerinden kapak getirilemedi.",
+    {
+      method: "POST",
+    },
+  );
+}
+
 // ============================================================================
 // Physical Copies
 // ============================================================================

@@ -3,6 +3,7 @@ import {
   computeReadingProgressPercent,
   createReadingEntryInputSchema,
   createReadingJournalInputSchema,
+  isValidIsbnChecksum,
   normalizeStudentIsbn,
   socialFeedEventDtoSchema,
   socialOptInInputSchema,
@@ -35,6 +36,7 @@ describe("reading-schemas", () => {
       const parsed = createReadingEntryInputSchema.parse({
         customTitle: "  Muhteşem Gatsby  ",
         customAuthor: "F. Scott Fitzgerald",
+        customIsbn: "9780743273565",
         shelf: "currently_reading",
         currentPage: 10,
         totalPages: 232,
@@ -42,6 +44,14 @@ describe("reading-schemas", () => {
       expect(parsed.customTitle).toBe("Muhteşem Gatsby");
       expect(parsed.shelf).toBe("currently_reading");
       expect(parsed.currentPage).toBe(10);
+    });
+
+    it("rejects entry with invalid customIsbn checksum", () => {
+      const res = createReadingEntryInputSchema.safeParse({
+        customTitle: "Deneme Kitabı",
+        customIsbn: "1234567890",
+      });
+      expect(res.success).toBe(false);
     });
 
     it("rejects entry missing both schoolMaterialId and customTitle", () => {
@@ -67,6 +77,20 @@ describe("reading-schemas", () => {
       expect(
         updateReadingEntryInputSchema.safeParse({ rating: 5 }).success,
       ).toBe(true);
+      expect(
+        updateReadingEntryInputSchema.safeParse({
+          customTitle: "Yeni Başlık",
+          customAuthor: "Yeni Yazar",
+          customIsbn: "9780743273565",
+        }).success,
+      ).toBe(true);
+    });
+
+    it("rejects invalid customIsbn checksum on update", () => {
+      expect(
+        updateReadingEntryInputSchema.safeParse({ customIsbn: "9780743273560" })
+          .success,
+      ).toBe(false);
     });
 
     it("enforces rating 1..5 bounds", () => {
@@ -125,6 +149,24 @@ describe("reading-schemas", () => {
       expect(normalizeStudentIsbn("978975080001X")).toBe("");
       expect(normalizeStudentIsbn("080X429572")).toBe("");
       expect(normalizeStudentIsbn("978975080001A")).toBe("");
+    });
+  });
+
+  describe("isValidIsbnChecksum", () => {
+    it("accepts valid ISBN-10 (including trailing X) and ISBN-13 checksums", () => {
+      expect(isValidIsbnChecksum("0-306-40615-2")).toBe(true);
+      expect(isValidIsbnChecksum("0-8044-2957-X")).toBe(true);
+      expect(isValidIsbnChecksum("080442957x")).toBe(true);
+      expect(isValidIsbnChecksum("978-0-7432-7356-5")).toBe(true);
+      expect(isValidIsbnChecksum("9780743273565")).toBe(true);
+    });
+
+    it("rejects invalid ISBN-10 and ISBN-13 checksums", () => {
+      expect(isValidIsbnChecksum("1234567890")).toBe(false);
+      expect(isValidIsbnChecksum("0-306-40615-3")).toBe(false);
+      expect(isValidIsbnChecksum("9780743273560")).toBe(false);
+      expect(isValidIsbnChecksum("978975080001")).toBe(false);
+      expect(isValidIsbnChecksum("")).toBe(false);
     });
   });
 

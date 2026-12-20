@@ -51,14 +51,22 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
 
     const bookTitle = `Muhteşem Gatsby ${Date.now().toString().slice(-4)}`;
 
-    // 2. Add a personal (off-catalog) book (232 sayfa)
+    // 2. Add a personal (off-catalog) book — first verify invalid ISBN is rejected
     await page.getByTestId("reading-add-custom-book-btn").click();
     await expect(page.getByTestId("add-custom-book-modal")).toBeVisible();
     await page.getByTestId("custom-book-title-input").fill(bookTitle);
     await page
       .getByTestId("custom-book-author-input")
       .fill("F. Scott Fitzgerald");
+    await page.getByTestId("custom-book-isbn-input").fill("1234567890");
     await page.getByTestId("custom-book-pages-input").fill("232");
+    await page.getByTestId("custom-book-save-btn").click();
+    await expect(page.getByTestId("add-custom-book-modal")).toContainText(
+      "Geçersiz ISBN",
+    );
+
+    // Fix ISBN to valid ISBN-13 and save
+    await page.getByTestId("custom-book-isbn-input").fill("9780743273565");
     await page.getByTestId("custom-book-save-btn").click();
 
     await expect(page.getByTestId("student-reading-home")).toContainText(
@@ -99,7 +107,7 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
       `${baselineBooks + 1} / 25 kitap`,
     );
 
-    // 6. Verify Kitaplığım shelves & journal entry in Light & Dark
+    // 6. Verify Kitaplığım shelves, edit personal book, & journal entry in Light & Dark
     await page.getByTestId("nav-my-library").click();
     await expect(page.getByTestId("student-library-page")).toBeVisible();
     await page.getByTestId("shelf-tab-read").click();
@@ -107,6 +115,15 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
       bookTitle,
     );
     await assertNoHorizontalOverflow(page, "Kitaplığım (Light 1366x768)");
+
+    // Open Edit modal and update total pages cleanly
+    await page.getByTestId("edit-reading-entry-btn").first().click();
+    await expect(page.getByTestId("edit-personal-book-modal")).toBeVisible();
+    await page.getByTestId("edit-book-pages-input").fill("240");
+    await page.getByTestId("edit-book-save-btn").click();
+    await expect(page.getByTestId("student-library-page")).toContainText(
+      "/ 240",
+    );
 
     // Open private journal viewer and verify saved quote
     await page.getByTestId("open-journals-btn").first().click();
