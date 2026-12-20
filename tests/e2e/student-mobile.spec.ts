@@ -87,7 +87,15 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
     await expect(page.getByTestId("student-summary-strip")).toBeVisible();
     await expect(page.getByTestId("catalog-type-pills")).toBeVisible();
     await expect(page.getByTestId("catalog-table")).toBeVisible();
+    await expect(page.getByTestId("book-cover").first()).toBeVisible();
     await assertNoHorizontalOverflow(page, "Katalog (Light 375x812)");
+
+    await page.getByTestId("material-detail-button").first().click();
+    await expect(page.getByTestId("material-detail-title")).toBeVisible();
+    await expect(page.getByTestId("book-cover").first()).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Materyal Detay (Light 375x812)");
+    await page.getByTestId("back-to-catalog").click();
+    await expect(page.getByTestId("catalog-table")).toBeVisible();
 
     await page.getByTestId("bottom-nav-my-loans").click();
     await expect(
@@ -179,7 +187,18 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
 
     await page.getByTestId("bottom-nav-browse").click();
     await expect(page.getByTestId("catalog-table")).toBeVisible();
+    await expect(page.getByTestId("book-cover").first()).toBeVisible();
     await assertNoHorizontalOverflow(page, "Katalog (Dark 375x812)");
+
+    await page.getByTestId("material-detail-button").first().click();
+    await expect(page.getByTestId("material-detail-title")).toBeVisible();
+    await expect(page.getByTestId("book-cover").first()).toHaveAttribute(
+      "data-cover-size",
+      "lg",
+    );
+    await assertNoHorizontalOverflow(page, "Materyal Detay (Dark 375x812)");
+    await page.getByTestId("back-to-catalog").click();
+    await expect(page.getByTestId("catalog-table")).toBeVisible();
 
     await page.getByTestId("bottom-nav-my-loans").click();
     await expect(

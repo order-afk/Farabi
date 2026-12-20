@@ -13,6 +13,9 @@
   color-scheme: light;
 
   /* Light Theme — Warm Ivory */
+  --farabi-font-serif:
+    Georgia, "Palatino Linotype", "Book Antiqua", Cambria, "Times New Roman",
+    serif;
   --farabi-bg: #f5f3ec;
   --farabi-surface: #ffffff;
   --farabi-surface-subtle: #efece4;
@@ -225,3 +228,93 @@ a:focus-visible {
   letter-spacing: 0.04em;
   opacity: 0.85;
 }
+
+/* v2.0-a Editorial serif typography & tactile zero-animation book surfaces */
+.font-editorial {
+  font-family: var(--farabi-font-serif);
+  letter-spacing: -0.01em;
+}
+
+.farabi-book-frame {
+  position: relative;
+  background-color: var(--farabi-surface);
+  border: 1px solid var(--farabi-border-strong);
+  box-shadow:
+    inset 0 0 0 1px var(--farabi-surface-subtle),
+    0 1px 0 var(--farabi-border),
+    0 4px 0 -1px var(--farabi-surface-subtle),
+    0 4px 0 var(--farabi-border);
+}
+
+.farabi-book-gutter {
+  background-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(28, 25, 23, 0.045) 47%,
+    rgba(28, 25, 23, 0.14) 50%,
+    rgba(28, 25, 23, 0.045) 53%,
+    transparent 100%
+  );
+}
+
+:root.dark .farabi-book-gutter,
+:root[data-theme="dark"] .farabi-book-gutter {
+  background-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.18) 47%,
+    rgba(0, 0, 0, 0.42) 50%,
+    rgba(0, 0, 0, 0.18) 53%,
+    transparent 100%
+  );
+}
+
+/* v2.0-a Zero-network 2:3 cloth-bound book cover spine crease */
+.farabi-cover-spine {
+  background-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.16) 0%,
+    rgba(0, 0, 0, 0.06) 55%,
+    rgba(255, 255, 255, 0.22) 85%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+}
+
+:root.dark .farabi-cover-spine,
+:root[data-theme="dark"] .farabi-cover-spine {
+  background-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.36) 0%,
+    rgba(0, 0, 0, 0.16) 55%,
+    rgba(255, 255, 255, 0.08) 85%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+}
+
+.farabi-cover-palette-default {
+  background-color: var(--farabi-surface-subtle);
+  border-color: var(--farabi-border-strong);
+  color: var(--farabi-text);
+}
+.farabi-cover-palette-0 { background-color: #e9ecf1; border-color: #475569; color: #1e293b; }
+.farabi-cover-palette-1 { background-color: #eee9f4; border-color: #6b4e7d; color: #3d284a; }
+.farabi-cover-palette-2 { background-color: #f3ece1; border-color: #8c6239; color: #52351a; }
+.farabi-cover-palette-3 { background-color: #e4ecf3; border-color: #172b3a; color: #172b3a; }
+.farabi-cover-palette-4 { background-color: #e2efed; border-color: #39776f; color: #1c443f; }
+.farabi-cover-palette-5 { background-color: #e6efe9; border-color: #3d6b52; color: #203f2e; }
+.farabi-cover-palette-6 { background-color: #f4ebde; border-color: #a67238; color: #633f16; }
+.farabi-cover-palette-7 { background-color: #f3e8eb; border-color: #8b4a57; color: #542630; }
+.farabi-cover-palette-8 { background-color: #e5ebf3; border-color: #2b4f70; color: #183047; }
+.farabi-cover-palette-9 { background-color: #f2ebe1; border-color: #7c5c3c; color: #47321d; }
+
+:root.dark .farabi-cover-palette-0, :root[data-theme="dark"] .farabi-cover-palette-0 { background-color: #222731; border-color: #94a3b8; color: #e2e8f0; }
+:root.dark .farabi-cover-palette-1, :root[data-theme="dark"] .farabi-cover-palette-1 { background-color: #2a2234; border-color: #b794d4; color: #ebe0f5; }
+:root.dark .farabi-cover-palette-2, :root[data-theme="dark"] .farabi-cover-palette-2 { background-color: #2d251c; border-color: #d4a163; color: #f2dcc0; }
+:root.dark .farabi-cover-palette-3, :root[data-theme="dark"] .farabi-cover-palette-3 { background-color: #1c2b3c; border-color: #60a5fa; color: #dbeafe; }
+:root.dark .farabi-cover-palette-4, :root[data-theme="dark"] .farabi-cover-palette-4 { background-color: #172d2b; border-color: #4fa397; color: #b7ebe3; }
+:root.dark .farabi-cover-palette-5, :root[data-theme="dark"] .farabi-cover-palette-5 { background-color: #1a2c24; border-color: #6ab08a; color: #c9ebd8; }
+:root.dark .farabi-cover-palette-6, :root[data-theme="dark"] .farabi-cover-palette-6 { background-color: #2c2418; border-color: #d4a163; color: #f5dbb3; }
+:root.dark .farabi-cover-palette-7, :root[data-theme="dark"] .farabi-cover-palette-7 { background-color: #2f1f24; border-color: #d68594; color: #f6dae0; }
+:root.dark .farabi-cover-palette-8, :root[data-theme="dark"] .farabi-cover-palette-8 { background-color: #1c2a3a; border-color: #6ea8dc; color: #d6e9fb; }
+:root.dark .farabi-cover-palette-9, :root[data-theme="dark"] .farabi-cover-palette-9 { background-color: #29231b; border-color: #c9a275; color: #f2dfc8; }
+

@@ -17,6 +17,7 @@ import {
   formatDateTr,
   getDueDateStatus,
 } from "../lib/date-format";
+import { BookCover } from "./BookCover";
 import { CatalogIcon, LoansIcon, ReserveIcon } from "./Icons";
 import { StudentSummaryStrip } from "./StudentSummaryStrip";
 
@@ -189,14 +190,14 @@ export default function StudentLoansPage({
               className="text-sm font-semibold"
               style={{ color: "var(--farabi-text)" }}
             >
-              Henüz kayıtlı bir ödünç kitabınız bulunmuyor.
+              Şu an elinde ödünç bir kitap yok.
             </p>
             <p
               className="text-xs max-w-xs"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Katalogdan ilginizi çeken kitapları inceleyip kütüphane
-              masasından ödünç alabilirsiniz.
+              Katalogdan merak ettiğin bir kitabı seçip okul kütüphanemizden
+              hemen ödünç alabilirsin.
             </p>
             {onNavigateToCatalog && (
               <button
@@ -262,32 +263,47 @@ export default function StudentLoansPage({
                     borderColor: "var(--farabi-border)",
                   }}
                 >
-                  <div className="min-w-0 break-words">
-                    <p
-                      className="font-semibold text-sm leading-snug"
-                      style={{ color: "var(--farabi-text)" }}
-                    >
-                      {loan.materialTitle}
-                    </p>
-                    <p
-                      className="text-xs mt-1 break-words tabular-nums"
-                      style={{ color: "var(--farabi-text-muted)" }}
-                    >
-                      Demirbaş:{" "}
-                      <span
-                        className="font-mono font-semibold"
+                  <div className="flex items-start gap-3 min-w-0">
+                    <BookCover
+                      title={loan.materialTitle}
+                      author={loan.materialAuthor}
+                      size="sm"
+                    />
+                    <div className="min-w-0 break-words">
+                      <p
+                        className="font-editorial font-bold text-[15px] leading-snug"
                         style={{ color: "var(--farabi-text)" }}
                       >
-                        {loan.assetNumber}
-                      </span>{" "}
-                      • Veriliş: {formatDateTr(loan.loanedAt)} • Son Teslim:{" "}
-                      <strong style={{ color: "var(--farabi-text)" }}>
-                        {formatDateTr(loan.dueAt)}
-                      </strong>
-                      {loan.returnedAt
-                        ? ` • İade: ${formatDateTr(loan.returnedAt)}`
-                        : ""}
-                    </p>
+                        {loan.materialTitle}
+                      </p>
+                      {loan.materialAuthor && (
+                        <p
+                          className="text-xs mt-0.5 truncate"
+                          style={{ color: "var(--farabi-text-muted)" }}
+                        >
+                          {loan.materialAuthor}
+                        </p>
+                      )}
+                      <p
+                        className="text-xs mt-1 break-words tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
+                      >
+                        Demirbaş:{" "}
+                        <span
+                          className="font-mono font-semibold"
+                          style={{ color: "var(--farabi-text)" }}
+                        >
+                          {loan.assetNumber}
+                        </span>{" "}
+                        • Veriliş: {formatDateTr(loan.loanedAt)} • Son Teslim:{" "}
+                        <strong style={{ color: "var(--farabi-text)" }}>
+                          {formatDateTr(loan.dueAt)}
+                        </strong>
+                        {loan.returnedAt
+                          ? ` • İade: ${formatDateTr(loan.returnedAt)}`
+                          : ""}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -359,13 +375,14 @@ export default function StudentLoansPage({
               className="text-sm font-semibold"
               style={{ color: "var(--farabi-text)" }}
             >
-              Aktif rezervasyonunuz bulunmuyor.
+              Şu an beklediğin bir rezervasyon yok.
             </p>
             <p
               className="text-xs max-w-xs"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Tüm nüshaları ödünçte olan kitaplar için sıraya girebilirsiniz.
+              Tüm nüshaları ödünçte olan bir kitabı okumak istediğinde sıraya
+              girip dönüşte ilk sen alabilirsin.
             </p>
             {onNavigateToCatalog && (
               <button
@@ -397,32 +414,47 @@ export default function StudentLoansPage({
                       : "var(--farabi-border)",
                 }}
               >
-                <div className="min-w-0 break-words">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-start gap-3 min-w-0">
+                  <BookCover
+                    title={res.materialTitle}
+                    author={res.materialAuthor}
+                    size="sm"
+                  />
+                  <div className="min-w-0 break-words">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p
+                        className="font-editorial font-bold text-[15px] leading-snug"
+                        style={{ color: "var(--farabi-text)" }}
+                      >
+                        {res.materialTitle}
+                      </p>
+                      <span
+                        className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
+                        style={{
+                          backgroundColor: "var(--farabi-primary-soft)",
+                          color: "var(--farabi-primary-text)",
+                        }}
+                      >
+                        Sıra: #{res.queuePosition}
+                      </span>
+                    </div>
+                    {res.materialAuthor && (
+                      <p
+                        className="text-xs mt-0.5 truncate"
+                        style={{ color: "var(--farabi-text-muted)" }}
+                      >
+                        {res.materialAuthor}
+                      </p>
+                    )}
                     <p
-                      className="font-semibold text-sm leading-snug"
-                      style={{ color: "var(--farabi-text)" }}
+                      className="text-xs mt-1 break-words tabular-nums"
+                      style={{ color: "var(--farabi-text-muted)" }}
                     >
-                      {res.materialTitle}
+                      {res.status === "ready"
+                        ? `Teslime Hazır • Son alım: ${formatDateTimeTr(res.expiresAt)}`
+                        : `Bekleme kuyruğunda`}
                     </p>
-                    <span
-                      className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
-                      style={{
-                        backgroundColor: "var(--farabi-primary-soft)",
-                        color: "var(--farabi-primary-text)",
-                      }}
-                    >
-                      Sıra: #{res.queuePosition}
-                    </span>
                   </div>
-                  <p
-                    className="text-xs mt-1 break-words tabular-nums"
-                    style={{ color: "var(--farabi-text-muted)" }}
-                  >
-                    {res.status === "ready"
-                      ? `Teslime Hazır • Son alım: ${formatDateTimeTr(res.expiresAt)}`
-                      : `Bekleme kuyruğunda`}
-                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">

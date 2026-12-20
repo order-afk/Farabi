@@ -137,10 +137,16 @@ export function StudentSummaryStrip({
           Kişisel Kitaplık Özeti
         </p>
         <p
-          className="text-base font-bold leading-snug mt-0.5 truncate"
+          className="font-editorial text-lg font-bold leading-snug mt-0.5 truncate"
           style={{ color: "var(--farabi-text)" }}
         >
           Merhaba, {firstName}
+        </p>
+        <p
+          className="text-xs mt-0.5"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
+          Rafta seni bekleyen bir kitap var — bugün birkaç sayfa başlamak ister misin?
         </p>
       </div>
 

@@ -24,6 +24,54 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 }
 
 test.describe("FARABİ v1.2.0 Design System & Shell Layout Regression E2E", () => {
+  test("login landing renders interactive 4-page welcome book with zero overflow at 1366x768 and 375x812 in Light & Dark", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+
+    const book = page.getByTestId("welcome-book");
+    const indicator = page.getByTestId("welcome-book-page-indicator");
+    const nextBtn = page.getByTestId("welcome-book-next");
+    const prevBtn = page.getByTestId("welcome-book-prev");
+
+    await expect(book).toBeVisible();
+    await expect(page.getByTestId("login-username")).toBeVisible();
+    await expect(indicator).toContainText("1 / 4");
+    await expect(prevBtn).toBeDisabled();
+    await assertNoHorizontalOverflow(page, "Landing Login (Light 1366x768)");
+
+    await nextBtn.click();
+    await expect(indicator).toContainText("2 / 4");
+    await nextBtn.click();
+    await expect(indicator).toContainText("3 / 4");
+    await nextBtn.click();
+    await expect(indicator).toContainText("4 / 4");
+    await expect(nextBtn).toBeDisabled();
+
+    await prevBtn.click();
+    await expect(indicator).toContainText("3 / 4");
+    await page.getByTestId("welcome-book-tab-1").click();
+    await expect(indicator).toContainText("1 / 4");
+
+    // Toggle Dark theme on landing page
+    await page.getByTestId("theme-toggle").click();
+    await expect(page.getByTestId("theme-toggle")).toContainText("Açık Tema");
+    await assertNoHorizontalOverflow(page, "Landing Login (Dark 1366x768)");
+
+    // Mobile stacked viewport: login card above the fold, welcome book below, zero overflow
+    await page.setViewportSize({ width: 375, height: 812 });
+    await assertNoHorizontalOverflow(page, "Landing Login (Dark 375x812)");
+    await page.getByTestId("theme-toggle").click();
+    await assertNoHorizontalOverflow(page, "Landing Login (Light 375x812)");
+
+    const loginBox = await page.getByTestId("login-submit").boundingBox();
+    const bookBox = await book.boundingBox();
+    expect(loginBox).not.toBeNull();
+    expect(bookBox).not.toBeNull();
+    expect(loginBox!.y).toBeLessThan(bookBox!.y);
+  });
+
   test("librarian desktop 1366x768 shows grouped sidebar, single top-bar lookup, theme switching, and zero overflow in Light & Dark", async ({
     page,
   }) => {
@@ -115,7 +163,18 @@ test.describe("FARABİ v1.2.0 Design System & Shell Layout Regression E2E", () =
     await expect(page.getByTestId("student-summary-strip")).toBeVisible();
     await expect(page.getByTestId("catalog-type-pills")).toBeVisible();
     await expect(page.getByTestId("catalog-table")).toBeVisible();
+    await expect(page.getByTestId("book-cover").first()).toBeVisible();
     await assertNoHorizontalOverflow(page, "Student Catalog (Light 1366x768)");
+
+    await page.getByTestId("material-detail-button").first().click();
+    await expect(page.getByTestId("material-detail-title")).toBeVisible();
+    await expect(page.getByTestId("book-cover").first()).toHaveAttribute(
+      "data-cover-size",
+      "lg",
+    );
+    await assertNoHorizontalOverflow(page, "Student Material Detail (Light 1366x768)");
+    await page.getByTestId("back-to-catalog").click();
+    await expect(page.getByTestId("catalog-table")).toBeVisible();
 
     await page.getByTestId("nav-my-loans").click();
     await expect(
