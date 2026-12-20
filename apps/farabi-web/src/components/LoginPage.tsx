@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { loginRequestSchema, type AuthUser } from "@farabi/shared";
 import { loginWithPassword } from "../lib/auth-client";
+import { FarabiMarkIcon } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface LoginPageProps {
@@ -47,39 +48,78 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{
+        backgroundColor: "var(--farabi-bg)",
+        color: "var(--farabi-text)",
+      }}
+    >
       <header
-        className="border-b px-4 py-3 flex items-center justify-between"
+        className="h-14 border-b px-4 sm:px-6 flex items-center justify-between gap-3"
         style={{
-          backgroundColor: "var(--surface-card)",
-          borderColor: "var(--border-default)",
+          backgroundColor: "var(--farabi-surface)",
+          borderColor: "var(--farabi-border)",
         }}
       >
-        <span className="text-sm font-semibold tracking-tight">
-          FARABİ Kütüphane Platformu
-        </span>
-        <ThemeToggle />
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="shrink-0"
+            style={{ color: "var(--farabi-primary)" }}
+          >
+            <FarabiMarkIcon width={22} height={22} />
+          </span>
+          <span className="text-sm font-semibold tracking-tight truncate">
+            FARABİ Kütüphane Platformu
+          </span>
+        </div>
+        <ThemeToggle compact />
       </header>
 
-      <main className="flex-1 flex items-start sm:items-center justify-center p-4 sm:p-6">
+      <main className="flex-1 flex items-start sm:items-center justify-center px-4 py-8 sm:p-6">
         <section
           aria-labelledby="login-heading"
-          className="w-full max-w-md rounded border p-6"
+          className="w-full max-w-md rounded-lg border p-6 sm:p-8"
           style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
           }}
         >
-          <div className="mb-6">
+          <div
+            className="mb-6 pb-5 border-b"
+            style={{ borderColor: "var(--farabi-border)" }}
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <span
+                className="inline-flex h-10 w-10 items-center justify-center rounded-md border shrink-0"
+                style={{
+                  backgroundColor: "var(--farabi-surface-subtle)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-primary)",
+                }}
+              >
+                <FarabiMarkIcon width={24} height={24} />
+              </span>
+              <span
+                className="rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
+                style={{
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  color: "var(--farabi-gold-text)",
+                }}
+              >
+                Okul Kütüphanesi
+              </span>
+            </div>
             <h1
               id="login-heading"
               className="text-xl font-bold tracking-tight"
+              style={{ color: "var(--farabi-text)" }}
             >
               FARABİ — Bilgiyle Geleceğe
             </h1>
             <p
               className="mt-1 text-sm"
-              style={{ color: "var(--text-secondary)" }}
+              style={{ color: "var(--farabi-text-muted)" }}
             >
               Okul Kütüphanesi Yönetim ve Öğrenci Platformu
             </p>
@@ -92,9 +132,9 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
               data-testid="login-error"
               className="mb-4 rounded border px-3 py-2.5 text-sm font-medium"
               style={{
-                backgroundColor: "var(--alert-bg)",
-                borderColor: "var(--alert-border)",
-                color: "var(--alert-fg)",
+                backgroundColor: "var(--farabi-danger-soft)",
+                borderColor: "var(--farabi-danger)",
+                color: "var(--farabi-danger-text)",
               }}
             >
               {errorMessage}
@@ -105,7 +145,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
             <div>
               <label
                 htmlFor="username"
-                className="block text-sm font-semibold mb-1"
+                className="block text-sm font-semibold mb-1.5"
               >
                 Kullanıcı Adı
               </label>
@@ -125,15 +165,15 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                 data-testid="login-username"
                 className="w-full rounded border px-3 py-2 text-base"
                 style={{
-                  backgroundColor: "var(--surface-page)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
+                  backgroundColor: "var(--farabi-bg)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
                 }}
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="current-password"
                   className="block text-sm font-semibold"
@@ -147,7 +187,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                     showPassword ? "Şifreyi gizle" : "Şifreyi göster"
                   }
                   className="text-xs font-medium underline cursor-pointer"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   {showPassword ? "Şifreyi Gizle" : "Şifreyi Göster"}
                 </button>
@@ -165,9 +205,9 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                 data-testid="login-password"
                 className="w-full rounded border px-3 py-2 text-base"
                 style={{
-                  backgroundColor: "var(--surface-page)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
+                  backgroundColor: "var(--farabi-bg)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
                 }}
               />
             </div>
@@ -178,8 +218,8 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
               data-testid="login-submit"
               className="w-full rounded px-4 py-2.5 text-base font-semibold cursor-pointer disabled:opacity-60"
               style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
+                backgroundColor: "var(--farabi-primary)",
+                color: "var(--farabi-on-primary)",
               }}
             >
               {submitting ? "Giriş Yapılıyor..." : "Giriş Yap"}

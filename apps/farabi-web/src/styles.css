@@ -1,50 +1,109 @@
 @import "tailwindcss";
 
 /*
+ * FARABİ — "Modern Academic Library" Design System
  * Legacy PC performance budget (2.96 GB RAM / 64 MB VRAM / HDD):
  * - Zero backdrop-filter / blur effects
- * - Zero continuous CSS animations
- * - High-contrast WCAG AA (>= 4.5:1) Light & Dark color tokens via CSS color-scheme
+ * - Zero @keyframes or continuous CSS animations
+ * - Zero external fonts / CDN dependencies
+ * - High-contrast WCAG AA (>= 4.5:1) Light (Warm Ivory) & Dark (Reading Room Anthracite) tokens
  */
-:root {
-  color-scheme: light dark;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
 
-  --surface-page: light-dark(#f8fafc, #0f172a);
-  --surface-card: light-dark(#ffffff, #1e293b);
-  --surface-subtle: light-dark(#f1f5f9, #0b1324);
-  --border-default: light-dark(#cbd5e1, #475569);
-  --text-primary: light-dark(#0f172a, #f8fafc);
-  --text-secondary: light-dark(#334155, #cbd5e1);
-  --brand-bg: light-dark(#1d4ed8, #2563eb);
-  --brand-bg-hover: light-dark(#1e40af, #1d4ed8);
-  --brand-fg: #ffffff;
-  --badge-bg: light-dark(#e0e7ff, #1e3a8a);
-  --badge-fg: light-dark(#1e3a8a, #e0e7ff);
-  --alert-bg: light-dark(#fef2f2, #450a0a);
-  --alert-border: light-dark(#b91c1c, #ef4444);
-  --alert-fg: light-dark(#991b1b, #fecaca);
-  --success-bg: light-dark(#f0fdf4, #052e16);
-  --success-border: light-dark(#15803d, #22c55e);
-  --success-fg: light-dark(#14532d, #bbf7d0);
-  --warning-bg: light-dark(#fffbeb, #451a03);
-  --warning-border: light-dark(#b45309, #f59e0b);
-  --warning-fg: light-dark(#78350f, #fde68a);
-  --focus-ring: light-dark(#1d4ed8, #60a5fa);
+  /* Light Theme — Warm Ivory */
+  --farabi-bg: #f5f3ec;
+  --farabi-surface: #ffffff;
+  --farabi-surface-subtle: #efece4;
+  --farabi-border: #e4dfd5;
+  --farabi-border-strong: #cfc8ba;
+  --farabi-text: #1c1917;
+  --farabi-text-muted: #57534e;
+
+  --farabi-primary: #172b3a;
+  --farabi-primary-hover: #223e54;
+  --farabi-primary-soft: #e7eef4;
+  --farabi-primary-text: #172b3a;
+  --farabi-on-primary: #ffffff;
+
+  --farabi-teal: #39776f;
+  --farabi-teal-soft: #e6f2f0;
+  --farabi-teal-text: #23524c;
+
+  --farabi-gold: #c18b4c;
+  --farabi-gold-soft: #faf1e4;
+  --farabi-gold-text: #7d5322;
+
+  --farabi-danger: #b91c1c;
+  --farabi-danger-soft: #fef2f2;
+  --farabi-danger-text: #991b1b;
+
+  /* Compatibility mappings for existing screens (migrated incrementally in PR 2 & 3) */
+  --surface-page: var(--farabi-bg);
+  --surface-card: var(--farabi-surface);
+  --surface-subtle: var(--farabi-surface-subtle);
+  --border-default: var(--farabi-border);
+  --text-primary: var(--farabi-text);
+  --text-secondary: var(--farabi-text-muted);
+  --brand-bg: var(--farabi-primary);
+  --brand-bg-hover: var(--farabi-primary-hover);
+  --brand-fg: var(--farabi-on-primary);
+  --badge-bg: var(--farabi-teal-soft);
+  --badge-fg: var(--farabi-teal-text);
+  --alert-bg: var(--farabi-danger-soft);
+  --alert-border: var(--farabi-danger);
+  --alert-fg: var(--farabi-danger-text);
+  --error-bg: var(--farabi-danger-soft);
+  --error-border: var(--farabi-danger);
+  --error-fg: var(--farabi-danger-text);
+  --success-bg: var(--farabi-teal-soft);
+  --success-border: var(--farabi-teal);
+  --success-fg: var(--farabi-teal-text);
+  --warning-bg: var(--farabi-gold-soft);
+  --warning-border: var(--farabi-gold);
+  --warning-fg: var(--farabi-gold-text);
+  --focus-ring: var(--farabi-primary);
 }
 
+:root.dark,
+:root[data-theme="dark"],
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
-}
 
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-  color-scheme: light;
+  /* Dark Theme — Reading Room Anthracite */
+  --farabi-bg: #13151a;
+  --farabi-surface: #1c1f26;
+  --farabi-surface-subtle: #171a21;
+  --farabi-border: #2b303b;
+  --farabi-border-strong: #3b4252;
+  --farabi-text: #f1efea;
+  --farabi-text-muted: #a8a59e;
+
+  --farabi-primary: #3367a3;
+  --farabi-primary-hover: #3f76b5;
+  --farabi-primary-soft: #1d2c3f;
+  --farabi-primary-text: #93c5fd;
+  --farabi-on-primary: #ffffff;
+
+  --farabi-teal: #4fa397;
+  --farabi-teal-soft: #172d2b;
+  --farabi-teal-text: #8ed3c8;
+
+  --farabi-gold: #d4a163;
+  --farabi-gold-soft: #2c2418;
+  --farabi-gold-text: #e8c18d;
+
+  --farabi-danger: #f87171;
+  --farabi-danger-soft: #2f191c;
+  --farabi-danger-text: #fecaca;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--surface-page);
-  color: var(--text-primary);
+  background-color: var(--farabi-bg);
+  color: var(--farabi-text);
   font-family:
     system-ui,
     -apple-system,
@@ -52,16 +111,27 @@ body {
     Roboto,
     sans-serif;
   line-height: 1.5;
+  overflow-x: hidden;
+}
+
+.tabular-nums,
+table,
+th,
+td,
+code {
+  font-variant-numeric: tabular-nums;
 }
 
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
+/* v1.0.1 dark-mode optical barcode quiet-zone protection (non-negotiable) */
 .barcode-light-lock {
   color-scheme: only light;
   forced-color-adjust: none;

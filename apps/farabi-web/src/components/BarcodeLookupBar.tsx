@@ -1,4 +1,10 @@
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
@@ -7,15 +13,20 @@ import {
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 import { lookupBarcode } from "../lib/inventory-client";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
+import { CameraIcon, CloseIcon, SearchIcon } from "./Icons";
 
 interface BarcodeLookupBarProps {
   onOpenMaterial: (schoolMaterialId: string) => void;
   enabled?: boolean;
+  variant?: "card" | "topbar";
+  resetKey?: string;
 }
 
 export function BarcodeLookupBar({
   onOpenMaterial,
   enabled = true,
+  variant = "card",
+  resetKey,
 }: BarcodeLookupBarProps) {
   const [codeInput, setCodeInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -23,6 +34,12 @@ export function BarcodeLookupBar({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const inFlightRef = useRef(false);
+
+  const clearLookup = useCallback(() => {
+    setResult(null);
+    setErrorMessage(null);
+    setCodeInput("");
+  }, []);
 
   const runLookup = useCallback(async (rawCode: string) => {
     const trimmed = rawCode.trim();
@@ -56,23 +73,329 @@ export function BarcodeLookupBar({
     },
   });
 
+  useEffect(() => {
+    if (variant !== "topbar" || (!result && !errorMessage)) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setResult(null);
+        setErrorMessage(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [variant, result, errorMessage]);
+
+  useEffect(() => {
+    if (variant === "topbar") {
+      setResult(null);
+      setErrorMessage(null);
+    }
+  }, [variant, resetKey]);
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void runLookup(codeInput);
   };
+
+  const handleOpenAndDismiss = (schoolMaterialId: string) => {
+    if (variant === "topbar") {
+      setResult(null);
+      setErrorMessage(null);
+    }
+    onOpenMaterial(schoolMaterialId);
+  };
+
+  const renderResultContent = () => {
+    if (errorMessage) {
+      return (
+        <div
+          role="alert"
+          data-testid="barcode-result"
+          className="rounded border p-3 text-sm"
+          style={{
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
+          }}
+        >
+          {errorMessage}
+        </div>
+      );
+    }
+
+    if (!result) {
+      return null;
+    }
+
+    return (
+      <div
+        data-testid="barcode-result"
+        className="rounded border p-3 text-sm"
+        style={{
+          backgroundColor: "var(--farabi-surface)",
+          borderColor: "var(--farabi-border)",
+          color: "var(--farabi-text)",
+        }}
+      >
+        {result.kind === "ASSET_CODE" && (
+          <div>
+            <p
+              className="text-xs font-bold uppercase mb-1 tabular-nums"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Demirbaş Nüsha ({result.normalizedCode})
+            </p>
+            {result.copy ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold">{result.copy.materialTitle}</p>
+                  <p
+                    className="text-xs mt-0.5 tabular-nums"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    Demirbaş: {result.copy.assetNumber} • Birim:{" "}
+                    {result.copy.unitName} • Durum:{" "}
+                    {COPY_LOAN_STATUS_LABELS_TR[result.copy.loanStatus]} •
+                    Kondisyon: {COPY_CONDITION_LABELS_TR[result.copy.condition]}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleOpenAndDismiss(result.copy!.schoolMaterialId)
+                  }
+                  className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: "var(--farabi-surface-subtle)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  Materyale Git
+                </button>
+              </div>
+            ) : (
+              <p style={{ color: "var(--farabi-text-muted)" }}>
+                Bu demirbaş numarasına ait aktif nüsha okulunuzda bulunamadı.
+              </p>
+            )}
+          </div>
+        )}
+
+        {result.kind === "ISBN_13" && (
+          <div>
+            <p
+              className="text-xs font-bold uppercase mb-1 tabular-nums"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              ISBN-13 Eşleşmeleri ({result.normalizedCode})
+            </p>
+            {result.materials.length === 0 ? (
+              <p style={{ color: "var(--farabi-text-muted)" }}>
+                Bu ISBN ile kayıtlı aktif materyal bulunamadı.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {result.materials.map((mat) => (
+                  <li
+                    key={mat.schoolMaterialId}
+                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 first:border-t-0 first:pt-0"
+                    style={{ borderColor: "var(--farabi-border)" }}
+                  >
+                    <div>
+                      <p className="font-bold">{mat.title}</p>
+                      <p
+                        className="text-xs tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
+                      >
+                        {mat.author ?? "Yazar belirtilmemiş"} • Müsait:{" "}
+                        {mat.availableCopies}/{mat.totalCopies}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAndDismiss(mat.schoolMaterialId)}
+                      className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+                      style={{
+                        backgroundColor: "var(--farabi-surface-subtle)",
+                        borderColor: "var(--farabi-border)",
+                        color: "var(--farabi-text)",
+                      }}
+                    >
+                      Detay
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {result.kind === "STUDENT_CARD" && (
+          <div>
+            <p
+              className="text-xs font-bold uppercase mb-1"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Öğrenci Kütüphane Kartı
+            </p>
+            <p className="font-bold">{result.student.fullName}</p>
+            <p
+              className="text-xs mt-0.5 tabular-nums"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Okul No: {result.student.schoolNumber} • Sınıf:{" "}
+              {result.student.grade}/{result.student.section} • Durum:{" "}
+              {result.student.isActive ? "Aktif" : "Pasif"}
+            </p>
+          </div>
+        )}
+
+        {result.kind === "UNKNOWN" && (
+          <div
+            role="alert"
+            className="rounded border p-2 text-sm"
+            style={{
+              backgroundColor: "var(--farabi-danger-soft)",
+              borderColor: "var(--farabi-danger)",
+              color: "var(--farabi-danger-text)",
+            }}
+          >
+            <strong>Uyarı:</strong> {result.message}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (variant === "topbar") {
+    const hasFeedback = Boolean(result || errorMessage);
+
+    return (
+      <section
+        aria-label="Hızlı Barkod Sorgu"
+        className="relative flex-1 min-w-0 max-w-2xl"
+      >
+        <form onSubmit={handleSubmit} className="flex items-center gap-1.5 min-w-0">
+          <div className="relative flex-1 min-w-0">
+            <span
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              <SearchIcon width={15} height={15} />
+            </span>
+            <input
+              type="text"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              placeholder="ISBN, demirbaş kodu (örn. FRB-000001) veya öğrenci kartı okutun..."
+              aria-label="Barkod veya demirbaş kodu"
+              data-testid="barcode-input"
+              className="w-full min-w-0 rounded border pl-8 pr-3 py-1.5 text-sm"
+              style={{
+                backgroundColor: "var(--farabi-bg)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setCameraOpen(true)}
+            data-testid="barcode-camera-button"
+            className="inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-text)",
+            }}
+          >
+            <CameraIcon width={15} height={15} />
+            <span className="hidden sm:inline">Kamera</span>
+          </button>
+          <button
+            type="submit"
+            disabled={loading || codeInput.trim().length === 0}
+            data-testid="barcode-submit"
+            className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+            style={{
+              backgroundColor: "var(--farabi-primary)",
+              color: "var(--farabi-on-primary)",
+            }}
+          >
+            {loading ? "..." : "Sorgula"}
+          </button>
+        </form>
+
+        {hasFeedback && (
+          <div
+            data-testid="barcode-result-popover"
+            className="absolute left-0 right-0 top-full mt-2 z-40 rounded border p-3 shadow-md"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border-strong)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span
+                className="text-xs font-bold uppercase tracking-wide"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                Hızlı Barkod Sorgu Sonucu
+              </span>
+              <button
+                type="button"
+                onClick={clearLookup}
+                aria-label="Barkod sonucunu kapat"
+                data-testid="barcode-result-close"
+                className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium cursor-pointer"
+                style={{
+                  backgroundColor: "var(--farabi-surface-subtle)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                <CloseIcon width={13} height={13} />
+                <span>Kapat</span>
+              </button>
+            </div>
+            {renderResultContent()}
+          </div>
+        )}
+
+        <CameraBarcodeScannerModal
+          open={cameraOpen}
+          title="Hızlı Barkod / ISBN Okut"
+          hint="ISBN, demirbaş barkodu (FRB-...) veya öğrenci kartını çerçeve içine hizalayın."
+          onDetected={(value) => {
+            setCameraOpen(false);
+            setCodeInput(value);
+            void runLookup(value);
+          }}
+          onClose={() => setCameraOpen(false)}
+        />
+      </section>
+    );
+  }
 
   return (
     <section
       aria-label="Hızlı Barkod Sorgu"
       className="rounded border p-4 mb-5"
       style={{
-        backgroundColor: "var(--surface-subtle)",
-        borderColor: "var(--border-default)",
+        backgroundColor: "var(--farabi-surface-subtle)",
+        borderColor: "var(--farabi-border)",
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h2 className="text-sm font-bold">Hızlı Barkod Sorgu</h2>
-        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+        <span
+          className="text-xs"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
           USB barkod okuyucu hazır (ISBN, Demirbaş veya Öğrenci Kartı)
         </span>
       </div>
@@ -87,9 +410,9 @@ export function BarcodeLookupBar({
           data-testid="barcode-input"
           className="flex-1 min-w-56 rounded border px-3 py-1.5 text-sm"
           style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+            color: "var(--farabi-text)",
           }}
         />
         <button
@@ -97,14 +420,15 @@ export function BarcodeLookupBar({
           disabled={loading}
           onClick={() => setCameraOpen(true)}
           data-testid="barcode-camera-button"
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
           style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+            color: "var(--farabi-text)",
           }}
         >
-          Kamera
+          <CameraIcon width={16} height={16} />
+          <span>Kamera</span>
         </button>
         <button
           type="submit"
@@ -112,8 +436,8 @@ export function BarcodeLookupBar({
           data-testid="barcode-submit"
           className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
           style={{
-            backgroundColor: "var(--brand-bg)",
-            color: "var(--brand-fg)",
+            backgroundColor: "var(--farabi-primary)",
+            color: "var(--farabi-on-primary)",
           }}
         >
           {loading ? "Sorgulanıyor..." : "Sorgula"}
@@ -121,16 +445,12 @@ export function BarcodeLookupBar({
         {(result || errorMessage) && (
           <button
             type="button"
-            onClick={() => {
-              setResult(null);
-              setErrorMessage(null);
-              setCodeInput("");
-            }}
+            onClick={clearLookup}
             className="rounded border px-3 py-1.5 text-sm font-medium cursor-pointer"
             style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-text)",
             }}
           >
             Temizle
@@ -138,158 +458,10 @@ export function BarcodeLookupBar({
         )}
       </form>
 
-      {errorMessage && (
-        <div
-          role="alert"
-          data-testid="barcode-result"
-          className="mt-3 rounded border p-3 text-sm"
-          style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
-          }}
-        >
-          {errorMessage}
-        </div>
+      {(result || errorMessage) && (
+        <div className="mt-3">{renderResultContent()}</div>
       )}
 
-      {result && (
-        <div
-          data-testid="barcode-result"
-          className="mt-3 rounded border p-3 text-sm"
-          style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
-          }}
-        >
-          {result.kind === "ASSET_CODE" && (
-            <div>
-              <p
-                className="text-xs font-bold uppercase mb-1"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Demirbaş Nüsha ({result.normalizedCode})
-              </p>
-              {result.copy ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-bold">{result.copy.materialTitle}</p>
-                    <p
-                      className="text-xs mt-0.5"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      Demirbaş: {result.copy.assetNumber} • Birim:{" "}
-                      {result.copy.unitName} • Durum:{" "}
-                      {COPY_LOAN_STATUS_LABELS_TR[result.copy.loanStatus]} •
-                      Kondisyon:{" "}
-                      {COPY_CONDITION_LABELS_TR[result.copy.condition]}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenMaterial(result.copy!.schoolMaterialId)}
-                    className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--surface-subtle)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    Materyale Git
-                  </button>
-                </div>
-              ) : (
-                <p style={{ color: "var(--text-secondary)" }}>
-                  Bu demirbaş numarasına ait aktif nüsha okulunuzda bulunamadı.
-                </p>
-              )}
-            </div>
-          )}
-
-          {result.kind === "ISBN_13" && (
-            <div>
-              <p
-                className="text-xs font-bold uppercase mb-1"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                ISBN-13 Eşleşmeleri ({result.normalizedCode})
-              </p>
-              {result.materials.length === 0 ? (
-                <p style={{ color: "var(--text-secondary)" }}>
-                  Bu ISBN ile kayıtlı aktif materyal bulunamadı.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {result.materials.map((mat) => (
-                    <li
-                      key={mat.schoolMaterialId}
-                      className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 first:border-t-0 first:pt-0"
-                      style={{ borderColor: "var(--border-default)" }}
-                    >
-                      <div>
-                        <p className="font-bold">{mat.title}</p>
-                        <p
-                          className="text-xs"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          {mat.author ?? "Yazar belirtilmemiş"} • Müsait:{" "}
-                          {mat.availableCopies}/{mat.totalCopies}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenMaterial(mat.schoolMaterialId)}
-                        className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                        style={{
-                          backgroundColor: "var(--surface-subtle)",
-                          borderColor: "var(--border-default)",
-                          color: "var(--text-primary)",
-                        }}
-                      >
-                        Detay
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {result.kind === "STUDENT_CARD" && (
-            <div>
-              <p
-                className="text-xs font-bold uppercase mb-1"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Öğrenci Kütüphane Kartı
-              </p>
-              <p className="font-bold">{result.student.fullName}</p>
-              <p
-                className="text-xs mt-0.5"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Okul No: {result.student.schoolNumber} • Sınıf:{" "}
-                {result.student.grade}/{result.student.section} • Durum:{" "}
-                {result.student.isActive ? "Aktif" : "Pasif"}
-              </p>
-            </div>
-          )}
-
-          {result.kind === "UNKNOWN" && (
-            <div
-              role="alert"
-              className="rounded border p-2 text-sm"
-              style={{
-                backgroundColor: "var(--alert-bg)",
-                borderColor: "var(--alert-border)",
-                color: "var(--alert-fg)",
-              }}
-            >
-              <strong>Uyarı:</strong> {result.message}
-            </div>
-          )}
-        </div>
-      )}
       <CameraBarcodeScannerModal
         open={cameraOpen}
         title="Hızlı Barkod / ISBN Okut"

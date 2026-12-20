@@ -4,8 +4,19 @@ import {
   toggleColorScheme,
   type ResolvedTheme,
 } from "../lib/theme";
+import { MoonIcon, SunIcon } from "./Icons";
 
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  className?: string;
+  compact?: boolean;
+  onAfterToggle?: () => void;
+}
+
+export function ThemeToggle({
+  className = "",
+  compact = false,
+  onAfterToggle,
+}: ThemeToggleProps) {
   const [theme, setTheme] = useState<ResolvedTheme>(() => getResolvedTheme());
 
   useEffect(() => {
@@ -21,6 +32,7 @@ export function ThemeToggle() {
   const handleToggle = () => {
     const next = toggleColorScheme();
     setTheme(next);
+    onAfterToggle?.();
   };
 
   const label = theme === "dark" ? "Açık Tema" : "Koyu Tema";
@@ -31,14 +43,21 @@ export function ThemeToggle() {
       onClick={handleToggle}
       data-testid="theme-toggle"
       aria-label={`Görünüm temasını değiştir (${label})`}
-      className="rounded border px-3 py-1.5 text-sm font-medium cursor-pointer"
+      className={`inline-flex items-center justify-center gap-1.5 rounded border font-medium cursor-pointer whitespace-nowrap ${
+        compact ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm"
+      } ${className}`}
       style={{
-        backgroundColor: "var(--surface-card)",
-        borderColor: "var(--border-default)",
-        color: "var(--text-primary)",
+        backgroundColor: "var(--farabi-surface)",
+        borderColor: "var(--farabi-border)",
+        color: "var(--farabi-text)",
       }}
     >
-      {label}
+      {theme === "dark" ? (
+        <SunIcon width={16} height={16} />
+      ) : (
+        <MoonIcon width={16} height={16} />
+      )}
+      <span>{label}</span>
     </button>
   );
 }

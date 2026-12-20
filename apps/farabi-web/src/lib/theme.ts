@@ -2,17 +2,6 @@ export type ResolvedTheme = "light" | "dark";
 
 const STORAGE_KEY = "color-scheme";
 
-function getSystemScheme(): ResolvedTheme {
-  if (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-  ) {
-    return "dark";
-  }
-  return "light";
-}
-
 function getStoredOverride(): ResolvedTheme | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -25,7 +14,7 @@ function getStoredOverride(): ResolvedTheme | null {
   }
 }
 
-function syncMetaElement(content: "light dark" | ResolvedTheme): void {
+function applyThemeToDocument(theme: ResolvedTheme): void {
   if (typeof document === "undefined") {
     return;
   }
@@ -37,36 +26,36 @@ function syncMetaElement(content: "light dark" | ResolvedTheme): void {
     meta.name = "color-scheme";
     document.head.appendChild(meta);
   }
-  meta.content = content;
+  meta.content = theme;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.classList.toggle("dark", theme === "dark");
 }
 
+/**
+ * Returns the active theme. Defaults to Warm Ivory Light when no preference
+ * is stored in localStorage.
+ */
 export function getResolvedTheme(): ResolvedTheme {
   if (typeof window === "undefined") {
     return "light";
   }
-  return getStoredOverride() ?? getSystemScheme();
+  return getStoredOverride() ?? "light";
 }
 
 /**
- * Switches between Light and Dark themes while reverting to system default
- * whenever the selected scheme matches the user's OS preference.
+ * Switches between Light (Warm Ivory) and Dark (Reading Room Anthracite)
+ * themes, persists the choice, and synchronizes meta, data-theme, and .dark.
  */
 export function toggleColorScheme(): ResolvedTheme {
   const current = getResolvedTheme();
   const next: ResolvedTheme = current === "dark" ? "light" : "dark";
-  const system = getSystemScheme();
 
   try {
-    if (next === system) {
-      window.localStorage.removeItem(STORAGE_KEY);
-      syncMetaElement("light dark");
-    } else {
-      window.localStorage.setItem(STORAGE_KEY, next);
-      syncMetaElement(next);
-    }
+    window.localStorage.setItem(STORAGE_KEY, next);
   } catch {
-    syncMetaElement(next);
+    // Ignore storage quota/privacy mode errors and still update active DOM.
   }
 
+  applyThemeToDocument(next);
   return next;
 }
