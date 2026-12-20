@@ -95,6 +95,8 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   "auth.password_changed": "Parola Değişikliği",
   SCHOOL_POLICY_UPDATED: "Dolaşım Politikası Güncelleme",
   SCHOOL_BACKUP_EXPORTED: "Okul JSON Yedek Alma",
+  SCHOOL_LOGO_UPDATED: "Okul Logosu Güncellendi",
+  SCHOOL_LOGO_REMOVED: "Okul Logosu Kaldırıldı",
 };
 
 export const reportsPeriodSchema = z
@@ -235,6 +237,23 @@ export const schoolPolicyResponseSchema = z.object({
 });
 
 export type SchoolPolicyResponse = z.infer<typeof schoolPolicyResponseSchema>;
+
+export const SCHOOL_LOGO_MAX_BYTES = 128 * 1024;
+
+export const updateSchoolLogoInputSchema = z.object({
+  dataUrl: z
+    .string({ error: "Logo verisi zorunludur." })
+    .min(1, "Logo verisi boş olamaz.")
+    .max(200_000, "Logo dosyası en fazla 128 KB olabilir."),
+});
+
+export type UpdateSchoolLogoInput = z.infer<typeof updateSchoolLogoInputSchema>;
+
+export const schoolLogoResponseSchema = z.object({
+  schoolLogoDataUrl: z.string().nullable(),
+});
+
+export type SchoolLogoResponse = z.infer<typeof schoolLogoResponseSchema>;
 
 export const auditFeedQuerySchema = z.object({
   limit: z.coerce

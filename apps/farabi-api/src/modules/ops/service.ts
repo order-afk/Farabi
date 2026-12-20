@@ -3,8 +3,10 @@ import {
   AUDIT_ACTION_LABELS_TR,
   DEFAULT_SCHOOL_POLICY,
   SCHOOL_BACKUP_SCHEMA_VERSION,
+  SCHOOL_LOGO_MAX_BYTES,
   schoolPolicySchema,
   type AuditFeedItemDto,
+  type SchoolLogoResponse,
   type SchoolPolicy,
   type SchoolPolicyResponse,
   type SchoolSettings,
@@ -140,6 +142,14 @@ function buildSafeAuditSummary(
     if (safeLabels.length > 0) {
       return `${baseLabel}: ${safeLabels.join(", ")} güncellendi.`;
     }
+  }
+
+  if (action === "SCHOOL_LOGO_UPDATED") {
+    return "Okul logosu güncellendi.";
+  }
+
+  if (action === "SCHOOL_LOGO_REMOVED") {
+    return "Okul logosu kaldırıldı.";
   }
 
   if (action === "AUTH_LOGIN") {
@@ -556,4 +566,194 @@ export async function exportSchoolBackupSnapshot(
     json: JSON.stringify(snapshot, null, 2),
     filename,
   };
+}
+
+const ALLOWED_LOGO_PREFIXES = [
+  { prefix: "data:image/png;base64,", mime: "image/png" },
+  { prefix: "data:image/jpeg;base64,", mime: "image/jpeg" },
+  { prefix: "data:image/webp;base64,", mime: "image/webp" },
+] as const;
+
+type AllowedLogoMime = (typeof ALLOWED_LOGO_PREFIXES)[number]["mime"];
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+const WEBP_RIFF = Buffer.from([0x52, 0x49, 0x46, 0x46]);
+const WEBP_TAG = Buffer.from([0x57, 0x45, 0x42, 0x50]);
+
+function hasMatchingMagicBytes(buffer: Buffer, mime: AllowedLogoMime): boolean {
+  if (mime === "image/png") {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_MAGIC);
+  }
+  if (mime === "image/jpeg") {
+    return buffer.length >= 3 && buffer.subarray(0, 3).equals(JPEG_MAGIC);
+  }
+  if (mime === "image/webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).equals(WEBP_RIFF) &&
+      buffer.subarray(8, 12).equals(WEBP_TAG)
+    );
+  }
+  return false;
+}
+
+function isStrictBase64(raw: string): boolean {
+  if (raw.length === 0 || raw.length % 4 !== 0) {
+    return false;
+  }
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    const isUpper = code >= 65 && code <= 90;
+    const isLower = code >= 97 && code <= 122;
+    const isDigit = code >= 48 && code <= 57;
+    const isPlusOrSlash = code === 43 || code === 47;
+    const isPad = code === 61 && i >= raw.length - 2;
+    if (!isUpper && !isLower && !isDigit && !isPlusOrSlash && !isPad) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function validateAndCanonicalizeSchoolLogoDataUrl(rawDataUrl: string): {
+  dataUrl: string;
+  mime: AllowedLogoMime;
+  byteLength: number;
+} {
+  const trimmed = rawDataUrl.trim();
+  let matchedMime: AllowedLogoMime | null = null;
+  let base64Part = "";
+
+  for (const candidate of ALLOWED_LOGO_PREFIXES) {
+    if (trimmed.startsWith(candidate.prefix)) {
+      matchedMime = candidate.mime;
+      base64Part = trimmed.slice(candidate.prefix.length);
+      break;
+    }
+  }
+
+  if (!matchedMime) {
+    throw new AppError(
+      400,
+      "INVALID_SCHOOL_LOGO_FORMAT",
+      "Yalnızca PNG, JPEG veya WebP formatında okul logosu yüklenebilir (SVG desteklenmez).",
+    );
+  }
+
+  if (!isStrictBase64(base64Part)) {
+    throw new AppError(
+      400,
+      "INVALID_SCHOOL_LOGO_DATA",
+      "Logo dosyası geçersiz base64 verisi içeriyor.",
+    );
+  }
+
+  const buffer = Buffer.from(base64Part, "base64");
+  if (buffer.length === 0) {
+    throw new AppError(
+      400,
+      "INVALID_SCHOOL_LOGO_DATA",
+      "Logo dosyası boş olamaz.",
+    );
+  }
+
+  if (buffer.length > SCHOOL_LOGO_MAX_BYTES) {
+    throw new AppError(
+      400,
+      "SCHOOL_LOGO_TOO_LARGE",
+      "Okul logosu en fazla 128 KB boyutunda olabilir.",
+    );
+  }
+
+  if (!hasMatchingMagicBytes(buffer, matchedMime)) {
+    throw new AppError(
+      400,
+      "INVALID_SCHOOL_LOGO_SIGNATURE",
+      "Dosya içeriği bildirilen görsel formatıyla (PNG/JPEG/WebP) eşleşmiyor.",
+    );
+  }
+
+  return {
+    dataUrl: `data:${matchedMime};base64,${buffer.toString("base64")}`,
+    mime: matchedMime,
+    byteLength: buffer.length,
+  };
+}
+
+export async function updateSchoolLogo(
+  db: FarabiDatabase,
+  auth: { schoolId: string; userId: string },
+  rawDataUrl: string,
+): Promise<SchoolLogoResponse> {
+  const validated = validateAndCanonicalizeSchoolLogoDataUrl(rawDataUrl);
+
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(schools)
+      .set({
+        logoDataUrl: validated.dataUrl,
+        updatedAt: new Date(),
+      })
+      .where(eq(schools.id, auth.schoolId))
+      .returning({
+        id: schools.id,
+        logoDataUrl: schools.logoDataUrl,
+      });
+
+    if (!updated) {
+      throw new AppError(404, "SCHOOL_NOT_FOUND", "Okul kaydı bulunamadı.");
+    }
+
+    await writeAuditLog(tx, {
+      schoolId: auth.schoolId,
+      actorUserId: auth.userId,
+      action: "SCHOOL_LOGO_UPDATED",
+      entityType: "school",
+      entityId: auth.schoolId,
+      metadataJson: {
+        mime: validated.mime,
+        byteLength: validated.byteLength,
+      },
+    });
+
+    return {
+      schoolLogoDataUrl: updated.logoDataUrl ?? null,
+    };
+  });
+}
+
+export async function removeSchoolLogo(
+  db: FarabiDatabase,
+  auth: { schoolId: string; userId: string },
+): Promise<SchoolLogoResponse> {
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(schools)
+      .set({
+        logoDataUrl: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(schools.id, auth.schoolId))
+      .returning({
+        id: schools.id,
+      });
+
+    if (!updated) {
+      throw new AppError(404, "SCHOOL_NOT_FOUND", "Okul kaydı bulunamadı.");
+    }
+
+    await writeAuditLog(tx, {
+      schoolId: auth.schoolId,
+      actorUserId: auth.userId,
+      action: "SCHOOL_LOGO_REMOVED",
+      entityType: "school",
+      entityId: auth.schoolId,
+      metadataJson: {},
+    });
+
+    return {
+      schoolLogoDataUrl: null,
+    };
+  });
 }

@@ -8,6 +8,11 @@ import { formatDateTr } from "../lib/date-format";
 import { getMyLibraryCard } from "../lib/students-client";
 import { Code128Barcode } from "./Code128Barcode";
 import { CardIcon, FarabiMarkIcon } from "./Icons";
+import { SchoolLogoBadge } from "./SchoolLogoBadge";
+
+interface MyLibraryCardPageProps {
+  schoolLogoDataUrl?: string | null;
+}
 
 /**
  * Student self-service digital library card view styled like a physical library card.
@@ -18,7 +23,9 @@ import { CardIcon, FarabiMarkIcon } from "./Icons";
  * - Zero backdrop-filter, zero CSS animations, instant solid high-contrast scan overlay.
  * - Preserves v1.0.1 .barcode-light-lock (#FFFFFF) quiet-zone isolation in Light & Dark modes.
  */
-export default function MyLibraryCardPage() {
+export default function MyLibraryCardPage({
+  schoolLogoDataUrl = null,
+}: MyLibraryCardPageProps) {
   const [cardState, setCardState] = useState<MyLibraryCardResponse | null>(
     null,
   );
@@ -151,16 +158,24 @@ export default function MyLibraryCardPage() {
               }}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-md shrink-0"
-                  style={{
-                    backgroundColor: "rgba(255, 255, 255, 0.1)",
-                    border: "1px solid rgba(255, 255, 255, 0.2)",
-                    color: "#ffffff",
-                  }}
-                >
-                  <FarabiMarkIcon width={20} height={20} />
-                </span>
+                {schoolLogoDataUrl ? (
+                  <SchoolLogoBadge
+                    schoolName={cardState.student.schoolName}
+                    logoDataUrl={schoolLogoDataUrl}
+                    size="md"
+                  />
+                ) : (
+                  <span
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-md shrink-0"
+                    style={{
+                      backgroundColor: "rgba(255, 255, 255, 0.1)",
+                      border: "1px solid rgba(255, 255, 255, 0.2)",
+                      color: "#ffffff",
+                    }}
+                  >
+                    <FarabiMarkIcon width={20} height={20} />
+                  </span>
+                )}
                 <div className="min-w-0 leading-tight">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-white">
                     FARABİ KÜTÜPHANE KARTI

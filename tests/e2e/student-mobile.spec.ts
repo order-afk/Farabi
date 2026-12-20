@@ -47,6 +47,9 @@ async function setMobileTheme(page: Page, target: "light" | "dark") {
   );
   if (currentTheme !== target) {
     await themeToggle.click();
+    await page
+      .getByTestId(target === "dark" ? "surface-night" : "surface-paper")
+      .click();
     await expect
       .poll(() =>
         page.evaluate(() => document.documentElement.dataset.theme),

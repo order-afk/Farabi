@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import {
   auditFeedQuerySchema,
+  updateSchoolLogoInputSchema,
   updateSchoolPolicySchema,
 } from "@farabi/shared";
 import type { FarabiDatabase } from "../../db/index";
@@ -9,6 +10,8 @@ import {
   exportSchoolBackupSnapshot,
   getSchoolPolicy,
   listAuditFeed,
+  removeSchoolLogo,
+  updateSchoolLogo,
   updateSchoolPolicy,
 } from "./service";
 
@@ -45,6 +48,29 @@ export async function registerOpsRoutes(
     async (req, reply) => {
       const body = updateSchoolPolicySchema.parse(req.body);
       const response = await updateSchoolPolicy(db, req.auth!, body);
+      return reply.code(200).send(response);
+    },
+  );
+
+  app.put(
+    "/api/v1/ops/school-logo",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["school_admin"])],
+    },
+    async (req, reply) => {
+      const body = updateSchoolLogoInputSchema.parse(req.body);
+      const response = await updateSchoolLogo(db, req.auth!, body.dataUrl);
+      return reply.code(200).send(response);
+    },
+  );
+
+  app.delete(
+    "/api/v1/ops/school-logo",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["school_admin"])],
+    },
+    async (req, reply) => {
+      const response = await removeSchoolLogo(db, req.auth!);
       return reply.code(200).send(response);
     },
   );

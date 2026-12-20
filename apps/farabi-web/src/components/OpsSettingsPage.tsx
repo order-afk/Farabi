@@ -1,6 +1,14 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   AUDIT_ACTION_LABELS_TR,
+  SCHOOL_LOGO_MAX_BYTES,
   USER_ROLE_LABELS_TR,
   type AuditFeedItemDto,
   type SchoolPolicy,
@@ -9,22 +17,37 @@ import {
 import { formatApiError } from "../lib/api-client";
 import { formatDateTimeTr } from "../lib/date-format";
 import {
+  deleteSchoolLogo,
   downloadSchoolBackupSnapshot,
   fetchAuditFeed,
   fetchSchoolPolicy,
   updateSchoolPolicy,
+  uploadSchoolLogo,
 } from "../lib/reports-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
+import { SchoolLogoBadge } from "./SchoolLogoBadge";
 
 interface OpsSettingsPageProps {
   userRole: UserRole;
+  schoolLogoDataUrl?: string | null;
+  onSchoolLogoUpdated?: (dataUrl: string | null) => void;
 }
 
-export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
+export default function OpsSettingsPage({
+  userRole,
+  schoolLogoDataUrl = null,
+  onSchoolLogoUpdated,
+}: OpsSettingsPageProps) {
   const isSchoolAdmin = userRole === "school_admin";
 
   const [schoolName, setSchoolName] = useState("");
   const [schoolCode, setSchoolCode] = useState("");
+  const [currentLogoUrl, setCurrentLogoUrl] = useState<string | null>(
+    schoolLogoDataUrl,
+  );
+  const [pendingLogoUrl, setPendingLogoUrl] = useState<string | null>(null);
+  const [savingLogo, setSavingLogo] = useState(false);
+  const logoFileInputRef = useRef<HTMLInputElement>(null);
   const [policy, setPolicy] = useState<SchoolPolicy>({
     maxActiveLoans: 3,
     loanPeriodDays: 14,
@@ -124,6 +147,95 @@ export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
     }
   };
 
+  useEffect(() => {
+    setCurrentLogoUrl(schoolLogoDataUrl);
+  }, [schoolLogoDataUrl]);
+
+  const handleLogoFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setError(null);
+    setNotice(null);
+    const file = event.target.files?.[0];
+    if (!file) {
+      setPendingLogoUrl(null);
+      return;
+    }
+    const allowed = new Set(["image/png", "image/jpeg", "image/webp"]);
+    if (!allowed.has(file.type)) {
+      setPendingLogoUrl(null);
+      event.target.value = "";
+      setError(
+        "Yalnızca PNG, JPEG veya WebP formatında görsel seçebilirsiniz (SVG desteklenmez).",
+      );
+      return;
+    }
+    if (file.size > SCHOOL_LOGO_MAX_BYTES) {
+      setPendingLogoUrl(null);
+      event.target.value = "";
+      setError("Logo dosyası en fazla 128 KB boyutunda olabilir.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPendingLogoUrl(reader.result);
+      }
+    };
+    reader.onerror = () => {
+      setError("Logo dosyası okunamadı.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveLogo = async () => {
+    if (!isSchoolAdmin || !pendingLogoUrl || savingLogo) {
+      return;
+    }
+    setSavingLogo(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await uploadSchoolLogo(pendingLogoUrl);
+      setCurrentLogoUrl(res.schoolLogoDataUrl);
+      setPendingLogoUrl(null);
+      if (logoFileInputRef.current) {
+        logoFileInputRef.current.value = "";
+      }
+      onSchoolLogoUpdated?.(res.schoolLogoDataUrl);
+      setNotice("Okul logosu başarıyla güncellendi.");
+      const auditRes = await fetchAuditFeed(20);
+      setAuditItems(auditRes.items);
+    } catch (err) {
+      setError(formatApiError(err, "Okul logosu kaydedilemedi."));
+    } finally {
+      setSavingLogo(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (!isSchoolAdmin || savingLogo) {
+      return;
+    }
+    setSavingLogo(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await deleteSchoolLogo();
+      setCurrentLogoUrl(res.schoolLogoDataUrl);
+      setPendingLogoUrl(null);
+      if (logoFileInputRef.current) {
+        logoFileInputRef.current.value = "";
+      }
+      onSchoolLogoUpdated?.(null);
+      setNotice("Okul logosu kaldırıldı; monogram görünümüne dönüldü.");
+      const auditRes = await fetchAuditFeed(20);
+      setAuditItems(auditRes.items);
+    } catch (err) {
+      setError(formatApiError(err, "Okul logosu kaldırılamadı."));
+    } finally {
+      setSavingLogo(false);
+    }
+  };
+
   return (
     <div className="space-y-6" data-testid="ops-settings-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -180,6 +292,75 @@ export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
         >
           {notice}
         </div>
+      )}
+
+      {isSchoolAdmin && (
+        <section
+          data-testid="school-logo-card"
+          className="rounded border p-4 space-y-3"
+          style={{
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <SchoolLogoBadge
+              schoolName={schoolName || "Okul"}
+              logoDataUrl={pendingLogoUrl ?? currentLogoUrl}
+              size="lg"
+            />
+            <div className="flex-1 min-w-[200px] space-y-1">
+              <h3 className="text-sm font-bold">Okul Logosu</h3>
+              <p
+                className="text-xs"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                PNG, JPEG veya WebP · En fazla 128 KB (SVG güvenlik nedeniyle desteklenmez).
+                Logo kaldırıldığında okul adının baş harflerinden monogram gösterilir.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                <input
+                  ref={logoFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleLogoFileChange}
+                  data-testid="school-logo-input"
+                  aria-label="Okul logosu dosyası seç"
+                  className="text-xs max-w-full"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleSaveLogo()}
+                  disabled={!pendingLogoUrl || savingLogo}
+                  data-testid="school-logo-save-btn"
+                  className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
+                  }}
+                >
+                  {savingLogo ? "Kaydediliyor..." : "Logoyu Kaydet"}
+                </button>
+                {(currentLogoUrl || pendingLogoUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRemoveLogo()}
+                    disabled={savingLogo}
+                    data-testid="school-logo-remove-btn"
+                    className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      borderColor: "var(--farabi-border-strong)",
+                      color: "var(--farabi-danger-text)",
+                    }}
+                  >
+                    Logoyu Kaldır
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">

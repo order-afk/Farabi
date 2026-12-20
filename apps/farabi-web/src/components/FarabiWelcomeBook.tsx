@@ -1,4 +1,5 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useMemo, useState } from "react";
+import { getDailyLiteraryQuote } from "../lib/literary-quotes";
 import { FarabiMarkIcon } from "./Icons";
 
 interface BookSpread {
@@ -34,7 +35,7 @@ const WELCOME_SPREADS: readonly BookSpread[] = [
       },
       {
         label: "Sakin Okuma Estetiği",
-        detail: "Yorucu efektler olmadan kâğıt sıcaklığında açık ve koyu tema.",
+        detail: "Yorucu efektler olmadan Kağıt, Gece ve AMOLED yüzey seçenekleri.",
       },
       {
         label: "Yerel ve Kalıcı",
@@ -127,12 +128,15 @@ const WELCOME_SPREADS: readonly BookSpread[] = [
 ];
 
 /**
- * Interactive 4-page tactile welcome book for the landing/login screen.
- * Built with zero @keyframes, zero backdrop-filter, and zero 3D GPU transforms
- * to stay smooth on legacy 2.96 GB RAM / 64 MB VRAM school PCs.
+ * Interactive closed-to-open welcome book for the login screen.
+ * Uses only lightweight CSS transitions (transform/opacity, zero @keyframes,
+ * zero backdrop-filter) to stay smooth on legacy school PCs.
  */
 export function FarabiWelcomeBook() {
+  const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const dailyQuote = useMemo(() => getDailyLiteraryQuote(), []);
+
   const spread = WELCOME_SPREADS[activeIndex]!;
   const totalPages = WELCOME_SPREADS.length;
 
@@ -145,6 +149,9 @@ export function FarabiWelcomeBook() {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!isOpen) {
+      return;
+    }
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       goPrev();
@@ -161,253 +168,381 @@ export function FarabiWelcomeBook() {
       onKeyDown={handleKeyDown}
       className="w-full min-w-0"
     >
-      {/* Chapter tabs */}
-      <div
-        role="tablist"
-        aria-label="Kitap bölümleri"
-        className="flex flex-wrap gap-1.5 mb-3"
-      >
-        {WELCOME_SPREADS.map((item, idx) => {
-          const isSelected = idx === activeIndex;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              id={`welcome-tab-${item.id}`}
-              aria-selected={isSelected}
-              aria-controls={`welcome-panel-${item.id}`}
-              data-testid={`welcome-book-tab-${idx + 1}`}
-              onClick={() => setActiveIndex(idx)}
-              className="rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
-              style={
-                isSelected
-                  ? {
-                      backgroundColor: "var(--farabi-primary)",
-                      borderColor: "var(--farabi-primary)",
-                      color: "var(--farabi-on-primary)",
-                    }
-                  : {
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text-muted)",
-                    }
-              }
-            >
-              {item.tabLabel}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tactile open-book spread frame */}
-      <div
-        role="tabpanel"
-        id={`welcome-panel-${spread.id}`}
-        aria-labelledby={`welcome-tab-${spread.id}`}
-        className="farabi-book-frame rounded-lg overflow-hidden"
-      >
-        {/* Decorative Muted Gold bookmark ribbon */}
-        <svg
-          width="18"
-          height="30"
-          viewBox="0 0 18 30"
-          fill="none"
-          aria-hidden="true"
-          className="absolute top-0 right-5 pointer-events-none"
-        >
-          <path d="M0 0h18v30l-9-6-9 6V0z" fill="var(--farabi-gold)" />
-        </svg>
-
-        {/* Running folio header */}
+      {!isOpen ? (
+        /* Closed cloth-bound book cover */
         <div
-          className="px-4 sm:px-6 py-2.5 pr-12 border-b flex items-center justify-between gap-2 text-[11px]"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text-muted)",
-          }}
+          data-testid="welcome-book-cover"
+          className="farabi-book-transition farabi-book-cover rounded-r-xl rounded-l-sm max-w-md mx-auto lg:max-w-[440px] p-6 sm:p-8 pl-9 sm:pl-11 flex flex-col justify-between min-h-[420px] sm:min-h-[460px]"
         >
-          <span className="inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase truncate">
-            <FarabiMarkIcon width={14} height={14} />
-            <span>
-              {spread.chapterCode} • {spread.kicker}
-            </span>
-          </span>
+          {/* Left binding spine crease */}
           <span
-            data-testid="welcome-book-page-indicator"
-            className="font-mono font-bold tabular-nums shrink-0 whitespace-nowrap"
-            style={{ color: "var(--farabi-text)" }}
-          >
-            Sayfa {activeIndex + 1} / {totalPages}
-          </span>
-        </div>
-
-        {/* Two-page academic spread */}
-        <div className="relative grid grid-cols-1 md:grid-cols-2 min-w-0">
-          {/* Center gutter crease on md+ */}
-          <div
             aria-hidden="true"
-            className="farabi-book-gutter hidden md:block pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-8"
+            className="pointer-events-none absolute inset-y-0 left-3.5 w-px"
+            style={{ backgroundColor: "rgba(255, 255, 255, 0.22)" }}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-4.5 w-px"
+            style={{ backgroundColor: "rgba(0, 0, 0, 0.2)" }}
           />
 
-          {/* Left page — Editorial narrative & pull-quote */}
+          {/* Subtle gold inset frame */}
           <div
-            className="p-5 sm:p-6 md:pr-8 flex flex-col justify-between gap-4 border-b md:border-b-0 min-w-0"
-            style={{ borderColor: "var(--farabi-border)" }}
+            className="flex-1 rounded border p-5 sm:p-6 flex flex-col justify-between gap-6"
+            style={{ borderColor: "rgba(255, 255, 255, 0.28)" }}
           >
-            <div className="space-y-3 min-w-0">
-              <h2
-                className="font-editorial text-xl sm:text-[22px] font-bold leading-snug break-words"
-                style={{ color: "var(--farabi-text)" }}
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="text-[10px] font-bold uppercase tracking-[0.2em]"
+                style={{ color: "rgba(255, 255, 255, 0.85)" }}
               >
-                {spread.title}
-              </h2>
+                Tanıtım Kitapçığı
+              </span>
+              <span
+                className="h-px w-10"
+                style={{ backgroundColor: "var(--farabi-gold)" }}
+                aria-hidden="true"
+              />
+            </div>
+
+            <div className="space-y-4 my-auto text-center">
+              <div className="flex justify-center">
+                <span
+                  className="inline-flex h-14 w-14 items-center justify-center rounded-full border"
+                  style={{
+                    borderColor: "rgba(255, 255, 255, 0.35)",
+                    backgroundColor: "rgba(255, 255, 255, 0.1)",
+                    color: "#ffffff",
+                  }}
+                >
+                  <FarabiMarkIcon width={30} height={30} />
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <h2 className="font-editorial text-3xl sm:text-4xl font-bold tracking-wide text-white">
+                  FARABİ
+                </h2>
+                <p
+                  className="text-xs sm:text-sm font-medium tracking-wide"
+                  style={{ color: "rgba(255, 255, 255, 0.9)" }}
+                >
+                  Bilgiyle Geleceğe
+                </p>
+              </div>
+
+              <div
+                className="mx-auto h-px w-20"
+                style={{ backgroundColor: "var(--farabi-gold)" }}
+                aria-hidden="true"
+              />
+
               <p
-                className="text-sm leading-relaxed break-words"
-                style={{ color: "var(--farabi-text-muted)" }}
+                className="text-xs leading-relaxed max-w-xs mx-auto"
+                style={{ color: "rgba(255, 255, 255, 0.88)" }}
               >
-                {spread.lead}
+                Okul Kütüphanesi Yönetim ve Öğrenci Okuma Platformu
+              </p>
+
+              <p
+                className="font-editorial italic text-xs leading-relaxed pt-2 max-w-xs mx-auto"
+                style={{ color: "rgba(255, 255, 255, 0.82)" }}
+              >
+                “{dailyQuote.text}” — {dailyQuote.author}
               </p>
             </div>
 
-            <blockquote
-              className="rounded border-l-2 px-3.5 py-2.5 text-sm"
+            <div className="flex flex-col items-center gap-2.5">
+              <button
+                type="button"
+                data-testid="welcome-book-open-btn"
+                onClick={() => setIsOpen(true)}
+                className="w-full sm:w-auto rounded-md px-6 py-2.5 text-sm font-bold cursor-pointer min-h-[42px] border"
+                style={{
+                  backgroundColor: "#fffdf8",
+                  borderColor: "#fffdf8",
+                  color: "#1f1c18",
+                }}
+              >
+                Kitabı Aç →
+              </button>
+              <span
+                className="text-[11px]"
+                style={{ color: "rgba(255, 255, 255, 0.78)" }}
+              >
+                4 bölüm · Farabi Anadolu Lisesi, Düzce
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Open 2-page book spread */
+        <div
+          data-testid="welcome-book-spread"
+          className="farabi-book-transition space-y-3"
+        >
+          {/* Chapter tabs + close control */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Kitap bölümleri"
+              className="flex flex-wrap gap-1.5"
+            >
+              {WELCOME_SPREADS.map((item, idx) => {
+                const isSelected = idx === activeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    id={`welcome-tab-${item.id}`}
+                    aria-selected={isSelected}
+                    aria-controls={`welcome-panel-${item.id}`}
+                    data-testid={`welcome-book-tab-${idx + 1}`}
+                    onClick={() => setActiveIndex(idx)}
+                    className="rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+                    style={
+                      isSelected
+                        ? {
+                            backgroundColor: "var(--farabi-primary)",
+                            borderColor: "var(--farabi-primary)",
+                            color: "var(--farabi-on-primary)",
+                          }
+                        : {
+                            backgroundColor: "var(--farabi-surface)",
+                            borderColor: "var(--farabi-border)",
+                            color: "var(--farabi-text-muted)",
+                          }
+                    }
+                  >
+                    {item.tabLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              data-testid="welcome-book-close-btn"
+              onClick={() => setIsOpen(false)}
+              className="rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
               style={{
-                backgroundColor: "var(--farabi-surface-subtle)",
-                borderLeftColor: "var(--farabi-gold)",
+                backgroundColor: "var(--farabi-surface)",
+                borderColor: "var(--farabi-border-strong)",
                 color: "var(--farabi-text)",
               }}
             >
-              <p className="font-editorial italic leading-relaxed">
-                “{spread.quote}”
-              </p>
-              <footer
-                className="mt-1.5 text-[11px] font-semibold tracking-wide"
-                style={{ color: "var(--farabi-text-muted)" }}
-              >
-                — {spread.quoteSource}
-              </footer>
-            </blockquote>
+              Kitabı Kapat
+            </button>
           </div>
 
-          {/* Right page — Structured highlights */}
-          <div className="p-5 sm:p-6 md:pl-8 flex flex-col justify-between gap-4 min-w-0">
-            <div className="space-y-3 min-w-0">
-              <h3
-                className="text-xs font-bold uppercase tracking-wider pb-2 border-b"
-                style={{
-                  color: "var(--farabi-primary-text)",
-                  borderColor: "var(--farabi-border)",
-                }}
-              >
-                {spread.highlightsTitle}
-              </h3>
+          {/* Tactile open-book spread frame */}
+          <div
+            role="tabpanel"
+            id={`welcome-panel-${spread.id}`}
+            aria-labelledby={`welcome-tab-${spread.id}`}
+            className="farabi-book-frame rounded-lg overflow-hidden"
+          >
+            {/* Bookmark ribbon anchored cleanly to top-center spine edge (never overlaps page text) */}
+            <svg
+              width="14"
+              height="24"
+              viewBox="0 0 14 24"
+              fill="none"
+              aria-hidden="true"
+              className="hidden md:block absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none z-10"
+            >
+              <path d="M0 0h14v24l-7-5-7 5V0z" fill="var(--farabi-gold)" />
+            </svg>
 
-              <ul className="space-y-3">
-                {spread.highlights.map((item, idx) => (
-                  <li key={item.label} className="flex items-start gap-2.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-[11px] font-bold tabular-nums"
-                      style={{
-                        backgroundColor: "var(--farabi-gold-soft)",
-                        color: "var(--farabi-gold-text)",
-                      }}
-                    >
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className="text-xs font-bold leading-snug"
-                        style={{ color: "var(--farabi-text)" }}
-                      >
-                        {item.label}
-                      </p>
-                      <p
-                        className="text-xs leading-relaxed mt-0.5 break-words"
-                        style={{ color: "var(--farabi-text-muted)" }}
-                      >
-                        {item.detail}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <p
-              className="text-[11px] pt-2.5 border-t font-medium"
+            {/* Running folio header */}
+            <div
+              className="px-4 sm:px-6 py-2.5 border-b flex items-center justify-between gap-3 text-[11px]"
               style={{
+                backgroundColor: "var(--farabi-surface-subtle)",
                 borderColor: "var(--farabi-border)",
                 color: "var(--farabi-text-muted)",
               }}
             >
-              {spread.footnote}
-            </p>
+              <span className="inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase truncate">
+                <FarabiMarkIcon width={14} height={14} />
+                <span>
+                  {spread.chapterCode} • {spread.kicker}
+                </span>
+              </span>
+              <span
+                data-testid="welcome-book-page-indicator"
+                className="font-mono font-bold tabular-nums shrink-0 whitespace-nowrap"
+                style={{ color: "var(--farabi-text)" }}
+              >
+                Sayfa {activeIndex + 1} / {totalPages}
+              </span>
+            </div>
+
+            {/* Two-page academic spread */}
+            <div className="relative grid grid-cols-1 md:grid-cols-2 min-w-0">
+              {/* Center gutter crease on md+ */}
+              <div
+                aria-hidden="true"
+                className="farabi-book-gutter hidden md:block pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-8"
+              />
+
+              {/* Left page — Editorial narrative & pull-quote */}
+              <div
+                className="p-5 sm:p-6 md:pr-8 flex flex-col justify-between gap-4 border-b md:border-b-0 min-w-0"
+                style={{ borderColor: "var(--farabi-border)" }}
+              >
+                <div className="space-y-3 min-w-0">
+                  <h2
+                    className="font-editorial text-xl sm:text-[22px] font-bold leading-snug break-words"
+                    style={{ color: "var(--farabi-text)" }}
+                  >
+                    {spread.title}
+                  </h2>
+                  <p
+                    className="text-sm leading-relaxed break-words"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    {spread.lead}
+                  </p>
+                </div>
+
+                <blockquote
+                  className="rounded border-l-2 px-3.5 py-2.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--farabi-surface-subtle)",
+                    borderLeftColor: "var(--farabi-gold)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <p className="font-editorial italic leading-relaxed">
+                    “{spread.quote}”
+                  </p>
+                  <footer
+                    className="mt-1.5 text-[11px] font-semibold tracking-wide"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    — {spread.quoteSource}
+                  </footer>
+                </blockquote>
+              </div>
+
+              {/* Right page — Structured highlights */}
+              <div className="p-5 sm:p-6 md:pl-8 flex flex-col justify-between gap-4 min-w-0">
+                <div className="space-y-3 min-w-0">
+                  <h3
+                    className="text-xs font-bold uppercase tracking-wider pb-2 border-b"
+                    style={{
+                      color: "var(--farabi-primary-text)",
+                      borderColor: "var(--farabi-border)",
+                    }}
+                  >
+                    {spread.highlightsTitle}
+                  </h3>
+
+                  <ul className="space-y-3">
+                    {spread.highlights.map((item, idx) => (
+                      <li key={item.label} className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-[11px] font-bold tabular-nums"
+                          style={{
+                            backgroundColor: "var(--farabi-gold-soft)",
+                            color: "var(--farabi-gold-text)",
+                          }}
+                        >
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p
+                            className="text-xs font-bold leading-snug"
+                            style={{ color: "var(--farabi-text)" }}
+                          >
+                            {item.label}
+                          </p>
+                          <p
+                            className="text-xs leading-relaxed mt-0.5 break-words"
+                            style={{ color: "var(--farabi-text-muted)" }}
+                          >
+                            {item.detail}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <p
+                  className="text-[11px] pt-2.5 border-t font-medium"
+                  style={{
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text-muted)",
+                  }}
+                >
+                  {spread.footnote}
+                </p>
+              </div>
+            </div>
+
+            {/* Page turn footer controls */}
+            <div
+              className="px-4 sm:px-6 py-2.5 border-t flex items-center justify-between gap-3"
+              style={{
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={goPrev}
+                disabled={activeIndex === 0}
+                aria-label="Önceki sayfa"
+                data-testid="welcome-book-prev"
+                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[38px]"
+                style={{
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                ← Önceki
+              </button>
+
+              <span aria-hidden="true" className="flex items-center gap-1.5">
+                {WELCOME_SPREADS.map((item, idx) => (
+                  <span
+                    key={item.id}
+                    className="inline-block h-1.5 rounded-full"
+                    style={{
+                      width: idx === activeIndex ? "18px" : "6px",
+                      backgroundColor:
+                        idx === activeIndex
+                          ? "var(--farabi-gold)"
+                          : "var(--farabi-border-strong)",
+                    }}
+                  />
+                ))}
+              </span>
+
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={activeIndex === totalPages - 1}
+                aria-label="Sonraki sayfa"
+                data-testid="welcome-book-next"
+                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[38px]"
+                style={{
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                Sonraki →
+              </button>
+            </div>
           </div>
         </div>
-
-        {/* Page turn footer controls */}
-        <div
-          className="px-4 sm:px-6 py-2.5 border-t flex items-center justify-between gap-3"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-          }}
-        >
-          <button
-            type="button"
-            onClick={goPrev}
-            disabled={activeIndex === 0}
-            aria-label="Önceki sayfa"
-            data-testid="welcome-book-prev"
-            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[38px]"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
-          >
-            ← Önceki
-          </button>
-
-          <span
-            aria-hidden="true"
-            className="flex items-center gap-1.5"
-          >
-            {WELCOME_SPREADS.map((item, idx) => (
-              <span
-                key={item.id}
-                className="inline-block h-1.5 rounded-full"
-                style={{
-                  width: idx === activeIndex ? "18px" : "6px",
-                  backgroundColor:
-                    idx === activeIndex
-                      ? "var(--farabi-gold)"
-                      : "var(--farabi-border-strong)",
-                }}
-              />
-            ))}
-          </span>
-
-          <button
-            type="button"
-            onClick={goNext}
-            disabled={activeIndex === totalPages - 1}
-            aria-label="Sonraki sayfa"
-            data-testid="welcome-book-next"
-            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[38px]"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
-          >
-            Sonraki →
-          </button>
-        </div>
-      </div>
+      )}
     </section>
   );
 }

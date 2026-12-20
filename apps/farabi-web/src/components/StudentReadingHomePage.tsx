@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   type ReadingDashboardDto,
   type ReadingEntryDto,
@@ -6,6 +6,7 @@ import {
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { formatDateTr } from "../lib/date-format";
+import { getDailyLiteraryQuote } from "../lib/literary-quotes";
 import {
   createReadingEntry,
   createReadingJournal,
@@ -36,6 +37,7 @@ export default function StudentReadingHomePage({
   fullName,
   onNavigate,
 }: StudentReadingHomePageProps) {
+  const dailyQuote = useMemo(() => getDailyLiteraryQuote(), []);
   const [dashboard, setDashboard] = useState<ReadingDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -271,6 +273,28 @@ export default function StudentReadingHomePage({
           </button>
         </div>
       </div>
+
+      {/* Offline Daily Literary Quote */}
+      <blockquote
+        data-testid="daily-literary-quote"
+        className="rounded-r border-l-2 px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4"
+        style={{
+          backgroundColor: "var(--farabi-surface-subtle)",
+          borderLeftColor: "var(--farabi-primary)",
+          color: "var(--farabi-text)",
+        }}
+      >
+        <p className="font-editorial italic text-sm leading-relaxed">
+          “{dailyQuote.text}”
+        </p>
+        <footer
+          className="text-[11px] font-semibold shrink-0 whitespace-nowrap"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
+          — {dailyQuote.author}
+          {dailyQuote.work ? `, ${dailyQuote.work}` : ""}
+        </footer>
+      </blockquote>
 
       {errorMessage && (
         <div

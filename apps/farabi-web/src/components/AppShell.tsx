@@ -40,6 +40,7 @@ import {
 } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 import { StudentSummaryStrip } from "./StudentSummaryStrip";
+import { SchoolLogoBadge } from "./SchoolLogoBadge";
 
 const CatalogPage = lazy(() => import("./CatalogPage"));
 const CirculationDeskPage = lazy(() => import("./CirculationDeskPage"));
@@ -59,6 +60,7 @@ const UnitsPage = lazy(() => import("./UnitsPage"));
 interface AppShellProps {
   user: AuthUser;
   onLogout: () => Promise<void>;
+  onSchoolLogoUpdated?: (dataUrl: string | null) => void;
 }
 
 const DESK_ROLES: ReadonlySet<UserRole> = new Set([
@@ -209,7 +211,7 @@ function formatTurkishToday(): string {
   }).format(new Date());
 }
 
-export function AppShell({ user, onLogout }: AppShellProps) {
+export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps) {
   const isDesktop = useIsDesktop();
   const isLibrarianMode = DESK_ROLES.has(user.role);
   const canMutateInventory = MUTATION_ROLES.has(user.role);
@@ -411,24 +413,31 @@ export function AppShell({ user, onLogout }: AppShellProps) {
           </div>
         </div>
 
-        <div className="mt-3 space-y-1">
-          <p
-            data-testid="shell-school-name"
-            className="text-xs font-semibold truncate"
-            style={{ color: "var(--farabi-text)" }}
-            title={user.schoolName}
-          >
-            {user.schoolName}
-          </p>
-          <span
-            className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-            style={{
-              backgroundColor: "var(--farabi-gold-soft)",
-              color: "var(--farabi-gold-text)",
-            }}
-          >
-            {user.schoolCode}
-          </span>
+        <div className="mt-3 flex items-center gap-2.5 min-w-0">
+          <SchoolLogoBadge
+            schoolName={user.schoolName}
+            logoDataUrl={user.schoolLogoDataUrl}
+            size="md"
+          />
+          <div className="min-w-0 space-y-0.5">
+            <p
+              data-testid="shell-school-name"
+              className="text-xs font-semibold truncate"
+              style={{ color: "var(--farabi-text)" }}
+              title={user.schoolName}
+            >
+              {user.schoolName}
+            </p>
+            <span
+              className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+              style={{
+                backgroundColor: "var(--farabi-gold-soft)",
+                color: "var(--farabi-gold-text)",
+              }}
+            >
+              {user.schoolCode}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -576,7 +585,13 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     }
 
     if (activeSection === "ops" && canMutateInventory) {
-      return <OpsSettingsPage userRole={user.role} />;
+      return (
+        <OpsSettingsPage
+          userRole={user.role}
+          schoolLogoDataUrl={user.schoolLogoDataUrl ?? null}
+          onSchoolLogoUpdated={onSchoolLogoUpdated}
+        />
+      );
     }
 
     if (activeSection === "reading-home" && isStudent) {
@@ -603,7 +618,9 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     }
 
     if (activeSection === "my-card" && isStudent) {
-      return <MyLibraryCardPage />;
+      return (
+        <MyLibraryCardPage schoolLogoDataUrl={user.schoolLogoDataUrl ?? null} />
+      );
     }
 
     return (

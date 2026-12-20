@@ -310,6 +310,8 @@ describe("reports-schemas", () => {
       "CLEARANCE_REPORT_EXPORTED",
       "SCHOOL_POLICY_UPDATED",
       "SCHOOL_BACKUP_EXPORTED",
+      "SCHOOL_LOGO_UPDATED",
+      "SCHOOL_LOGO_REMOVED",
     ] as const;
 
     for (const action of requiredActions) {
@@ -318,5 +320,11 @@ describe("reports-schemas", () => {
       expect(label).not.toBe(action);
     }
     expect(AUDIT_ACTION_LABELS_TR.AUTH_LOGIN).toBe("Oturum Açıldı");
+    expect(AUDIT_ACTION_LABELS_TR.SCHOOL_LOGO_UPDATED).toBe(
+      "Okul Logosu Güncellendi",
+    );
+    expect(AUDIT_ACTION_LABELS_TR.SCHOOL_LOGO_REMOVED).toBe(
+      "Okul Logosu Kaldırıldı",
+    );
   });
 });

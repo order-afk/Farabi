@@ -32,6 +32,10 @@ async function setTheme(page: Page, target: "light" | "dark") {
     const toggle = page.getByTestId("theme-toggle").first();
     if (await toggle.isVisible()) {
       await toggle.click();
+      await page
+        .getByTestId(target === "dark" ? "surface-night" : "surface-paper")
+        .click();
+      await page.keyboard.press("Escape");
     }
   }
 }

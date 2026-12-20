@@ -69,6 +69,7 @@ export const schools = pgTable("schools", {
     .default(MEB_DEFAULT_SETTINGS),
   assetSequence: integer("asset_sequence").notNull().default(0),
   socialFeedEnabled: boolean("social_feed_enabled").notNull().default(true),
+  logoDataUrl: text("logo_data_url"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
