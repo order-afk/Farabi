@@ -23,9 +23,9 @@ test.describe("FARABİ v2.1-b: Book Covers, Monthly Readers PDF & Copy Donation 
 
     // 1. Open catalog -> first material detail
     await page.getByTestId("nav-catalog").click();
-    const firstRow = page.getByTestId("catalog-table").locator("tbody tr").first();
-    await expect(firstRow).toBeVisible();
-    await firstRow.click();
+    const firstDetailBtn = page.getByTestId("material-detail-button").first();
+    await expect(firstDetailBtn).toBeVisible();
+    await firstDetailBtn.click();
     await expect(page.getByTestId("material-detail-title")).toBeVisible();
 
     // Check overflow on desktop MaterialDetailPage
@@ -36,11 +36,13 @@ test.describe("FARABİ v2.1-b: Book Covers, Monthly Readers PDF & Copy Donation 
 
     // Check overflow on mobile MaterialDetailPage
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId("mobile-menu-button")).toBeVisible();
     const mobileDetailOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(mobileDetailOverflow).toBe(false);
     await page.setViewportSize({ width: 1366, height: 768 });
+    await expect(page.getByTestId("nav-catalog")).toBeVisible();
 
     try {
       // Upload valid tiny PNG cover
@@ -51,8 +53,8 @@ test.describe("FARABİ v2.1-b: Book Covers, Monthly Readers PDF & Copy Donation 
       });
       await expect(page.getByTestId("book-cover-image")).toBeVisible();
 
-      // Add a manual copy with donorNote
-      const assetCode = `DON-${Date.now().toString().slice(-6)}`;
+      // Add a manual copy with donorNote (retry-safe unique barcode)
+      const assetCode = `DON-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000)}`;
       await page.getByTestId("copy-asset-input").fill(assetCode);
       await page
         .getByTestId("copy-donor-note-input")
@@ -63,6 +65,7 @@ test.describe("FARABİ v2.1-b: Book Covers, Monthly Readers PDF & Copy Donation 
       const removeBtn = page.getByTestId("material-cover-remove-button");
       if (await removeBtn.isVisible().catch(() => false)) {
         await removeBtn.click();
+        await expect(removeBtn).toBeHidden();
       }
     }
 

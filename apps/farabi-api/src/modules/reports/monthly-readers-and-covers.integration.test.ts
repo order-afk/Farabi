@@ -13,12 +13,15 @@ import {
   libraryUnits,
   loans,
   memberships,
+  refreshTokens,
   schoolMaterials,
   schools,
   students,
   users,
 } from "../../db/index";
 
+const TEST_ACCESS_SECRET = "test-jwt-access-secret-minimum-32-characters!!";
+const TEST_REFRESH_SECRET = "test-jwt-refresh-secret-minimum-32-characters!!";
 const TEST_PASSWORD = "SyntheticTestPassword2026!";
 
 // Minimal valid 1x1 PNG (68 bytes)
@@ -65,11 +68,19 @@ describe("v2.1-b: Tenant-scoped Book Covers, Copy Donor Attribution & Monthly Re
 
   beforeAll(async () => {
     if (!hasDb) return;
-    const config = loadConfig();
-    const client = createDbClient(config.databaseUrl);
+    const databaseUrl = process.env.DATABASE_URL!.trim();
+    const config = loadConfig({
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      JWT_ACCESS_SECRET: TEST_ACCESS_SECRET,
+      JWT_REFRESH_SECRET: TEST_REFRESH_SECRET,
+      CORS_ORIGINS: "http://localhost:5173",
+      API_PORT: "3000",
+    });
+    const client = createDbClient(databaseUrl);
     db = client.db;
     pool = client.pool;
-    app = await buildApp({ config, db, pool, logger: false });
+    app = await buildApp({ config, db });
     await app.ready();
 
     const passwordHash = await argon2.hash(TEST_PASSWORD, {
@@ -287,6 +298,9 @@ describe("v2.1-b: Tenant-scoped Book Covers, Copy Donor Attribution & Monthly Re
         .delete(libraryUnits)
         .where(inArray(libraryUnits.schoolId, createdSchoolIds));
       await db.delete(students).where(inArray(students.schoolId, createdSchoolIds));
+      await db
+        .delete(refreshTokens)
+        .where(inArray(refreshTokens.schoolId, createdSchoolIds));
       await db
         .delete(memberships)
         .where(inArray(memberships.schoolId, createdSchoolIds));
