@@ -104,7 +104,9 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
     try {
       await kioskCheckbox.uncheck();
       await page.getByTestId("policy-save-btn").click();
-      await expect(page.getByText("güncellendi")).toBeVisible();
+      await expect(page.getByTestId("ops-settings-page")).toContainText(
+        "Kütüphane dolaşım politikası güncellendi.",
+      );
 
       await page.goto(`/?kiosk=${SCHOOL_CODE}`);
       await expect(page.getByTestId("kiosk-disabled-notice")).toBeVisible();
@@ -121,7 +123,9 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
       if (!(await cb.isChecked())) {
         await cb.check();
         await page.getByTestId("policy-save-btn").click();
-        await expect(page.getByText("güncellendi")).toBeVisible();
+        await expect(page.getByTestId("ops-settings-page")).toContainText(
+          "Kütüphane dolaşım politikası güncellendi.",
+        );
       }
     }
   });
