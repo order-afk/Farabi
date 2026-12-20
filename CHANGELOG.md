@@ -5,6 +5,19 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-20
+
+Modern Academic Library UI/UX overhaul across the staff shell, librarian screens, and student experience.
+
+### Changed
+
+- **Modern Academic Library Design System & AppShell (PR #28):** Warm Ivory default light theme & Reading Room Anthracite dark theme with WCAG AA contrast, zero-CDN `tabular-nums` typography, zero-dependency inline monochrome SVG icon set (`Icons.tsx`), full-height `240px` grouped staff sidebar (`Günlük İşlem`, `Koleksiyon`, `Yönetim`), top-bar global `BarcodeLookupBar` with anchored result popover, single-row mobile header with `Hesap` menu, and refreshed `LoginPage` (preserving `v1.0.1` `.barcode-light-lock` protection and zero legacy-PC CSS violations).
+- **Librarian Screens Overhaul & Complete Turkish Audit Labels (PR #29):** State-driven 2-step Circulation Desk with Selected Student Banner and non-truncating camera inputs, compact single-row Students table with viewport-clamped `İşlemler` (`⋯`) menu, zero-network typographic Dewey spine badges (`000`–`900`) in Catalog, empty states with **Dolaşım Masasına Git** CTA in Loans/Reservations, 3-tab Reports (`Genel Bakış`, `Gecikmeler`, `Dönem Sonu İlişik Kesme`), 2-column Settings & Backup layout, and 100% Turkish mapping for all emitted `audit_logs` action keys (including `AUTH_LOGIN`).
+
+### Added
+
+- **Editorial Student Experience & Visual QA Suite (PR #30):** Lightweight **Kişisel Kitaplık Özeti** strip, Dewey-spine discovery card grid and type filter pills, `O(1)` due-date countdown/overdue pills (`Bugün son gün`, `X gün kaldı`, `Gecikti`), physical-ratio Digital Library Card with Academic Navy editorial header and preserved `#FFFFFF` Code 128 quiet zone in both normal view and **Okutma Modu**, `>= 56px` safe-area mobile bottom navigation, and expanded Playwright visual/overflow regression suite at `1366×768` and `375×812` in both themes.
+
 ## [1.1.0] - 2026-12-20
 
 Phase 4 school automation & LAN TLS release.
