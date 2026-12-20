@@ -47,6 +47,7 @@ function formatIsoDate(date: Date): string {
 export function resolveMergedSchoolPolicy(
   rawSettings: unknown,
   socialFeedEnabled = true,
+  kioskEnabled = true,
 ): SchoolPolicy {
   const raw =
     typeof rawSettings === "object" && rawSettings !== null
@@ -90,6 +91,7 @@ export function resolveMergedSchoolPolicy(
     reservationHoldHours,
     blockCheckoutWhenOverdue,
     socialFeedEnabled,
+    kioskEnabled,
   };
 }
 
@@ -100,6 +102,7 @@ const POLICY_FIELD_LABELS_TR: Readonly<Record<string, string>> = {
   reservationHoldHours: "rezervasyon bekletme",
   blockCheckoutWhenOverdue: "gecikme engeli",
   socialFeedEnabled: "öğrenci okuma akışı",
+  kioskEnabled: "kiosk raf bulucu",
 };
 
 function buildSafeAuditSummary(
@@ -223,6 +226,7 @@ export async function getSchoolPolicy(
       code: schools.code,
       settingsJson: schools.settingsJson,
       socialFeedEnabled: schools.socialFeedEnabled,
+      kioskEnabled: schools.kioskEnabled,
       updatedAt: schools.updatedAt,
     })
     .from(schools)
@@ -240,6 +244,7 @@ export async function getSchoolPolicy(
     policy: resolveMergedSchoolPolicy(
       school.settingsJson,
       school.socialFeedEnabled,
+      school.kioskEnabled,
     ),
     updatedAt: school.updatedAt.toISOString(),
   };
@@ -258,6 +263,7 @@ export async function updateSchoolPolicy(
         code: schools.code,
         settingsJson: schools.settingsJson,
         socialFeedEnabled: schools.socialFeedEnabled,
+        kioskEnabled: schools.kioskEnabled,
       })
       .from(schools)
       .where(eq(schools.id, auth.schoolId))
@@ -276,6 +282,7 @@ export async function updateSchoolPolicy(
     const currentPolicy = resolveMergedSchoolPolicy(
       existingSettings,
       school.socialFeedEnabled,
+      school.kioskEnabled,
     );
     const nextPolicy = schoolPolicySchema.parse({
       ...currentPolicy,
@@ -297,6 +304,7 @@ export async function updateSchoolPolicy(
       .set({
         settingsJson: nextSettingsJson,
         socialFeedEnabled: nextPolicy.socialFeedEnabled,
+        kioskEnabled: nextPolicy.kioskEnabled,
         updatedAt: now,
       })
       .where(eq(schools.id, auth.schoolId))

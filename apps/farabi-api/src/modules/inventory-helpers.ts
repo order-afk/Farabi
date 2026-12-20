@@ -1,12 +1,17 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { CopyDetailDto, MaterialSummaryDto } from "@farabi/shared";
+import type {
+  CopyDetailDto,
+  MaterialShelfSummaryItem,
+  MaterialSummaryDto,
+} from "@farabi/shared";
 import {
   auditLogs,
   catalogRecords,
   copies,
   libraryUnits,
   schoolMaterials,
+  shelfLocations,
   type FarabiDatabase,
 } from "../db/index";
 import { AppError } from "../errors";
@@ -121,6 +126,75 @@ export async function getCopyCountsByMaterialIds(
   return countsMap;
 }
 
+/**
+ * Aggregates physical shelf locations per material, strictly scoped to schoolId.
+ */
+export async function getShelfSummariesByMaterialIds(
+  db: DbOrTx,
+  schoolId: string,
+  schoolMaterialIds: readonly string[],
+): Promise<Map<string, MaterialShelfSummaryItem[]>> {
+  const map = new Map<string, MaterialShelfSummaryItem[]>();
+  if (schoolMaterialIds.length === 0) {
+    return map;
+  }
+
+  const rows = await db
+    .select({
+      schoolMaterialId: copies.schoolMaterialId,
+      code: shelfLocations.code,
+      label: shelfLocations.label,
+      unitName: libraryUnits.name,
+      sortOrder: shelfLocations.sortOrder,
+      totalCount: sql<number>`count(*)::int`,
+      availableCount: sql<number>`count(*) filter (where ${copies.loanStatus} = 'available')::int`,
+    })
+    .from(copies)
+    .innerJoin(
+      shelfLocations,
+      and(
+        eq(shelfLocations.id, copies.shelfLocationId),
+        eq(shelfLocations.schoolId, copies.schoolId),
+      ),
+    )
+    .innerJoin(
+      libraryUnits,
+      and(
+        eq(libraryUnits.id, shelfLocations.libraryUnitId),
+        eq(libraryUnits.schoolId, copies.schoolId),
+      ),
+    )
+    .where(
+      and(
+        eq(copies.schoolId, schoolId),
+        inArray(copies.schoolMaterialId, [...schoolMaterialIds]),
+        isNull(copies.deletedAt),
+      ),
+    )
+    .groupBy(
+      copies.schoolMaterialId,
+      shelfLocations.code,
+      shelfLocations.label,
+      libraryUnits.name,
+      shelfLocations.sortOrder,
+    )
+    .orderBy(shelfLocations.sortOrder, shelfLocations.code);
+
+  for (const row of rows) {
+    const existing = map.get(row.schoolMaterialId) ?? [];
+    existing.push({
+      code: row.code,
+      label: row.label ?? null,
+      unitName: row.unitName,
+      availableCount: Number(row.availableCount ?? 0),
+      totalCount: Number(row.totalCount ?? 0),
+    });
+    map.set(row.schoolMaterialId, existing);
+  }
+
+  return map;
+}
+
 export interface MaterialJoinedRow {
   schoolMaterialId: string;
   catalogRecordId: string;
@@ -142,6 +216,7 @@ export interface MaterialJoinedRow {
 export function mapMaterialSummaryDto(
   row: MaterialJoinedRow,
   counts?: CopyCounts,
+  shelfSummary?: MaterialShelfSummaryItem[],
 ): MaterialSummaryDto {
   return {
     schoolMaterialId: row.schoolMaterialId,
@@ -161,6 +236,7 @@ export function mapMaterialSummaryDto(
     totalCopies: counts?.totalCopies ?? 0,
     availableCopies: counts?.availableCopies ?? 0,
     loanedCopies: counts?.loanedCopies ?? 0,
+    ...(shelfSummary !== undefined ? { shelfSummary } : {}),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -170,6 +246,10 @@ export interface CopyJoinedRow {
   schoolMaterialId: string;
   unitId: string;
   unitName: string;
+  shelfLocationId: string | null;
+  shelfCode: string | null;
+  shelfLabel: string | null;
+  shelfUnitName: string | null;
   assetNumber: string;
   loanStatus: CopyDetailDto["loanStatus"];
   condition: CopyDetailDto["condition"];
@@ -191,6 +271,16 @@ export function mapCopyDetailDto(row: CopyJoinedRow): CopyDetailDto {
     schoolMaterialId: row.schoolMaterialId,
     unitId: row.unitId,
     unitName: row.unitName,
+    shelfLocationId: row.shelfLocationId ?? null,
+    shelfLocation:
+      row.shelfLocationId && row.shelfCode
+        ? {
+            id: row.shelfLocationId,
+            code: row.shelfCode,
+            label: row.shelfLabel ?? null,
+            unitName: row.shelfUnitName ?? row.unitName,
+          }
+        : null,
     assetNumber: row.assetNumber,
     loanStatus: row.loanStatus,
     condition: row.condition,
@@ -212,6 +302,10 @@ export const COPY_DETAIL_SELECT_FIELDS = {
   schoolMaterialId: copies.schoolMaterialId,
   unitId: copies.unitId,
   unitName: libraryUnits.name,
+  shelfLocationId: copies.shelfLocationId,
+  shelfCode: shelfLocations.code,
+  shelfLabel: shelfLocations.label,
+  shelfUnitName: libraryUnits.name,
   assetNumber: copies.assetNumber,
   loanStatus: copies.loanStatus,
   condition: copies.condition,

@@ -7,14 +7,25 @@ import { ThemeToggle } from "./ThemeToggle";
 
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
+  onOpenKiosk?: (schoolCode: string) => void;
 }
 
-export function LoginPage({ onLoginSuccess }: LoginPageProps) {
+export function LoginPage({ onLoginSuccess, onOpenKiosk }: LoginPageProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [kioskSchoolCode, setKioskSchoolCode] = useState(() => {
+    try {
+      return (
+        window.localStorage.getItem("farabi_last_kiosk_school") ||
+        "DZC-FARABI-AL"
+      );
+    } catch {
+      return "DZC-FARABI-AL";
+    }
+  });
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -237,6 +248,54 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                 {submitting ? "Giriş Yapılıyor..." : "Giriş Yap"}
               </button>
             </form>
+
+            {onOpenKiosk && (
+              <div
+                className="mt-4 pt-4 border-t space-y-2 text-center"
+                style={{ borderColor: "var(--farabi-border)" }}
+              >
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={kioskSchoolCode}
+                    onChange={(e) =>
+                      setKioskSchoolCode(e.target.value.toUpperCase())
+                    }
+                    aria-label="Kiosk okul kodu"
+                    placeholder="DZC-FARABI-AL"
+                    data-testid="kiosk-school-code-input"
+                    className="w-36 rounded border px-2.5 py-2 text-xs font-mono uppercase shrink-0"
+                    style={{
+                      backgroundColor: "var(--farabi-bg)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    data-testid="open-kiosk-btn"
+                    onClick={() => {
+                      const code = kioskSchoolCode.trim() || "DZC-FARABI-AL";
+                      onOpenKiosk(code);
+                    }}
+                    className="flex-1 rounded border px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--farabi-bg)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
+                  >
+                    Teneffüs Raf Bulucu (Kiosk)
+                  </button>
+                </div>
+                <p
+                  className="text-[11px]"
+                  style={{ color: "var(--farabi-text-muted)" }}
+                >
+                  Giriş yapmadan kitap ve raf konumu arayın (KVKK güvenli).
+                </p>
+              </div>
+            )}
           </section>
         </div>
       </main>

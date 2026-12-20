@@ -8,6 +8,7 @@ import {
 import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
+  parseShelfQrPayload,
   type BarcodeLookupResponse,
 } from "@farabi/shared";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
@@ -31,12 +32,17 @@ export function BarcodeLookupBar({
   const [codeInput, setCodeInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<BarcodeLookupResponse | null>(null);
+  const [detectedShelf, setDetectedShelf] = useState<{
+    schoolCode: string | null;
+    shelfCode: string;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const inFlightRef = useRef(false);
 
   const clearLookup = useCallback(() => {
     setResult(null);
+    setDetectedShelf(null);
     setErrorMessage(null);
     setCodeInput("");
   }, []);
@@ -46,10 +52,18 @@ export function BarcodeLookupBar({
     if (!trimmed || inFlightRef.current) {
       return;
     }
+    const shelfQr = parseShelfQrPayload(trimmed);
+    if (shelfQr) {
+      setErrorMessage(null);
+      setResult(null);
+      setDetectedShelf(shelfQr);
+      return;
+    }
     inFlightRef.current = true;
     setLoading(true);
     setErrorMessage(null);
     setResult(null);
+    setDetectedShelf(null);
     try {
       const data = await lookupBarcode(trimmed);
       setResult(data);
@@ -108,6 +122,38 @@ export function BarcodeLookupBar({
   };
 
   const renderResultContent = () => {
+    if (detectedShelf) {
+      return (
+        <div
+          role="status"
+          data-testid="barcode-result"
+          className="rounded border p-3 text-sm space-y-1.5"
+          style={{
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-border)",
+            color: "var(--farabi-teal-text)",
+          }}
+        >
+          <p className="font-bold">
+            Fiziksel Raf QR Algılandı: {detectedShelf.shelfCode}
+          </p>
+          <p className="text-xs">
+            Bu etiket {detectedShelf.shelfCode} rafına aittir. Raf içeriğini
+            görmek için Teneffüs Raf Bulucu (Kiosk) ekranını açabilirsiniz.
+          </p>
+          {detectedShelf.schoolCode && (
+            <a
+              href={`/?kiosk=${encodeURIComponent(detectedShelf.schoolCode)}&shelf=${encodeURIComponent(detectedShelf.shelfCode)}`}
+              className="inline-block rounded px-2.5 py-1 text-xs font-bold underline"
+              style={{ color: "var(--farabi-teal-text)" }}
+            >
+              {detectedShelf.shelfCode} Rafını Kiosk&apos;ta Aç
+            </a>
+          )}
+        </div>
+      );
+    }
+
     if (errorMessage) {
       return (
         <div
@@ -156,7 +202,11 @@ export function BarcodeLookupBar({
                     style={{ color: "var(--farabi-text-muted)" }}
                   >
                     Demirbaş: {result.copy.assetNumber} • Birim:{" "}
-                    {result.copy.unitName} • Durum:{" "}
+                    {result.copy.unitName}
+                    {result.copy.shelfLocation
+                      ? ` • Raf: ${result.copy.shelfLocation.code}`
+                      : ""}{" "}
+                    • Durum:{" "}
                     {COPY_LOAN_STATUS_LABELS_TR[result.copy.loanStatus]} •
                     Kondisyon: {COPY_CONDITION_LABELS_TR[result.copy.condition]}
                   </p>

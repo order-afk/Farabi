@@ -69,6 +69,7 @@ export const schools = pgTable("schools", {
     .default(MEB_DEFAULT_SETTINGS),
   assetSequence: integer("asset_sequence").notNull().default(0),
   socialFeedEnabled: boolean("social_feed_enabled").notNull().default(true),
+  kioskEnabled: boolean("kiosk_enabled").notNull().default(true),
   logoDataUrl: text("logo_data_url"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -242,6 +243,42 @@ export const libraryUnits = pgTable(
   ],
 );
 
+// 7b. shelf_locations — D&R-style physical shelf grid codes (e.g. A1, B4, TARIH-1)
+export const shelfLocations = pgTable(
+  "shelf_locations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    libraryUnitId: uuid("library_unit_id")
+      .notNull()
+      .references(() => libraryUnits.id, { onDelete: "cascade" }),
+    code: varchar("code", { length: 24 }).notNull(),
+    label: varchar("label", { length: 120 }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("shelf_locations_school_unit_code_uidx").on(
+      t.schoolId,
+      t.libraryUnitId,
+      t.code,
+    ),
+    index("shelf_locations_school_active_sort_idx").on(
+      t.schoolId,
+      t.isActive,
+      t.sortOrder,
+    ),
+  ],
+);
+
 // 8. catalog_records — shared bibliographic metadata (isbn is NOT unique across editions)
 export const catalogRecords = pgTable(
   "catalog_records",
@@ -308,6 +345,10 @@ export const copies = pgTable(
       .references(() => schools.id, { onDelete: "restrict" }),
     schoolMaterialId: uuid("school_material_id").notNull(),
     unitId: uuid("unit_id").notNull(),
+    shelfLocationId: uuid("shelf_location_id").references(
+      () => shelfLocations.id,
+      { onDelete: "set null" },
+    ),
     assetNumber: text("asset_number").notNull(),
     loanStatus: copyLoanStatusEnum("loan_status").notNull().default("available"),
     condition: copyConditionEnum("condition").notNull().default("good"),
@@ -341,6 +382,7 @@ export const copies = pgTable(
       .on(t.schoolId, t.assetNumber)
       .where(sql`${t.deletedAt} IS NULL`),
     index("copies_school_material_idx").on(t.schoolId, t.schoolMaterialId),
+    index("copies_school_shelf_location_idx").on(t.schoolId, t.shelfLocationId),
   ],
 );
 

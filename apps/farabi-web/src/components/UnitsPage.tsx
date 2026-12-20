@@ -6,6 +6,7 @@ import {
   type LibraryUnitType,
 } from "@farabi/shared";
 import { createUnit, listUnits, updateUnit } from "../lib/inventory-client";
+import { ShelvesPanel } from "./ShelvesPanel";
 
 interface UnitsPageProps {
   canMutate: boolean;
@@ -258,6 +259,8 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
           </tbody>
         </table>
       </div>
+
+      <ShelvesPanel units={units} canMutate={canMutate} />
     </section>
   );
 }

@@ -8,6 +8,7 @@ import {
   type LibraryUnitDto,
   type MaterialDetailDto,
   type ReadingShelf,
+  type ShelfLocationDto,
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { createReservation } from "../lib/circulation-client";
@@ -19,7 +20,9 @@ import {
   deleteMaterialCover,
   fetchMaterialCoverByIsbn,
   getMaterialDetail,
+  listShelves,
   listUnits,
+  updateCopy,
   uploadMaterialCover,
 } from "../lib/inventory-client";
 import {
@@ -49,6 +52,7 @@ export default function MaterialDetailPage({
 }: MaterialDetailPageProps) {
   const [material, setMaterial] = useState<MaterialDetailDto | null>(null);
   const [units, setUnits] = useState<LibraryUnitDto[]>([]);
+  const [shelves, setShelves] = useState<ShelfLocationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -60,6 +64,7 @@ export default function MaterialDetailPage({
 
   // Add Copy form state
   const [selectedUnitId, setSelectedUnitId] = useState("");
+  const [selectedShelfId, setSelectedShelfId] = useState("");
   const [assetNumberInput, setAssetNumberInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
   const [donorNoteInput, setDonorNoteInput] = useState("");
@@ -89,9 +94,13 @@ export default function MaterialDetailPage({
       }
 
       if (canMutate) {
-        const unitsResp = await listUnits();
+        const [unitsResp, shelvesResp] = await Promise.all([
+          listUnits(),
+          listShelves({ includeInactive: false }),
+        ]);
         const activeUnits = unitsResp.items.filter((u) => u.isActive);
         setUnits(activeUnits);
+        setShelves(shelvesResp.items);
         setSelectedUnitId((current) =>
           current && activeUnits.some((u) => u.id === current)
             ? current
@@ -123,11 +132,13 @@ export default function MaterialDetailPage({
       await createCopy({
         schoolMaterialId,
         unitId: selectedUnitId,
+        shelfLocationId: selectedShelfId || null,
         assetNumber: assetNumberInput.trim() || undefined,
         notes: notesInput.trim() || undefined,
         donorNote: donorNoteInput.trim() || undefined,
       });
       setAssetNumberInput("");
+      setSelectedShelfId("");
       setNotesInput("");
       setDonorNoteInput("");
       await loadData();
@@ -137,6 +148,21 @@ export default function MaterialDetailPage({
       );
     } finally {
       setSubmittingCopy(false);
+    }
+  };
+
+  const handleCopyShelfChange = async (
+    copyId: string,
+    shelfLocationId: string,
+  ) => {
+    setActionError(null);
+    try {
+      await updateCopy(copyId, { shelfLocationId: shelfLocationId || null });
+      await loadData();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Raf konumu güncellenemedi.",
+      );
     }
   };
 
@@ -683,7 +709,10 @@ export default function MaterialDetailPage({
                   <select
                     required
                     value={selectedUnitId}
-                    onChange={(e) => setSelectedUnitId(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedUnitId(e.target.value);
+                      setSelectedShelfId("");
+                    }}
                     data-testid="copy-unit-select"
                     className="w-full rounded border px-3 py-1.5 text-sm"
                     style={{
@@ -697,6 +726,33 @@ export default function MaterialDetailPage({
                         {u.name}
                       </option>
                     ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Raf Konumu (Opsiyonel)
+                  </label>
+                  <select
+                    value={selectedShelfId}
+                    onChange={(e) => setSelectedShelfId(e.target.value)}
+                    data-testid="copy-shelf-select"
+                    className="w-full rounded border px-3 py-1.5 text-sm"
+                    style={{
+                      backgroundColor: "var(--surface-card)",
+                      borderColor: "var(--border-default)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    <option value="">Raf atanmadı</option>
+                    {shelves
+                      .filter((s) => !selectedUnitId || s.libraryUnitId === selectedUnitId)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.code}
+                          {s.label ? ` — ${s.label}` : ""}
+                        </option>
+                      ))}
                   </select>
                 </div>
 
@@ -833,7 +889,51 @@ export default function MaterialDetailPage({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2">{copy.unitName}</td>
+                      <td className="px-3 py-2">
+                        <div>{copy.unitName}</div>
+                        {copy.shelfLocation && (
+                          <span
+                            data-testid="copy-shelf-badge"
+                            className="inline-block mt-0.5 rounded px-1.5 py-0.5 text-[11px] font-bold font-mono"
+                            style={{
+                              backgroundColor: "var(--farabi-teal-soft)",
+                              color: "var(--farabi-teal-text)",
+                            }}
+                          >
+                            Raf: {copy.shelfLocation.code}
+                          </span>
+                        )}
+                        {canMutate && shelves.length > 0 && (
+                          <div className="mt-1">
+                            <select
+                              aria-label={`${copy.assetNumber} raf konumu`}
+                              value={copy.shelfLocationId ?? ""}
+                              onChange={(e) =>
+                                void handleCopyShelfChange(
+                                  copy.id,
+                                  e.target.value,
+                                )
+                              }
+                              className="rounded border px-1.5 py-0.5 text-[11px]"
+                              style={{
+                                backgroundColor: "var(--surface-card)",
+                                borderColor: "var(--border-default)",
+                                color: "var(--text-primary)",
+                              }}
+                            >
+                              <option value="">Rafsız</option>
+                              {shelves
+                                .filter((s) => s.libraryUnitId === copy.unitId)
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.code}
+                                    {s.label ? ` (${s.label})` : ""}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         {COPY_LOAN_STATUS_LABELS_TR[copy.loanStatus]}
                       </td>

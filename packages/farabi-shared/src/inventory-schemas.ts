@@ -11,6 +11,10 @@ import {
   type MaterialType,
 } from "./constants";
 import { paginationQuerySchema } from "./schemas";
+import {
+  copyShelfLocationRefSchema,
+  materialShelfSummaryItemSchema,
+} from "./shelf-kiosk-schemas";
 
 const MAX_PUBLICATION_YEAR = new Date().getFullYear() + 1;
 
@@ -429,6 +433,7 @@ export const materialSummaryDtoSchema = z.object({
   totalCopies: z.number().int().min(0),
   availableCopies: z.number().int().min(0),
   loanedCopies: z.number().int().min(0),
+  shelfSummary: z.array(materialShelfSummaryItemSchema).optional(),
   createdAt: z.string(),
 });
 
@@ -509,6 +514,11 @@ export const createCopySchema = z.object({
   unitId: z
     .string({ error: "Kütüphane birimi zorunludur." })
     .uuid("Geçersiz kütüphane birimi kimliği."),
+  shelfLocationId: z
+    .string({ error: "Raf konumu geçerli bir kimlik olmalıdır." })
+    .uuid("Geçersiz raf konumu kimliği.")
+    .nullable()
+    .optional(),
   assetNumber: z
     .string({ error: "Demirbaş numarası metin olmalıdır." })
     .optional()
@@ -555,6 +565,11 @@ export const updateCopySchema = z
       .string({ error: "Kütüphane birimi metin olmalıdır." })
       .uuid("Geçersiz kütüphane birimi kimliği.")
       .optional(),
+    shelfLocationId: z
+      .string({ error: "Raf konumu geçerli bir kimlik olmalıdır." })
+      .uuid("Geçersiz raf konumu kimliği.")
+      .nullable()
+      .optional(),
     loanStatus: z
       .enum(COPY_LOAN_STATUSES, { error: "Geçersiz ödünç durumu." })
       .optional(),
@@ -586,6 +601,8 @@ export const copyDetailDtoSchema = z.object({
   schoolMaterialId: z.string().uuid(),
   unitId: z.string().uuid(),
   unitName: z.string(),
+  shelfLocationId: z.string().uuid().nullable().optional(),
+  shelfLocation: copyShelfLocationRefSchema.nullable().optional(),
   assetNumber: z.string(),
   loanStatus: z.enum(COPY_LOAN_STATUSES),
   condition: z.enum(COPY_CONDITIONS),

@@ -25,6 +25,8 @@ import { registerBarcodeRoutes } from "./modules/barcode/routes";
 import { registerCatalogRoutes } from "./modules/catalog/routes";
 import { registerCirculationRoutes } from "./modules/circulation/routes";
 import { registerCopyRoutes } from "./modules/copies/routes";
+import { registerShelfRoutes } from "./modules/inventory/shelves-routes";
+import { registerKioskRoutes } from "./modules/kiosk/routes";
 import { registerLabelRoutes } from "./modules/labels/routes";
 import { registerMebTransferRoutes } from "./modules/meb-transfer/routes";
 import { registerOpsRoutes } from "./modules/ops/routes";
@@ -196,6 +198,8 @@ export async function buildApp(
   await registerReportsRoutes(app, { db, guards });
   await registerReadingRoutes(app, { db, guards });
   await registerOpsRoutes(app, { db, guards });
+  await registerShelfRoutes(app, { db, guards });
+  await registerKioskRoutes(app, { db });
 
   app.get(
     "/api/v1/admin/ping",

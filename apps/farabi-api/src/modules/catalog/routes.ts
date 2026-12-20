@@ -15,6 +15,7 @@ import {
   copies,
   libraryUnits,
   schoolMaterials,
+  shelfLocations,
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
@@ -25,6 +26,7 @@ import {
   MATERIAL_SUMMARY_SELECT_FIELDS,
   escapeIlikePattern,
   getCopyCountsByMaterialIds,
+  getShelfSummariesByMaterialIds,
   mapCopyDetailDto,
   mapMaterialSummaryDto,
   parseUuidParam,
@@ -118,15 +120,19 @@ export async function registerCatalogRoutes(
         .limit(query.limit)
         .offset(offset);
 
-      const countsMap = await getCopyCountsByMaterialIds(
-        db,
-        schoolId,
-        rows.map((r) => r.schoolMaterialId),
-      );
+      const materialIds = rows.map((r) => r.schoolMaterialId);
+      const [countsMap, shelfMap] = await Promise.all([
+        getCopyCountsByMaterialIds(db, schoolId, materialIds),
+        getShelfSummariesByMaterialIds(db, schoolId, materialIds),
+      ]);
 
       return reply.code(200).send({
         items: rows.map((row) =>
-          mapMaterialSummaryDto(row, countsMap.get(row.schoolMaterialId)),
+          mapMaterialSummaryDto(
+            row,
+            countsMap.get(row.schoolMaterialId),
+            shelfMap.get(row.schoolMaterialId) ?? [],
+          ),
         ),
         meta: {
           page: query.page,
@@ -167,12 +173,14 @@ export async function registerCatalogRoutes(
         throw new AppError(404, "MATERIAL_NOT_FOUND", "Materyal bulunamadı.");
       }
 
-      const countsMap = await getCopyCountsByMaterialIds(db, schoolId, [
-        row.schoolMaterialId,
+      const [countsMap, shelfMap] = await Promise.all([
+        getCopyCountsByMaterialIds(db, schoolId, [row.schoolMaterialId]),
+        getShelfSummariesByMaterialIds(db, schoolId, [row.schoolMaterialId]),
       ]);
       const summary = mapMaterialSummaryDto(
         row,
         countsMap.get(row.schoolMaterialId),
+        shelfMap.get(row.schoolMaterialId) ?? [],
       );
 
       if (!DESK_ROLES.has(role)) {
@@ -199,6 +207,13 @@ export async function registerCatalogRoutes(
           and(
             eq(libraryUnits.id, copies.unitId),
             eq(libraryUnits.schoolId, copies.schoolId),
+          ),
+        )
+        .leftJoin(
+          shelfLocations,
+          and(
+            eq(shelfLocations.id, copies.shelfLocationId),
+            eq(shelfLocations.schoolId, copies.schoolId),
           ),
         )
         .where(
