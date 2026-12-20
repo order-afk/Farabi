@@ -13,6 +13,7 @@ import {
   libraryUnits,
   schoolMaterials,
   schools,
+  shelfLocations,
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
@@ -58,10 +59,52 @@ async function fetchCopyDetailById(
         eq(libraryUnits.schoolId, copies.schoolId),
       ),
     )
+    .leftJoin(
+      shelfLocations,
+      and(
+        eq(shelfLocations.id, copies.shelfLocationId),
+        eq(shelfLocations.schoolId, copies.schoolId),
+      ),
+    )
     .where(and(eq(copies.id, copyId), eq(copies.schoolId, schoolId)))
     .limit(1);
 
   return row ? mapCopyDetailDto(row) : null;
+}
+
+async function verifyShelfLocationForCopy(
+  tx: DbOrTx,
+  schoolId: string,
+  shelfLocationId: string,
+) {
+  const [shelf] = await tx
+    .select({
+      id: shelfLocations.id,
+      isActive: shelfLocations.isActive,
+    })
+    .from(shelfLocations)
+    .where(
+      and(
+        eq(shelfLocations.id, shelfLocationId),
+        eq(shelfLocations.schoolId, schoolId),
+      ),
+    )
+    .limit(1);
+
+  if (!shelf) {
+    throw new AppError(
+      404,
+      "SHELF_NOT_FOUND",
+      "Seçilen fiziksel raf okulunuzda bulunamadı.",
+    );
+  }
+  if (!shelf.isActive) {
+    throw new AppError(
+      422,
+      "SHELF_INACTIVE",
+      "Pasif durumdaki bir rafa nüsha atanamaz.",
+    );
+  }
 }
 
 export async function registerCopyRoutes(
@@ -162,6 +205,13 @@ export async function registerCopyRoutes(
             eq(libraryUnits.schoolId, copies.schoolId),
           ),
         )
+        .leftJoin(
+          shelfLocations,
+          and(
+            eq(shelfLocations.id, copies.shelfLocationId),
+            eq(shelfLocations.schoolId, copies.schoolId),
+          ),
+        )
         .where(whereClause)
         .orderBy(asc(copies.assetNumber))
         .limit(query.limit)
@@ -237,6 +287,10 @@ export async function registerCopyRoutes(
               "UNIT_INACTIVE",
               "Pasif durumdaki bir kütüphane birimine yeni nüsha eklenemez.",
             );
+          }
+
+          if (body.shelfLocationId) {
+            await verifyShelfLocationForCopy(tx, schoolId, body.shelfLocationId);
           }
 
           let resolvedAssetNumber = body.assetNumber;
@@ -328,6 +382,7 @@ export async function registerCopyRoutes(
               schoolId,
               schoolMaterialId: body.schoolMaterialId,
               unitId: body.unitId,
+              shelfLocationId: body.shelfLocationId ?? null,
               assetNumber: resolvedAssetNumber,
               loanStatus: "available",
               condition: "good",
@@ -463,10 +518,17 @@ export async function registerCopyRoutes(
           }
         }
 
+        if (body.shelfLocationId !== undefined && body.shelfLocationId !== null) {
+          await verifyShelfLocationForCopy(tx, schoolId, body.shelfLocationId);
+        }
+
         await tx
           .update(copies)
           .set({
             ...(body.unitId !== undefined ? { unitId: body.unitId } : {}),
+            ...(body.shelfLocationId !== undefined
+              ? { shelfLocationId: body.shelfLocationId }
+              : {}),
             ...(body.loanStatus !== undefined
               ? { loanStatus: body.loanStatus }
               : {}),

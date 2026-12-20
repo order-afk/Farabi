@@ -11,6 +11,7 @@ import {
   libraryCards,
   libraryUnits,
   schoolMaterials,
+  shelfLocations,
   students,
   type FarabiDatabase,
 } from "../../db/index";
@@ -130,6 +131,13 @@ export async function registerBarcodeRoutes(
             and(
               eq(libraryUnits.id, copies.unitId),
               eq(libraryUnits.schoolId, copies.schoolId),
+            ),
+          )
+          .leftJoin(
+            shelfLocations,
+            and(
+              eq(shelfLocations.id, copies.shelfLocationId),
+              eq(shelfLocations.schoolId, copies.schoolId),
             ),
           )
           .where(

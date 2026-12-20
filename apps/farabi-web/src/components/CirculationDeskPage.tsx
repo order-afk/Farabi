@@ -251,29 +251,33 @@ export default function CirculationDeskPage() {
           condition,
         });
         const conditionLabel = COPY_CONDITION_LABELS_TR[result.copy.condition];
+        const shelfLoc = result.copy.shelfLocation;
+        const shelfPromptText = shelfLoc
+          ? ` • Raf Yerleşimi: ${shelfLoc.unitName} · ${shelfLoc.code}${shelfLoc.label ? ` (${shelfLoc.label})` : ""}`
+          : "";
         setCopyInput("");
         if (result.promotedReservation) {
           setPromotedReservation(result.promotedReservation);
           setFeedback({
             tone: "warning",
-            message: `İade alındı: ${result.loan.materialTitle} (${result.copy.assetNumber}) • Kondisyon: ${conditionLabel}. Sıradaki öğrenci için rezerve edildi!`,
+            message: `İade alındı: ${result.loan.materialTitle} (${result.copy.assetNumber}) • Kondisyon: ${conditionLabel}. Sıradaki öğrenci için rezerve edildi!${shelfPromptText}`,
           });
           appendLog({
             type: "return",
             assetNumber: result.copy.assetNumber,
             title: result.loan.materialTitle,
-            detail: `Rezerve Edildi (${result.promotedReservation.studentFullName})`,
+            detail: `Rezerve Edildi (${result.promotedReservation.studentFullName})${shelfLoc ? ` • Raf: ${shelfLoc.code}` : ""}`,
           });
         } else {
           setFeedback({
             tone: "success",
-            message: `İade alındı: ${result.loan.materialTitle} (${result.copy.assetNumber}) • Kondisyon: ${conditionLabel}. Raf için müsait.`,
+            message: `İade alındı: ${result.loan.materialTitle} (${result.copy.assetNumber}) • Kondisyon: ${conditionLabel}. Raf için müsait.${shelfPromptText}`,
           });
           appendLog({
             type: "return",
             assetNumber: result.copy.assetNumber,
             title: result.loan.materialTitle,
-            detail: `Müsait • ${conditionLabel}`,
+            detail: `Müsait • ${conditionLabel}${shelfLoc ? ` • Raf: ${shelfLoc.code}` : ""}`,
           });
         }
       } catch (err) {

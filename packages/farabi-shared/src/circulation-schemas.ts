@@ -8,6 +8,7 @@ import {
 } from "./constants";
 import { paginatedMetaSchema } from "./inventory-schemas";
 import { paginationQuerySchema } from "./schemas";
+import { copyShelfLocationRefSchema } from "./shelf-kiosk-schemas";
 
 export const LOAN_LIST_STATUSES = [
   "active",
@@ -308,6 +309,7 @@ export const circulationCopySummaryDtoSchema = z.object({
   assetNumber: z.string(),
   loanStatus: z.enum(COPY_LOAN_STATUSES),
   condition: z.enum(COPY_CONDITIONS),
+  shelfLocation: copyShelfLocationRefSchema.nullable().optional(),
   updatedAt: z.string(),
 });
 

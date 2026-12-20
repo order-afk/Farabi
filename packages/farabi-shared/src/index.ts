@@ -12,4 +12,5 @@ export * from "./student-import-schemas";
 export * from "./reports-schemas";
 export * from "./reading-schemas";
 export * from "./author-similarity";
+export * from "./shelf-kiosk-schemas";
 

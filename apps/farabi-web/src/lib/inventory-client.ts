@@ -1,5 +1,6 @@
 import {
   barcodeLookupResponseSchema,
+  batchCreateShelvesResponseSchema,
   copyDetailDtoSchema,
   libraryUnitDtoSchema,
   libraryUnitsListResponseSchema,
@@ -8,11 +9,16 @@ import {
   materialSummaryDtoSchema,
   paginatedCatalogResponseSchema,
   paginatedCopiesResponseSchema,
+  shelfLocationDtoSchema,
+  shelfLocationsListResponseSchema,
   type BarcodeLookupResponse,
+  type BatchCreateShelvesGridInput,
+  type BatchCreateShelvesResponse,
   type CopyDetailDto,
   type CreateCopyInput,
   type CreateLibraryUnitInput,
   type CreateMaterialInput,
+  type CreateShelfLocationInput,
   type LibraryUnitDto,
   type LibraryUnitsListResponse,
   type MaterialCoverResponse,
@@ -20,9 +26,12 @@ import {
   type MaterialSummaryDto,
   type PaginatedCatalogResponse,
   type PaginatedCopiesResponse,
+  type ShelfLocationDto,
+  type ShelfLocationsListResponse,
   type UpdateCopyInput,
   type UpdateLibraryUnitInput,
   type UpdateMaterialInput,
+  type UpdateShelfLocationInput,
 } from "@farabi/shared";
 import {
   ApiClientError,
@@ -252,4 +261,91 @@ export function lookupBarcode(code: string): Promise<BarcodeLookupResponse> {
     barcodeLookupResponseSchema,
     "Barkod sorgulama başarısız oldu.",
   );
+}
+
+// ============================================================================
+// Physical Shelves (D&R Grid Coding & QR Stickers)
+// ============================================================================
+
+export function listShelves(params?: {
+  unitId?: string;
+  includeInactive?: boolean;
+}): Promise<ShelfLocationsListResponse> {
+  const qs = toQueryString({
+    unitId: params?.unitId,
+    includeInactive: params?.includeInactive ? "true" : undefined,
+  });
+  return requestJson(
+    `/api/v1/inventory/shelves${qs}`,
+    shelfLocationsListResponseSchema,
+    "Fiziksel raflar yüklenemedi.",
+  );
+}
+
+export function createShelf(
+  input: CreateShelfLocationInput,
+): Promise<ShelfLocationDto> {
+  return requestJson(
+    "/api/v1/inventory/shelves",
+    shelfLocationDtoSchema,
+    "Raf konumu oluşturulamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function batchCreateShelvesGrid(
+  input: BatchCreateShelvesGridInput,
+): Promise<BatchCreateShelvesResponse> {
+  return requestJson(
+    "/api/v1/inventory/shelves/batch-grid",
+    batchCreateShelvesResponseSchema,
+    "Toplu raf dizisi oluşturulamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateShelf(
+  id: string,
+  input: UpdateShelfLocationInput,
+): Promise<ShelfLocationDto> {
+  return requestJson(
+    `/api/v1/inventory/shelves/${encodeURIComponent(id)}`,
+    shelfLocationDtoSchema,
+    "Raf konumu güncellenemedi.",
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function downloadShelfStickersPdf(params?: {
+  unitId?: string;
+  baseUrl?: string;
+}): Promise<{ blob: Blob; filename: string }> {
+  const qs = toQueryString({
+    unitId: params?.unitId,
+    baseUrl: params?.baseUrl,
+  });
+  const res = await authorizedFetch(
+    `/api/v1/inventory/shelves/stickers-pdf${qs}`,
+    {
+      method: "GET",
+      headers: { Accept: "application/pdf" },
+    },
+  );
+  if (!res.ok) {
+    throw await extractError(res, "Raf QR etiket PDF dosyası üretilemedi.");
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const match = /filename="([^"]+)"/i.exec(disposition);
+  const filename = match?.[1] ?? "raf-qr-etiketleri.pdf";
+  return { blob, filename };
 }

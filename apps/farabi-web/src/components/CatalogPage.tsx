@@ -697,6 +697,17 @@ export default function CatalogPage({
                           >
                             Müsait: {item.availableCopies}/{item.totalCopies}
                           </span>
+                          {item.shelfSummary && item.shelfSummary.length > 0 && (
+                            <span
+                              className="inline-block rounded px-2 py-0.5 text-[11px] font-bold font-mono"
+                              style={{
+                                backgroundColor: "var(--farabi-surface-subtle)",
+                                color: "var(--farabi-text)",
+                              }}
+                            >
+                              Raf: {item.shelfSummary.map((s) => s.code).join(", ")}
+                            </span>
+                          )}
                           {!item.isLoanable && (
                             <span
                               className="text-[11px]"
@@ -857,6 +868,14 @@ export default function CatalogPage({
                         >
                           Müsait: {item.availableCopies}/{item.totalCopies}
                         </span>
+                        {item.shelfSummary && item.shelfSummary.length > 0 && (
+                          <span
+                            className="block text-[11px] font-bold font-mono mt-1"
+                            style={{ color: "var(--farabi-text-muted)" }}
+                          >
+                            Raf: {item.shelfSummary.map((s) => s.code).join(", ")}
+                          </span>
+                        )}
                         {!item.isLoanable && (
                           <span
                             className="block text-xs mt-1"

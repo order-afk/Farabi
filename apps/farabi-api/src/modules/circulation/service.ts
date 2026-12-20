@@ -38,11 +38,13 @@ import {
   catalogRecords,
   copies,
   libraryCards,
+  libraryUnits,
   loans,
   readingEntries,
   reservations,
   schoolMaterials,
   schools,
+  shelfLocations,
   students,
   type FarabiDatabase,
 } from "../../db/index";
@@ -1316,6 +1318,40 @@ export async function returnCopy(
           )
         : null;
 
+    let shelfLocation: ReturnResponse["copy"]["shelfLocation"] = null;
+    if (copy.shelfLocationId) {
+      const [shelfRow] = await tx
+        .select({
+          id: shelfLocations.id,
+          code: shelfLocations.code,
+          label: shelfLocations.label,
+          unitName: libraryUnits.name,
+        })
+        .from(shelfLocations)
+        .innerJoin(
+          libraryUnits,
+          and(
+            eq(libraryUnits.id, shelfLocations.libraryUnitId),
+            eq(libraryUnits.schoolId, shelfLocations.schoolId),
+          ),
+        )
+        .where(
+          and(
+            eq(shelfLocations.id, copy.shelfLocationId),
+            eq(shelfLocations.schoolId, actor.schoolId),
+          ),
+        )
+        .limit(1);
+      if (shelfRow) {
+        shelfLocation = {
+          id: shelfRow.id,
+          code: shelfRow.code,
+          label: shelfRow.label ?? null,
+          unitName: shelfRow.unitName,
+        };
+      }
+    }
+
     return {
       loan: loanDto,
       copy: {
@@ -1325,6 +1361,7 @@ export async function returnCopy(
         assetNumber: copy.assetNumber,
         loanStatus: nextLoanStatus,
         condition: effectiveCondition,
+        shelfLocation,
         updatedAt: now.toISOString(),
       },
       promotedReservation,

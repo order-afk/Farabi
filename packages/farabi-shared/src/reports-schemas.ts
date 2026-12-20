@@ -53,6 +53,7 @@ export const DEFAULT_SCHOOL_POLICY = {
   reservationHoldHours: 48,
   blockCheckoutWhenOverdue: true,
   socialFeedEnabled: true,
+  kioskEnabled: true,
 } as const;
 
 export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
@@ -78,6 +79,9 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   COPY_DELETED: "Nüsha Arşivleme",
   UNIT_CREATED: "Birim Ekleme",
   UNIT_UPDATED: "Birim Güncelleme",
+  SHELF_CREATED: "Fiziksel Raf Eklendi",
+  SHELF_BATCH_CREATED: "Toplu Raf Dizisi Oluşturuldu",
+  SHELF_STICKERS_PDF_GENERATED: "Raf QR Sticker PDF Üretildi",
   STUDENT_CREATED: "Öğrenci Kaydı",
   STUDENT_UPDATED: "Öğrenci Güncelleme",
   STUDENT_BULK_IMPORT: "Toplu Öğrenci İçe Aktarım",
@@ -212,6 +216,11 @@ export const schoolPolicySchema = z.object({
       error: "Öğrenci okuma akışı ayarı mantıksal değer olmalıdır.",
     })
     .default(true),
+  kioskEnabled: z
+    .boolean({
+      error: "Kiosk raf bulucu ayarı mantıksal değer olmalıdır.",
+    })
+    .default(true),
 });
 
 export type SchoolPolicy = z.infer<typeof schoolPolicySchema>;
@@ -220,6 +229,9 @@ export const updateSchoolPolicySchema = schoolPolicySchema
   .extend({
     socialFeedEnabled: z.boolean({
       error: "Öğrenci okuma akışı ayarı mantıksal değer olmalıdır.",
+    }),
+    kioskEnabled: z.boolean({
+      error: "Kiosk raf bulucu ayarı mantıksal değer olmalıdır.",
     }),
   })
   .partial()

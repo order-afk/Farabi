@@ -55,6 +55,7 @@ export default function OpsSettingsPage({
     reservationHoldHours: 48,
     blockCheckoutWhenOverdue: true,
     socialFeedEnabled: true,
+    kioskEnabled: true,
   });
   const [auditItems, setAuditItems] = useState<AuditFeedItemDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +109,7 @@ export default function OpsSettingsPage({
         reservationHoldHours: Number(policy.reservationHoldHours),
         blockCheckoutWhenOverdue: policy.blockCheckoutWhenOverdue,
         socialFeedEnabled: policy.socialFeedEnabled,
+        kioskEnabled: policy.kioskEnabled,
       });
       setPolicy(updated.policy);
       setNotice("Kütüphane dolaşım politikası güncellendi.");
@@ -538,6 +540,26 @@ export default function OpsSettingsPage({
                 <span>
                   Öğrenci okuma akışı ve arkadaş takibine izin ver (isteğe
                   bağlı, yorumsuz/mesajlaşmasız)
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  data-testid="policy-kiosk-enabled-checkbox"
+                  disabled={!isSchoolAdmin || loading || savingPolicy}
+                  checked={policy.kioskEnabled}
+                  onChange={(e) =>
+                    setPolicy((prev) => ({
+                      ...prev,
+                      kioskEnabled: e.target.checked,
+                    }))
+                  }
+                />
+                <span>
+                  Girişsiz Teneffüs Raf Bulucu (Kiosk) ekranına izin ver
+                  (yalnızca katalog &amp; raf bilgisi, sıfır öğrenci verisi)
                 </span>
               </label>
             </div>

@@ -36,6 +36,13 @@
       "when": 1797790479881,
       "tag": "0004_covers_and_donations",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797804076341,
+      "tag": "0005_physical_shelves_and_kiosk",
+      "breakpoints": true
     }
   ]
 }
