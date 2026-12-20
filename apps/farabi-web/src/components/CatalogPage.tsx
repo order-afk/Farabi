@@ -8,6 +8,7 @@ import {
 } from "@farabi/shared";
 import { createMaterial, searchCatalog } from "../lib/inventory-client";
 import { getDeweyBadgeInfo } from "../lib/dewey-badge";
+import { BookCover } from "./BookCover";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 import { CameraIcon, CatalogIcon, SearchIcon } from "./Icons";
 
@@ -567,13 +568,13 @@ export default function CatalogPage({
                 className="text-sm font-semibold"
                 style={{ color: "var(--farabi-text)" }}
               >
-                Arama kriterlerine uygun materyal bulunamadı.
+                Aradığın kitap şu an rafta görünmüyor.
               </p>
               <p
                 className="text-xs max-w-xs"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Farklı bir başlık, yazar adı veya Dewey kodu deneyebilirsiniz.
+                Farklı bir başlık, yazar ya da türle yeniden bakabilirsin.
               </p>
               {(appliedQuery || materialType) && (
                 <button
@@ -598,37 +599,29 @@ export default function CatalogPage({
           ) : (
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {items.map((item) => {
-                const dewey = getDeweyBadgeInfo(item.deweyCode);
                 const hasAvailable = item.availableCopies > 0;
-                const spineColorClass = dewey.className.replace(
-                  "dewey-badge ",
-                  "",
-                );
                 return (
                   <li
                     key={item.schoolMaterialId}
                     data-testid="discovery-book-card"
-                    className="rounded-lg border p-3.5 flex gap-3 min-w-0"
+                    className="rounded-lg border p-3.5 flex gap-3.5 min-w-0"
                     style={{
                       backgroundColor: "var(--farabi-surface)",
                       borderColor: "var(--farabi-border)",
                     }}
                   >
-                    <span
-                      className={`${spineColorClass} dewey-spine`}
-                      title={`Dewey: ${item.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
-                    >
-                      <span className="dewey-spine-code">{dewey.label}</span>
-                      <span className="dewey-spine-rule" aria-hidden="true" />
-                      <span className="dewey-spine-label">
-                        {dewey.groupName.split(" ")[0]}
-                      </span>
-                    </span>
+                    <BookCover
+                      title={item.title}
+                      author={item.author}
+                      deweyCode={item.deweyCode}
+                      materialType={item.materialType}
+                      size="md"
+                    />
 
                     <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
                       <div className="min-w-0">
                         <h2
-                          className="font-semibold text-[15px] leading-snug break-words"
+                          className="font-editorial font-bold text-[16px] leading-snug break-words"
                           style={{ color: "var(--farabi-text)" }}
                         >
                           {item.title}

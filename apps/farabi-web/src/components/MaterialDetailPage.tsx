@@ -15,7 +15,7 @@ import {
   getMaterialDetail,
   listUnits,
 } from "../lib/inventory-client";
-import { getDeweyBadgeInfo } from "../lib/dewey-badge";
+import { BookCover } from "./BookCover";
 import {
   downloadLabelsPdf,
   triggerBrowserDownload,
@@ -286,7 +286,6 @@ export default function MaterialDetailPage({
 
       {/* Bibliographic Metadata Card (Material != Copy) */}
       {(() => {
-        const dewey = getDeweyBadgeInfo(material.deweyCode);
         const hasAvailable = material.availableCopies > 0;
         return (
           <div
@@ -296,18 +295,15 @@ export default function MaterialDetailPage({
               borderColor: "var(--farabi-border)",
             }}
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <span
-                  className={`${dewey.className.replace("dewey-badge ", "")} dewey-spine`}
-                  title={`Dewey: ${material.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
-                >
-                  <span className="dewey-spine-code">{dewey.label}</span>
-                  <span className="dewey-spine-rule" aria-hidden="true" />
-                  <span className="dewey-spine-label">
-                    {dewey.groupName.split(" ")[0]}
-                  </span>
-                </span>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-4 min-w-0">
+                <BookCover
+                  title={material.title}
+                  author={material.author}
+                  deweyCode={material.deweyCode}
+                  materialType={material.materialType}
+                  size="lg"
+                />
                 <div className="min-w-0">
                   <p
                     className="text-[11px] font-bold uppercase tracking-wider mb-1"
@@ -316,13 +312,13 @@ export default function MaterialDetailPage({
                     Bibliyografik Kayıt
                   </p>
                   <h1
-                    className="text-lg font-bold leading-snug break-words"
+                    className="font-editorial text-xl sm:text-2xl font-bold leading-snug break-words"
                     data-testid="material-detail-title"
                   >
                     {material.title}
                   </h1>
                   <p
-                    className="text-sm mt-0.5"
+                    className="text-sm mt-1"
                     style={{ color: "var(--farabi-text-muted)" }}
                   >
                     {material.author ?? "Yazar belirtilmemiş"}
