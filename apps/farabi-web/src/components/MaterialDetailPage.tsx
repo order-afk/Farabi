@@ -15,6 +15,7 @@ import {
   getMaterialDetail,
   listUnits,
 } from "../lib/inventory-client";
+import { getDeweyBadgeInfo } from "../lib/dewey-badge";
 import {
   downloadLabelsPdf,
   triggerBrowserDownload,
@@ -212,11 +213,11 @@ export default function MaterialDetailPage({
           type="button"
           onClick={onBack}
           data-testid="back-to-catalog"
-          className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+          className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
           style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+            color: "var(--farabi-text)",
           }}
         >
           ← Kataloğa Dön
@@ -284,102 +285,146 @@ export default function MaterialDetailPage({
       )}
 
       {/* Bibliographic Metadata Card (Material != Copy) */}
-      <div
-        className="rounded border p-4"
-        style={{
-          backgroundColor: "var(--surface-subtle)",
-          borderColor: "var(--border-default)",
-        }}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p
-              className="text-xs font-bold uppercase mb-1"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Bibliyografik Kayıt
-            </p>
-            <h1 className="text-lg font-bold" data-testid="material-detail-title">
-              {material.title}
-            </h1>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              {material.author ?? "Yazar belirtilmemiş"}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <span
-              data-testid="material-copy-count"
-              className="rounded px-2.5 py-1 text-xs font-bold"
-              style={{
-                backgroundColor: "var(--badge-bg)",
-                color: "var(--badge-fg)",
-              }}
-            >
-              {material.totalCopies} Nüsha
-            </span>
-            <span
-              className="rounded px-2.5 py-1 text-xs font-bold"
-              style={{
-                backgroundColor: "var(--badge-bg)",
-                color: "var(--badge-fg)",
-              }}
-            >
-              Müsait: {material.availableCopies}/{material.totalCopies}
-            </span>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-xs">
-          <div>
-            <dt style={{ color: "var(--text-secondary)" }}>ISBN-13</dt>
-            <dd className="font-semibold">{material.isbn ?? "—"}</dd>
-          </div>
-          <div>
-            <dt style={{ color: "var(--text-secondary)" }}>Tür</dt>
-            <dd className="font-semibold">
-              {MATERIAL_TYPE_LABELS_TR[material.materialType]}
-            </dd>
-          </div>
-          <div>
-            <dt style={{ color: "var(--text-secondary)" }}>Yayınevi / Yıl</dt>
-            <dd className="font-semibold">
-              {material.publisher ?? "—"}
-              {material.publicationYear ? ` (${material.publicationYear})` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt style={{ color: "var(--text-secondary)" }}>Ödünç Durumu</dt>
-            <dd className="font-semibold">
-              {material.isLoanable ? "Ödünç Verilebilir" : "Ödünç Verilmez"}
-            </dd>
-          </div>
-        </dl>
-
-        {isStudent && material.isLoanable && material.availableCopies === 0 && (
+      {(() => {
+        const dewey = getDeweyBadgeInfo(material.deweyCode);
+        const hasAvailable = material.availableCopies > 0;
+        return (
           <div
-            className="mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-3"
-            style={{ borderColor: "var(--border-default)" }}
+            className="rounded-lg border p-4 sm:p-5"
+            style={{
+              backgroundColor: "var(--farabi-surface-subtle)",
+              borderColor: "var(--farabi-border)",
+            }}
           >
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Şu anda tüm nüshalar ödünçtedir. Sıraya girerek kitap iade
-              edildiğinde öncelikli olarak teslim alabilirsiniz.
-            </p>
-            <button
-              type="button"
-              disabled={reserving}
-              onClick={handleReserve}
-              data-testid="student-reserve-button"
-              className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
-              }}
-            >
-              {reserving ? "İşleniyor..." : "Sıraya Gir (Rezerve Et)"}
-            </button>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <span
+                  className={`${dewey.className.replace("dewey-badge ", "")} dewey-spine`}
+                  title={`Dewey: ${material.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
+                >
+                  <span className="dewey-spine-code">{dewey.label}</span>
+                  <span className="dewey-spine-rule" aria-hidden="true" />
+                  <span className="dewey-spine-label">
+                    {dewey.groupName.split(" ")[0]}
+                  </span>
+                </span>
+                <div className="min-w-0">
+                  <p
+                    className="text-[11px] font-bold uppercase tracking-wider mb-1"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    Bibliyografik Kayıt
+                  </p>
+                  <h1
+                    className="text-lg font-bold leading-snug break-words"
+                    data-testid="material-detail-title"
+                  >
+                    {material.title}
+                  </h1>
+                  <p
+                    className="text-sm mt-0.5"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    {material.author ?? "Yazar belirtilmemiş"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span
+                  data-testid="material-copy-count"
+                  className="rounded px-2.5 py-1 text-xs font-bold tabular-nums"
+                  style={{
+                    backgroundColor: "var(--farabi-primary-soft)",
+                    color: "var(--farabi-primary-text)",
+                  }}
+                >
+                  {material.totalCopies} Nüsha
+                </span>
+                <span
+                  className="rounded px-2.5 py-1 text-xs font-bold tabular-nums"
+                  style={
+                    hasAvailable
+                      ? {
+                          backgroundColor: "var(--farabi-teal-soft)",
+                          color: "var(--farabi-teal-text)",
+                        }
+                      : {
+                          backgroundColor: "var(--farabi-gold-soft)",
+                          color: "var(--farabi-gold-text)",
+                        }
+                  }
+                >
+                  Müsait: {material.availableCopies}/{material.totalCopies}
+                </span>
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-xs">
+              <div>
+                <dt style={{ color: "var(--farabi-text-muted)" }}>ISBN-13</dt>
+                <dd className="font-semibold font-mono tabular-nums mt-0.5">
+                  {material.isbn ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt style={{ color: "var(--farabi-text-muted)" }}>Tür</dt>
+                <dd className="font-semibold mt-0.5">
+                  {MATERIAL_TYPE_LABELS_TR[material.materialType]}
+                </dd>
+              </div>
+              <div>
+                <dt style={{ color: "var(--farabi-text-muted)" }}>
+                  Yayınevi / Yıl
+                </dt>
+                <dd className="font-semibold tabular-nums mt-0.5">
+                  {material.publisher ?? "—"}
+                  {material.publicationYear
+                    ? ` (${material.publicationYear})`
+                    : ""}
+                </dd>
+              </div>
+              <div>
+                <dt style={{ color: "var(--farabi-text-muted)" }}>
+                  Ödünç Durumu
+                </dt>
+                <dd className="font-semibold mt-0.5">
+                  {material.isLoanable
+                    ? "Ödünç Verilebilir"
+                    : "Ödünç Verilmez"}
+                </dd>
+              </div>
+            </dl>
+
+            {isStudent && material.isLoanable && material.availableCopies === 0 && (
+              <div
+                className="mt-4 pt-3 border-t flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
+                style={{ borderColor: "var(--farabi-border)" }}
+              >
+                <p
+                  className="text-xs"
+                  style={{ color: "var(--farabi-text-muted)" }}
+                >
+                  Şu anda tüm nüshalar ödünçtedir. Sıraya girerek kitap iade
+                  edildiğinde öncelikli olarak teslim alabilirsiniz.
+                </p>
+                <button
+                  type="button"
+                  disabled={reserving}
+                  onClick={handleReserve}
+                  data-testid="student-reserve-button"
+                  className="rounded px-4 py-2.5 sm:py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
+                  style={{
+                    backgroundColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
+                  }}
+                >
+                  {reserving ? "İşleniyor..." : "Sıraya Gir (Rezerve Et)"}
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Physical Copies Section (Desk roles only) */}
       {isDeskRole && (

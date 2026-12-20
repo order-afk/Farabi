@@ -28,8 +28,37 @@ async function assertNoHorizontalOverflow(page: Page, screenLabel: string) {
   ).toBeLessThanOrEqual(dimensions.innerWidth);
 }
 
+async function assertBarcodeQuietZoneWhite(page: Page, testId: string, label: string) {
+  const bg = await page
+    .getByTestId(testId)
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg, `Barcode quiet zone must stay #ffffff on ${label}`).toBe(
+    "rgb(255, 255, 255)",
+  );
+}
+
+async function setMobileTheme(page: Page, target: "light" | "dark") {
+  await page.getByTestId("account-menu-button").click();
+  await expect(page.getByTestId("account-menu-popover")).toBeVisible();
+  const themeToggle = page.getByTestId("theme-toggle");
+  await expect(themeToggle).toBeVisible();
+  const currentTheme = await page.evaluate(
+    () => document.documentElement.dataset.theme,
+  );
+  if (currentTheme !== target) {
+    await themeToggle.click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.dataset.theme),
+      )
+      .toBe(target);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("account-menu-popover")).toHaveCount(0);
+}
+
 test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () => {
-  test("active digital card renders offline Code 128B barcode with dark-mode white quiet zone and zero horizontal overflow", async ({
+  test("student 375x812 passes Light & Dark visual/layout QA, touch targets, discovery cards, and white barcode quiet zone in normal & Scan Mode", async ({
     page,
   }) => {
     await loginAsStudent(page);
@@ -40,7 +69,33 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
     await expect(page.getByTestId("nav-transfer")).toHaveCount(0);
     await expect(page.getByTestId("barcode-input")).toHaveCount(0);
 
-    // 2. Navigate via bottom nav to Dijital Kartım
+    // 2. Verify bottom nav touch targets are >= 44px tall
+    for (const navTestId of [
+      "bottom-nav-browse",
+      "bottom-nav-my-loans",
+      "bottom-nav-my-card",
+    ]) {
+      const navBox = await page.getByTestId(navTestId).boundingBox();
+      expect(navBox, `${navTestId} must render`).not.toBeNull();
+      expect(
+        navBox!.height,
+        `${navTestId} touch target must be >= 44px`,
+      ).toBeGreaterThanOrEqual(44);
+    }
+
+    // 3. Light Mode pass across all student screens
+    await expect(page.getByTestId("student-summary-strip")).toBeVisible();
+    await expect(page.getByTestId("catalog-type-pills")).toBeVisible();
+    await expect(page.getByTestId("catalog-table")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Katalog (Light 375x812)");
+
+    await page.getByTestId("bottom-nav-my-loans").click();
+    await expect(
+      page.getByRole("heading", { name: "Ödünçlerim ve Rezervasyonlarım" }),
+    ).toBeVisible();
+    await expect(page.getByTestId("student-summary-strip")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Ödünçlerim (Light 375x812)");
+
     await page.getByTestId("bottom-nav-my-card").click();
     const barcodeSvg = page.getByTestId("digital-card-barcode-svg");
     await expect(barcodeSvg).toBeVisible();
@@ -49,6 +104,22 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThan(120);
     expect(box!.height).toBeGreaterThan(30);
+
+    // Ensure Scan Mode button is accessible above the bottom navigation bar
+    const scanToggle = page.getByTestId("card-scan-focus-toggle");
+    await scanToggle.scrollIntoViewIfNeeded();
+    const scanBox = await scanToggle.boundingBox();
+    const bottomNavBox = await page.getByTestId("student-bottom-nav").boundingBox();
+    expect(scanBox).not.toBeNull();
+    expect(scanBox!.height).toBeGreaterThanOrEqual(44);
+    expect(scanBox!.y + scanBox!.height).toBeLessThanOrEqual(bottomNavBox!.y + 1);
+
+    await assertBarcodeQuietZoneWhite(
+      page,
+      "digital-card-quiet-zone",
+      "Dijital Kartım (Light)",
+    );
+    await assertNoHorizontalOverflow(page, "Dijital Kartım (Light 375x812)");
 
     // Never persist card token in localStorage or sessionStorage
     const storedTokenLeak = await page.evaluate(() => {
@@ -65,42 +136,56 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
     });
     expect(storedTokenLeak).toBe(false);
 
-    // 3. Toggle Dark Mode and verify quiet-zone remains pure white rgb(255, 255, 255)
-    const themeToggle = page.getByTestId("theme-toggle");
-    if ((await themeToggle.count()) > 0) {
-      const initialLabel = await themeToggle.textContent();
-      if (initialLabel?.includes("Koyu Tema")) {
-        await themeToggle.click();
-        await expect(themeToggle).toContainText("Açık Tema");
-      }
-    }
-
-    const quietZoneBg = await page
-      .getByTestId("digital-card-quiet-zone")
-      .evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(quietZoneBg).toBe("rgb(255, 255, 255)");
-
-    // 4. Open and close enlarged Okutma Modu overlay
-    await page.getByTestId("card-scan-focus-toggle").click();
+    // 4. Open Okutma Modu in Light Mode
+    await scanToggle.click();
     await expect(page.getByTestId("card-scan-focus-overlay")).toBeVisible();
     await expect(
       page.getByTestId("digital-card-barcode-overlay-svg"),
     ).toBeVisible();
+    await assertBarcodeQuietZoneWhite(
+      page,
+      "digital-card-overlay-quiet-zone",
+      "Okutma Modu (Light)",
+    );
+    await assertNoHorizontalOverflow(page, "Okutma Modu (Light 375x812)");
     await page.getByTestId("card-scan-focus-close").click();
     await expect(page.getByTestId("card-scan-focus-overlay")).toHaveCount(0);
 
-    // 5. Assert zero horizontal overflow across all 3 student screens
-    await assertNoHorizontalOverflow(page, "Dijital Kartım");
+    // 5. Switch to Dark Mode via Hesap menu and verify ALL student screens + Scan Mode
+    await setMobileTheme(page, "dark");
+
+    await assertBarcodeQuietZoneWhite(
+      page,
+      "digital-card-quiet-zone",
+      "Dijital Kartım (Dark)",
+    );
+    await assertNoHorizontalOverflow(page, "Dijital Kartım (Dark 375x812)");
+
+    await page.getByTestId("card-scan-focus-toggle").click();
+    await expect(page.getByTestId("card-scan-focus-overlay")).toBeVisible();
+    await assertBarcodeQuietZoneWhite(
+      page,
+      "card-scan-focus-overlay",
+      "Okutma Modu Overlay (Dark)",
+    );
+    await assertBarcodeQuietZoneWhite(
+      page,
+      "digital-card-overlay-quiet-zone",
+      "Okutma Modu Barcode (Dark)",
+    );
+    await assertNoHorizontalOverflow(page, "Okutma Modu (Dark 375x812)");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("card-scan-focus-overlay")).toHaveCount(0);
 
     await page.getByTestId("bottom-nav-browse").click();
     await expect(page.getByTestId("catalog-table")).toBeVisible();
-    await assertNoHorizontalOverflow(page, "Katalog");
+    await assertNoHorizontalOverflow(page, "Katalog (Dark 375x812)");
 
     await page.getByTestId("bottom-nav-my-loans").click();
     await expect(
       page.getByRole("heading", { name: "Ödünçlerim ve Rezervasyonlarım" }),
     ).toBeVisible();
-    await assertNoHorizontalOverflow(page, "Ödünçlerim");
+    await assertNoHorizontalOverflow(page, "Ödünçlerim (Dark 375x812)");
   });
 
   test("revoked card UI state hides barcode and shows Turkish guidance alert (network intercept)", async ({

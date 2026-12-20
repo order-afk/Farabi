@@ -9,10 +9,11 @@ import {
 import { createMaterial, searchCatalog } from "../lib/inventory-client";
 import { getDeweyBadgeInfo } from "../lib/dewey-badge";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
-import { CameraIcon } from "./Icons";
+import { CameraIcon, CatalogIcon, SearchIcon } from "./Icons";
 
 interface CatalogPageProps {
   canMutate: boolean;
+  isStudent?: boolean;
   onSelectMaterial: (schoolMaterialId: string) => void;
 }
 
@@ -20,6 +21,7 @@ const DEFAULT_LIMIT = 25;
 
 export default function CatalogPage({
   canMutate,
+  isStudent = false,
   onSelectMaterial,
 }: CatalogPageProps) {
   const [queryText, setQueryText] = useState("");
@@ -127,9 +129,13 @@ export default function CatalogPage({
     <section aria-label="Katalog">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-lg font-bold">Katalog</h1>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Toplam {meta.total} aktif materyal
+          <h1 className="text-lg font-bold">
+            {isStudent ? "Katalog ve Keşif" : "Katalog"}
+          </h1>
+          <p className="text-xs tabular-nums" style={{ color: "var(--farabi-text-muted)" }}>
+            {isStudent
+              ? `Okul kütüphanesinde ${meta.total} aktif materyal`
+              : `Toplam ${meta.total} aktif materyal`}
           </p>
         </div>
         {canMutate && (
@@ -365,44 +371,54 @@ export default function CatalogPage({
 
       <form
         onSubmit={handleSearchSubmit}
-        className="flex flex-wrap items-center gap-2 mb-4"
+        className="flex flex-wrap items-center gap-2 mb-3"
       >
-        <input
-          type="search"
-          value={queryText}
-          onChange={(e) => setQueryText(e.target.value)}
-          placeholder="Başlık, yazar, ISBN veya Dewey kodu ara..."
-          aria-label="Katalog arama"
-          data-testid="catalog-search"
-          className="w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-52 rounded border px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
-        />
-        <select
-          value={materialType}
-          onChange={(e) => {
-            setMaterialType(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Materyal türü filtresi"
-          data-testid="catalog-type-filter"
-          className="flex-1 sm:flex-none rounded border px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
-        >
-          <option value="">Tüm Türler</option>
-          {MATERIAL_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {MATERIAL_TYPE_LABELS_TR[type]}
-            </option>
-          ))}
-        </select>
+        <div className="relative w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-52">
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--farabi-text-muted)" }}
+          >
+            <SearchIcon width={16} height={16} />
+          </span>
+          <input
+            type="search"
+            value={queryText}
+            onChange={(e) => setQueryText(e.target.value)}
+            placeholder="Başlık, yazar, ISBN veya Dewey kodu ara..."
+            aria-label="Katalog arama"
+            data-testid="catalog-search"
+            className="w-full rounded border pl-9 pr-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          />
+        </div>
+        {!isStudent && (
+          <select
+            value={materialType}
+            onChange={(e) => {
+              setMaterialType(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Materyal türü filtresi"
+            data-testid="catalog-type-filter"
+            className="flex-1 sm:flex-none rounded border px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
+            style={{
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <option value="">Tüm Türler</option>
+            {MATERIAL_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {MATERIAL_TYPE_LABELS_TR[type]}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="button"
           onClick={() => setCameraTarget("search")}
@@ -420,16 +436,87 @@ export default function CatalogPage({
         <button
           type="submit"
           data-testid="catalog-search-submit"
-          className="rounded border px-4 py-2 sm:px-3.5 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border-strong)",
-            color: "var(--farabi-text)",
-          }}
+          className="rounded px-4 py-2 sm:px-3.5 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0"
+          style={
+            isStudent
+              ? {
+                  backgroundColor: "var(--farabi-primary)",
+                  color: "var(--farabi-on-primary)",
+                }
+              : {
+                  backgroundColor: "var(--farabi-surface-subtle)",
+                  border: "1px solid var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
+                }
+          }
         >
           Ara
         </button>
       </form>
+
+      {isStudent && (
+        <div
+          role="group"
+          aria-label="Materyal türü filtresi"
+          data-testid="catalog-type-pills"
+          className="flex flex-wrap gap-1.5 mb-4"
+        >
+          <button
+            type="button"
+            aria-pressed={materialType === ""}
+            onClick={() => {
+              setMaterialType("");
+              setPage(1);
+            }}
+            className="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+            style={
+              materialType === ""
+                ? {
+                    backgroundColor: "var(--farabi-primary)",
+                    borderColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
+                  }
+                : {
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text-muted)",
+                  }
+            }
+          >
+            Tümü
+          </button>
+          {MATERIAL_TYPES.map((type) => {
+            const active = materialType === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setMaterialType(type);
+                  setPage(1);
+                }}
+                className="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+                style={
+                  active
+                    ? {
+                        backgroundColor: "var(--farabi-primary)",
+                        borderColor: "var(--farabi-primary)",
+                        color: "var(--farabi-on-primary)",
+                      }
+                    : {
+                        backgroundColor: "var(--farabi-surface)",
+                        borderColor: "var(--farabi-border)",
+                        color: "var(--farabi-text-muted)",
+                      }
+                }
+              >
+                {MATERIAL_TYPE_LABELS_TR[type]}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {errorMessage && (
         <div
@@ -445,160 +532,341 @@ export default function CatalogPage({
         </div>
       )}
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{
-          borderColor: "var(--farabi-border)",
-          backgroundColor: "var(--farabi-surface)",
-        }}
-      >
-        <table
-          data-testid="catalog-table"
-          className="w-full text-left text-sm border-collapse"
-        >
-          <thead>
-            <tr
-              className="border-b text-xs uppercase tracking-wider"
+      {isStudent ? (
+        <div data-testid="catalog-table" className="w-full min-w-0">
+          {loading ? (
+            <div
+              className="rounded-lg border p-8 text-center text-sm"
               style={{
                 backgroundColor: "var(--farabi-surface-subtle)",
                 borderColor: "var(--farabi-border)",
                 color: "var(--farabi-text-muted)",
               }}
             >
-              <th className="px-3 py-2.5 font-bold">Başlık / Yazar</th>
-              <th className="hidden sm:table-cell px-3 py-2.5 font-bold">
-                ISBN / Tür
-              </th>
-              <th className="px-2 sm:px-3 py-2.5 font-bold">Müsaitlik</th>
-              <th className="px-2 sm:px-3 py-2.5 font-bold text-right">
-                İşlem
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--farabi-text-muted)" }}
+              Katalog yükleniyor...
+            </div>
+          ) : items.length === 0 ? (
+            <div
+              className="rounded-lg border p-8 text-center flex flex-col items-center justify-center gap-2.5"
+              style={{
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+              }}
+            >
+              <span
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full"
+                style={{
+                  backgroundColor: "var(--farabi-surface)",
+                  border: "1px solid var(--farabi-border)",
+                  color: "var(--farabi-text-muted)",
+                }}
+              >
+                <CatalogIcon width={20} height={20} />
+              </span>
+              <p
+                className="text-sm font-semibold"
+                style={{ color: "var(--farabi-text)" }}
+              >
+                Arama kriterlerine uygun materyal bulunamadı.
+              </p>
+              <p
+                className="text-xs max-w-xs"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                Farklı bir başlık, yazar adı veya Dewey kodu deneyebilirsiniz.
+              </p>
+              {(appliedQuery || materialType) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQueryText("");
+                    setAppliedQuery("");
+                    setMaterialType("");
+                    setPage(1);
+                  }}
+                  className="mt-1 rounded border px-3.5 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border-strong)",
+                    color: "var(--farabi-text)",
+                  }}
                 >
-                  Katalog yükleniyor...
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--farabi-text-muted)" }}
-                >
-                  Arama kriterlerine uygun materyal bulunamadı.
-                </td>
-              </tr>
-            ) : (
-              items.map((item) => {
+                  Filtreleri Temizle
+                </button>
+              )}
+            </div>
+          ) : (
+            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {items.map((item) => {
                 const dewey = getDeweyBadgeInfo(item.deweyCode);
                 const hasAvailable = item.availableCopies > 0;
+                const spineColorClass = dewey.className.replace(
+                  "dewey-badge ",
+                  "",
+                );
                 return (
-                  <tr
+                  <li
                     key={item.schoolMaterialId}
-                    className="border-t"
-                    style={{ borderColor: "var(--farabi-border)" }}
+                    data-testid="discovery-book-card"
+                    className="rounded-lg border p-3.5 flex gap-3 min-w-0"
+                    style={{
+                      backgroundColor: "var(--farabi-surface)",
+                      borderColor: "var(--farabi-border)",
+                    }}
                   >
-                    <td className="px-3 py-2.5 min-w-0">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span
-                          className={dewey.className}
-                          title={`Dewey: ${item.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
-                        >
-                          {dewey.label}
-                        </span>
-                        <div className="min-w-0 break-words">
-                          <p
-                            className="font-semibold leading-snug"
-                            style={{ color: "var(--farabi-text)" }}
-                          >
-                            {item.title}
-                          </p>
-                          <p
-                            className="text-xs mt-0.5"
-                            style={{ color: "var(--farabi-text-muted)" }}
-                          >
-                            {item.author ?? "Yazar belirtilmemiş"}
-                            {item.publisher ? ` • ${item.publisher}` : ""}
-                            {item.publicationYear
-                              ? ` (${item.publicationYear})`
-                              : ""}
-                          </p>
-                          <p
-                            className="sm:hidden text-xs mt-0.5 tabular-nums"
-                            style={{ color: "var(--farabi-text-muted)" }}
-                          >
-                            {MATERIAL_TYPE_LABELS_TR[item.materialType]}
-                            {item.isbn ? ` • ${item.isbn}` : ""}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="hidden sm:table-cell px-3 py-2.5 text-xs">
-                      <p className="font-mono tabular-nums font-medium">
-                        {item.isbn ?? "—"}
-                      </p>
-                      <p style={{ color: "var(--farabi-text-muted)" }}>
-                        {MATERIAL_TYPE_LABELS_TR[item.materialType]}
-                        {item.deweyCode ? ` • ${item.deweyCode}` : ""}
-                      </p>
-                    </td>
-                    <td className="px-2 sm:px-3 py-2.5">
-                      <span
-                        data-testid="material-availability-badge"
-                        className="inline-block rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap tabular-nums"
-                        style={
-                          hasAvailable
-                            ? {
-                                backgroundColor: "var(--farabi-teal-soft)",
-                                color: "var(--farabi-teal-text)",
-                              }
-                            : {
-                                backgroundColor: "var(--farabi-gold-soft)",
-                                color: "var(--farabi-gold-text)",
-                              }
-                        }
-                      >
-                        Müsait: {item.availableCopies}/{item.totalCopies}
+                    <span
+                      className={`${spineColorClass} dewey-spine`}
+                      title={`Dewey: ${item.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
+                    >
+                      <span className="dewey-spine-code">{dewey.label}</span>
+                      <span className="dewey-spine-rule" aria-hidden="true" />
+                      <span className="dewey-spine-label">
+                        {dewey.groupName.split(" ")[0]}
                       </span>
-                      {!item.isLoanable && (
-                        <span
-                          className="block text-xs mt-1"
+                    </span>
+
+                    <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <h2
+                          className="font-semibold text-[15px] leading-snug break-words"
+                          style={{ color: "var(--farabi-text)" }}
+                        >
+                          {item.title}
+                        </h2>
+                        <p
+                          className="text-xs mt-0.5 break-words"
                           style={{ color: "var(--farabi-text-muted)" }}
                         >
-                          Ödünç verilmez
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 sm:px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onSelectMaterial(item.schoolMaterialId)}
-                        data-testid="material-detail-button"
-                        className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-                        style={{
-                          backgroundColor: "var(--farabi-surface)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
-                      >
-                        Detay
-                      </button>
-                    </td>
-                  </tr>
+                          {item.author ?? "Yazar belirtilmemiş"}
+                          {item.publisher ? ` • ${item.publisher}` : ""}
+                          {item.publicationYear
+                            ? ` (${item.publicationYear})`
+                            : ""}
+                        </p>
+                        <div
+                          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[11px] tabular-nums"
+                          style={{ color: "var(--farabi-text-muted)" }}
+                        >
+                          <span>
+                            {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                          </span>
+                          {item.isbn && (
+                            <span className="font-mono">• {item.isbn}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: "var(--farabi-border)" }}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            data-testid="material-availability-badge"
+                            className="inline-block rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap tabular-nums"
+                            style={
+                              hasAvailable
+                                ? {
+                                    backgroundColor: "var(--farabi-teal-soft)",
+                                    color: "var(--farabi-teal-text)",
+                                  }
+                                : {
+                                    backgroundColor: "var(--farabi-gold-soft)",
+                                    color: "var(--farabi-gold-text)",
+                                  }
+                            }
+                          >
+                            Müsait: {item.availableCopies}/{item.totalCopies}
+                          </span>
+                          {!item.isLoanable && (
+                            <span
+                              className="text-[11px]"
+                              style={{ color: "var(--farabi-text-muted)" }}
+                            >
+                              Ödünç verilmez
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectMaterial(item.schoolMaterialId)
+                          }
+                          data-testid="material-detail-button"
+                          className="rounded border px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
+                          style={{
+                            backgroundColor: hasAvailable
+                              ? "var(--farabi-surface-subtle)"
+                              : "var(--farabi-primary-soft)",
+                            borderColor: "var(--farabi-border-strong)",
+                            color: hasAvailable
+                              ? "var(--farabi-text)"
+                              : "var(--farabi-primary-text)",
+                          }}
+                        >
+                          {hasAvailable ? "Detay" : "Detay / Rezerve"}
+                        </button>
+                      </div>
+                    </div>
+                  </li>
                 );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+              })}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <div
+          className="overflow-x-auto rounded border"
+          style={{
+            borderColor: "var(--farabi-border)",
+            backgroundColor: "var(--farabi-surface)",
+          }}
+        >
+          <table
+            data-testid="catalog-table"
+            className="w-full text-left text-sm border-collapse"
+          >
+            <thead>
+              <tr
+                className="border-b text-xs uppercase tracking-wider"
+                style={{
+                  backgroundColor: "var(--farabi-surface-subtle)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text-muted)",
+                }}
+              >
+                <th className="px-3 py-2.5 font-bold">Başlık / Yazar</th>
+                <th className="hidden sm:table-cell px-3 py-2.5 font-bold">
+                  ISBN / Tür
+                </th>
+                <th className="px-2 sm:px-3 py-2.5 font-bold">Müsaitlik</th>
+                <th className="px-2 sm:px-3 py-2.5 font-bold text-right">
+                  İşlem
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-3 py-6 text-center text-sm"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    Katalog yükleniyor...
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-3 py-6 text-center text-sm"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    Arama kriterlerine uygun materyal bulunamadı.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item) => {
+                  const dewey = getDeweyBadgeInfo(item.deweyCode);
+                  const hasAvailable = item.availableCopies > 0;
+                  return (
+                    <tr
+                      key={item.schoolMaterialId}
+                      className="border-t"
+                      style={{ borderColor: "var(--farabi-border)" }}
+                    >
+                      <td className="px-3 py-2.5 min-w-0">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={dewey.className}
+                            title={`Dewey: ${item.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
+                          >
+                            {dewey.label}
+                          </span>
+                          <div className="min-w-0 break-words">
+                            <p
+                              className="font-semibold leading-snug"
+                              style={{ color: "var(--farabi-text)" }}
+                            >
+                              {item.title}
+                            </p>
+                            <p
+                              className="text-xs mt-0.5"
+                              style={{ color: "var(--farabi-text-muted)" }}
+                            >
+                              {item.author ?? "Yazar belirtilmemiş"}
+                              {item.publisher ? ` • ${item.publisher}` : ""}
+                              {item.publicationYear
+                                ? ` (${item.publicationYear})`
+                                : ""}
+                            </p>
+                            <p
+                              className="sm:hidden text-xs mt-0.5 tabular-nums"
+                              style={{ color: "var(--farabi-text-muted)" }}
+                            >
+                              {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                              {item.isbn ? ` • ${item.isbn}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hidden sm:table-cell px-3 py-2.5 text-xs">
+                        <p className="font-mono tabular-nums font-medium">
+                          {item.isbn ?? "—"}
+                        </p>
+                        <p style={{ color: "var(--farabi-text-muted)" }}>
+                          {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                          {item.deweyCode ? ` • ${item.deweyCode}` : ""}
+                        </p>
+                      </td>
+                      <td className="px-2 sm:px-3 py-2.5">
+                        <span
+                          data-testid="material-availability-badge"
+                          className="inline-block rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap tabular-nums"
+                          style={
+                            hasAvailable
+                              ? {
+                                  backgroundColor: "var(--farabi-teal-soft)",
+                                  color: "var(--farabi-teal-text)",
+                                }
+                              : {
+                                  backgroundColor: "var(--farabi-gold-soft)",
+                                  color: "var(--farabi-gold-text)",
+                                }
+                          }
+                        >
+                          Müsait: {item.availableCopies}/{item.totalCopies}
+                        </span>
+                        {!item.isLoanable && (
+                          <span
+                            className="block text-xs mt-1"
+                            style={{ color: "var(--farabi-text-muted)" }}
+                          >
+                            Ödünç verilmez
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-2 sm:px-3 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onSelectMaterial(item.schoolMaterialId)}
+                          data-testid="material-detail-button"
+                          className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
+                          style={{
+                            backgroundColor: "var(--farabi-surface)",
+                            borderColor: "var(--farabi-border)",
+                            color: "var(--farabi-text)",
+                          }}
+                        >
+                          Detay
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {meta.totalPages > 1 && (
         <div className="flex items-center justify-between gap-2 mt-4 text-sm">
