@@ -3,8 +3,11 @@ import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
   MATERIAL_TYPE_LABELS_TR,
+  READING_SHELVES,
+  READING_SHELF_ACTION_LABELS_TR,
   type LibraryUnitDto,
   type MaterialDetailDto,
+  type ReadingShelf,
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { createReservation } from "../lib/circulation-client";
@@ -15,6 +18,10 @@ import {
   getMaterialDetail,
   listUnits,
 } from "../lib/inventory-client";
+import {
+  createReadingEntry,
+  fetchReadingEntries,
+} from "../lib/reading-api";
 import { BookCover } from "./BookCover";
 import {
   downloadLabelsPdf,
@@ -44,6 +51,8 @@ export default function MaterialDetailPage({
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [reserving, setReserving] = useState(false);
   const [downloadingLabels, setDownloadingLabels] = useState(false);
+  const [currentShelf, setCurrentShelf] = useState<ReadingShelf | "">("");
+  const [savingShelf, setSavingShelf] = useState(false);
 
   // Add Copy form state
   const [selectedUnitId, setSelectedUnitId] = useState("");
@@ -57,6 +66,18 @@ export default function MaterialDetailPage({
     try {
       const detail = await getMaterialDetail(schoolMaterialId);
       setMaterial(detail);
+
+      if (isStudent) {
+        try {
+          const entriesResp = await fetchReadingEntries("all");
+          const found = entriesResp.items.find(
+            (e) => e.schoolMaterialId === schoolMaterialId,
+          );
+          setCurrentShelf(found?.shelf ?? "");
+        } catch {
+          // Non-fatal: student can still view material detail
+        }
+      }
 
       if (canMutate) {
         const unitsResp = await listUnits();
@@ -75,7 +96,7 @@ export default function MaterialDetailPage({
     } finally {
       setLoading(false);
     }
-  }, [schoolMaterialId, canMutate]);
+  }, [schoolMaterialId, canMutate, isStudent]);
 
   useEffect(() => {
     void loadData();
@@ -146,6 +167,26 @@ export default function MaterialDetailPage({
       setActionError(formatApiError(err, "Rezervasyon oluşturulamadı."));
     } finally {
       setReserving(false);
+    }
+  };
+
+  const handleShelfChange = async (nextShelf: ReadingShelf) => {
+    setSavingShelf(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await createReadingEntry({
+        schoolMaterialId,
+        shelf: nextShelf,
+      });
+      setCurrentShelf(nextShelf);
+      setActionSuccess(
+        `Kitap "${READING_SHELF_ACTION_LABELS_TR[nextShelf]}" rafına eklendi.`,
+      );
+    } catch (err) {
+      setActionError(formatApiError(err, "Raf seçimi kaydedilemedi."));
+    } finally {
+      setSavingShelf(false);
     }
   };
 
@@ -389,7 +430,55 @@ export default function MaterialDetailPage({
                     : "Ödünç Verilmez"}
                 </dd>
               </div>
+              {material.pageCount != null && (
+                <div>
+                  <dt style={{ color: "var(--farabi-text-muted)" }}>
+                    Sayfa Sayısı
+                  </dt>
+                  <dd className="font-semibold tabular-nums mt-0.5">
+                    {material.pageCount}
+                  </dd>
+                </div>
+              )}
             </dl>
+
+            {isStudent && (
+              <div
+                className="mt-4 pt-3 border-t flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5"
+                style={{ borderColor: "var(--farabi-border)" }}
+              >
+                <label
+                  htmlFor="student-material-shelf"
+                  className="text-xs font-semibold"
+                  style={{ color: "var(--farabi-text-muted)" }}
+                >
+                  Kitaplığıma Ekle / Rafı Değiştir
+                </label>
+                <select
+                  id="student-material-shelf"
+                  data-testid="student-material-shelf-select"
+                  disabled={savingShelf}
+                  value={currentShelf}
+                  onChange={(e) => {
+                    const next = e.target.value as ReadingShelf | "";
+                    if (next) void handleShelfChange(next);
+                  }}
+                  className="rounded border px-3 py-2 sm:py-1.5 text-sm font-semibold min-h-[44px] sm:min-h-0"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <option value="">Raf seçin...</option>
+                  {READING_SHELVES.map((shelf) => (
+                    <option key={shelf} value={shelf}>
+                      {READING_SHELF_ACTION_LABELS_TR[shelf]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {isStudent && material.isLoanable && material.availableCopies === 0 && (
               <div

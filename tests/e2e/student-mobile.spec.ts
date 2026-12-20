@@ -69,8 +69,10 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
     await expect(page.getByTestId("nav-transfer")).toHaveCount(0);
     await expect(page.getByTestId("barcode-input")).toHaveCount(0);
 
-    // 2. Verify bottom nav touch targets are >= 44px tall
+    // 2. Verify all 5 bottom nav touch targets are >= 44px tall
     for (const navTestId of [
+      "bottom-nav-reading-home",
+      "bottom-nav-my-library",
       "bottom-nav-browse",
       "bottom-nav-my-loans",
       "bottom-nav-my-card",
@@ -84,6 +86,14 @@ test.describe("FARABİ Student Mobile-First UI & Digital Library Card E2E", () =
     }
 
     // 3. Light Mode pass across all student screens
+    await expect(page.getByTestId("student-reading-home")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Okuma Alanım (Light 375x812)");
+
+    await page.getByTestId("bottom-nav-my-library").click();
+    await expect(page.getByTestId("student-library-page")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Kitaplığım (Light 375x812)");
+
+    await page.getByTestId("bottom-nav-browse").click();
     await expect(page.getByTestId("student-summary-strip")).toBeVisible();
     await expect(page.getByTestId("catalog-type-pills")).toBeVisible();
     await expect(page.getByTestId("catalog-table")).toBeVisible();

@@ -49,6 +49,7 @@ export default function CatalogPage({
   const [newYear, setNewYear] = useState("");
   const [newEdition, setNewEdition] = useState("");
   const [newDewey, setNewDewey] = useState("");
+  const [newPageCount, setNewPageCount] = useState("");
   const [newMaterialType, setNewMaterialType] = useState<MaterialType>("book");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -102,6 +103,7 @@ export default function CatalogPage({
           ? Number(newEdition.trim())
           : undefined,
         deweyCode: newDewey.trim() || undefined,
+        pageCount: newPageCount.trim() ? Number(newPageCount.trim()) : undefined,
         materialType: newMaterialType,
         language: "tr",
       });
@@ -112,6 +114,7 @@ export default function CatalogPage({
       setNewYear("");
       setNewEdition("");
       setNewDewey("");
+      setNewPageCount("");
       setNewMaterialType("book");
       setShowCreateForm(false);
       setPage(1);
@@ -296,7 +299,7 @@ export default function CatalogPage({
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <label className="block text-xs font-semibold mb-1">
                   Basım Yılı
@@ -343,6 +346,26 @@ export default function CatalogPage({
                   onChange={(e) => setNewDewey(e.target.value)}
                   placeholder="813"
                   className="w-full rounded border px-2 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Sayfa Sayısı
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20000}
+                  value={newPageCount}
+                  onChange={(e) => setNewPageCount(e.target.value)}
+                  placeholder="232"
+                  data-testid="material-page-count-input"
+                  className="w-full rounded border px-2 py-1.5 text-sm tabular-nums"
                   style={{
                     backgroundColor: "var(--surface-card)",
                     borderColor: "var(--border-default)",

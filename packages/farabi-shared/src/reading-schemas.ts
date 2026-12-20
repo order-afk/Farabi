@@ -1,0 +1,320 @@
+import { z } from "zod";
+import { MATERIAL_TYPES } from "./constants";
+
+export const READING_SHELVES = [
+  "want_to_read",
+  "currently_reading",
+  "read",
+  "dnf",
+] as const;
+
+export const readingShelfSchema = z.enum(READING_SHELVES, {
+  error: "Geçersiz raf seçimi.",
+});
+
+export type ReadingShelf = z.infer<typeof readingShelfSchema>;
+
+export const READING_SHELF_LABELS_TR: Record<ReadingShelf, string> = {
+  want_to_read: "Okumak İstediklerim",
+  currently_reading: "Şu An Okuyorum",
+  read: "Bitirdiklerim",
+  dnf: "Yarım Bıraktıklarım",
+} as const;
+
+export const READING_SHELF_ACTION_LABELS_TR: Record<ReadingShelf, string> = {
+  want_to_read: "Okumak İstiyorum",
+  currently_reading: "Şu An Okuyorum",
+  read: "Bitirdim",
+  dnf: "Yarım Bıraktım",
+} as const;
+
+export const READING_JOURNAL_TYPES = ["note", "quote"] as const;
+
+export const readingJournalTypeSchema = z.enum(READING_JOURNAL_TYPES, {
+  error: "Geçersiz günlük notu türü.",
+});
+
+export type ReadingJournalType = z.infer<typeof readingJournalTypeSchema>;
+
+export const READING_JOURNAL_TYPE_LABELS_TR: Record<ReadingJournalType, string> =
+  {
+    note: "Not",
+    quote: "Alıntı",
+  } as const;
+
+/**
+ * Pure helper computing reading progress percentage clamped to 0..100.
+ * Returns null if totalPages is null/undefined/<=0 or not finite.
+ */
+export function computeReadingProgressPercent(
+  currentPage: number,
+  totalPages: number | null | undefined,
+): number | null {
+  if (
+    totalPages === null ||
+    totalPages === undefined ||
+    !Number.isFinite(totalPages) ||
+    totalPages <= 0
+  ) {
+    return null;
+  }
+  const safeCurrent = Number.isFinite(currentPage) ? currentPage : 0;
+  const raw = Math.round((safeCurrent / totalPages) * 100);
+  if (!Number.isFinite(raw)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, raw));
+}
+
+export const readingEntryDtoSchema = z.object({
+  id: z.string().uuid(),
+  schoolMaterialId: z.string().uuid().nullable(),
+  title: z.string(),
+  author: z.string().nullable(),
+  isbn: z.string().nullable(),
+  deweyCode: z.string().nullable(),
+  materialType: z.enum(MATERIAL_TYPES).nullable(),
+  isCustom: z.boolean(),
+  shelf: readingShelfSchema,
+  currentPage: z.number().int().min(0).max(20000),
+  totalPages: z.number().int().min(1).max(20000).nullable(),
+  effectiveTotalPages: z.number().int().min(1).max(20000).nullable(),
+  progressPercent: z.number().int().min(0).max(100).nullable(),
+  rating: z.number().int().min(1).max(5).nullable(),
+  journalCount: z.number().int().min(0),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type ReadingEntryDto = z.infer<typeof readingEntryDtoSchema>;
+
+export const readingEntriesListResponseSchema = z.object({
+  items: z.array(readingEntryDtoSchema),
+  shelfCounts: z.object({
+    currentlyReading: z.number().int().min(0),
+    wantToRead: z.number().int().min(0),
+    read: z.number().int().min(0),
+    dnf: z.number().int().min(0),
+  }),
+});
+
+export type ReadingEntriesListResponse = z.infer<
+  typeof readingEntriesListResponseSchema
+>;
+
+export const createReadingEntryInputSchema = z
+  .object({
+    schoolMaterialId: z
+      .string({ error: "Materyal kimliği geçersiz." })
+      .uuid("Geçersiz materyal kimliği.")
+      .optional(),
+    customTitle: z
+      .string({ error: "Kitap başlığı metin olmalıdır." })
+      .trim()
+      .min(1, "Kitap başlığı boş olamaz.")
+      .max(240, "Kitap başlığı en fazla 240 karakter olabilir.")
+      .optional(),
+    customAuthor: z
+      .string({ error: "Yazar adı metin olmalıdır." })
+      .trim()
+      .max(160, "Yazar adı en fazla 160 karakter olabilir.")
+      .nullable()
+      .optional(),
+    customIsbn: z
+      .string({ error: "ISBN metin olmalıdır." })
+      .trim()
+      .max(20, "ISBN en fazla 20 karakter olabilir.")
+      .nullable()
+      .optional(),
+    shelf: readingShelfSchema.default("want_to_read"),
+    currentPage: z
+      .number({ error: "Mevcut sayfa geçerli bir tam sayı olmalıdır." })
+      .int("Mevcut sayfa tam sayı olmalıdır.")
+      .min(0, "Mevcut sayfa 0'dan küçük olamaz.")
+      .max(20000, "Mevcut sayfa en fazla 20000 olabilir.")
+      .optional(),
+    totalPages: z
+      .number({ error: "Toplam sayfa geçerli bir tam sayı olmalıdır." })
+      .int("Toplam sayfa tam sayı olmalıdır.")
+      .min(1, "Toplam sayfa en az 1 olmalıdır.")
+      .max(20000, "Toplam sayfa en fazla 20000 olabilir.")
+      .nullable()
+      .optional(),
+    rating: z
+      .number({ error: "Puan 1 ile 5 arasında bir tam sayı olmalıdır." })
+      .int("Puan tam sayı olmalıdır.")
+      .min(1, "Puan en az 1 olmalıdır.")
+      .max(5, "Puan en fazla 5 olabilir.")
+      .nullable()
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.schoolMaterialId) ||
+      Boolean(data.customTitle && data.customTitle.trim().length > 0),
+    {
+      message: "Kütüphane kitabı seçin veya kitap başlığı girin.",
+      path: ["customTitle"],
+    },
+  )
+  .refine(
+    (data) =>
+      data.totalPages === undefined ||
+      data.totalPages === null ||
+      data.currentPage === undefined ||
+      data.currentPage <= data.totalPages,
+    {
+      message: "Mevcut sayfa, toplam sayfa sayısından büyük olamaz.",
+      path: ["currentPage"],
+    },
+  );
+
+export type CreateReadingEntryInput = z.input<
+  typeof createReadingEntryInputSchema
+>;
+export type CreateReadingEntryParsed = z.infer<
+  typeof createReadingEntryInputSchema
+>;
+
+export const updateReadingEntryInputSchema = z
+  .object({
+    shelf: readingShelfSchema.optional(),
+    currentPage: z
+      .number({ error: "Mevcut sayfa geçerli bir tam sayı olmalıdır." })
+      .int("Mevcut sayfa tam sayı olmalıdır.")
+      .min(0, "Mevcut sayfa 0'dan küçük olamaz.")
+      .max(20000, "Mevcut sayfa en fazla 20000 olabilir.")
+      .optional(),
+    totalPages: z
+      .number({ error: "Toplam sayfa geçerli bir tam sayı olmalıdır." })
+      .int("Toplam sayfa tam sayı olmalıdır.")
+      .min(1, "Toplam sayfa en az 1 olmalıdır.")
+      .max(20000, "Toplam sayfa en fazla 20000 olabilir.")
+      .nullable()
+      .optional(),
+    rating: z
+      .number({ error: "Puan 1 ile 5 arasında bir tam sayı olmalıdır." })
+      .int("Puan tam sayı olmalıdır.")
+      .min(1, "Puan en az 1 olmalıdır.")
+      .max(5, "Puan en fazla 5 olabilir.")
+      .nullable()
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      data.shelf !== undefined ||
+      data.currentPage !== undefined ||
+      data.totalPages !== undefined ||
+      data.rating !== undefined,
+    { message: "Güncellenecek en az bir alan belirtilmelidir." },
+  );
+
+export type UpdateReadingEntryInput = z.infer<
+  typeof updateReadingEntryInputSchema
+>;
+
+export const readingJournalDtoSchema = z.object({
+  id: z.string().uuid(),
+  readingEntryId: z.string().uuid(),
+  entryType: readingJournalTypeSchema,
+  pageNumber: z.number().int().min(1).max(20000).nullable(),
+  content: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type ReadingJournalDto = z.infer<typeof readingJournalDtoSchema>;
+
+export const readingJournalsListResponseSchema = z.object({
+  items: z.array(readingJournalDtoSchema),
+});
+
+export type ReadingJournalsListResponse = z.infer<
+  typeof readingJournalsListResponseSchema
+>;
+
+export const createReadingJournalInputSchema = z.object({
+  entryType: readingJournalTypeSchema.default("note"),
+  pageNumber: z
+    .number({ error: "Sayfa numarası geçerli bir tam sayı olmalıdır." })
+    .int("Sayfa numarası tam sayı olmalıdır.")
+    .min(1, "Sayfa numarası en az 1 olmalıdır.")
+    .max(20000, "Sayfa numarası en fazla 20000 olabilir.")
+    .nullable()
+    .optional(),
+  content: z
+    .string({ error: "Not içeriği zorunludur." })
+    .trim()
+    .min(1, "Not veya alıntı metni boş olamaz.")
+    .max(1500, "Not veya alıntı en fazla 1500 karakter olabilir."),
+});
+
+export type CreateReadingJournalInput = z.input<
+  typeof createReadingJournalInputSchema
+>;
+export type CreateReadingJournalParsed = z.infer<
+  typeof createReadingJournalInputSchema
+>;
+
+export const readingGoalDtoSchema = z.object({
+  goalYear: z.number().int().min(2020).max(2100),
+  targetBooks: z.number().int().min(1).max(500),
+  completedBooksThisYear: z.number().int().min(0),
+  progressPercent: z.number().int().min(0).max(100),
+  updatedAt: z.string(),
+});
+
+export type ReadingGoalDto = z.infer<typeof readingGoalDtoSchema>;
+
+export const upsertReadingGoalInputSchema = z.object({
+  targetBooks: z
+    .number({ error: "Hedef kitap sayısı tam sayı olmalıdır." })
+    .int("Hedef kitap sayısı tam sayı olmalıdır.")
+    .min(1, "Hedef en az 1 kitap olmalıdır.")
+    .max(500, "Hedef en fazla 500 kitap olabilir."),
+});
+
+export type UpsertReadingGoalInput = z.infer<
+  typeof upsertReadingGoalInputSchema
+>;
+
+export const recentlyReturnedPromptDtoSchema = z.object({
+  schoolMaterialId: z.string().uuid(),
+  title: z.string(),
+  author: z.string().nullable(),
+  deweyCode: z.string().nullable(),
+  materialType: z.enum(MATERIAL_TYPES),
+  pageCount: z.number().int().min(1).max(20000).nullable(),
+  returnedAt: z.string(),
+});
+
+export type RecentlyReturnedPromptDto = z.infer<
+  typeof recentlyReturnedPromptDtoSchema
+>;
+
+export const readingDashboardDtoSchema = z.object({
+  year: z.number().int().min(2020).max(2100),
+  currentlyReading: z.array(readingEntryDtoSchema),
+  statsThisMonth: z.object({
+    booksFinished: z.number().int().min(0),
+    pagesRead: z.number().int().min(0),
+  }),
+  statsAllTime: z.object({
+    totalBooksRead: z.number().int().min(0),
+    totalPagesRead: z.number().int().min(0),
+    totalJournalEntries: z.number().int().min(0),
+    shelfCounts: z.object({
+      currentlyReading: z.number().int().min(0),
+      wantToRead: z.number().int().min(0),
+      read: z.number().int().min(0),
+      dnf: z.number().int().min(0),
+    }),
+  }),
+  goal: readingGoalDtoSchema.nullable(),
+  completedBooksThisYear: z.number().int().min(0),
+  recentlyReturnedPrompts: z.array(recentlyReturnedPromptDtoSchema),
+});
+
+export type ReadingDashboardDto = z.infer<typeof readingDashboardDtoSchema>;

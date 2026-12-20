@@ -314,6 +314,16 @@ const createMaterialBaseSchema = z.object({
   isLoanable: z
     .boolean({ error: "Ödünç verilebilirlik alanı doğru/yanlış olmalıdır." })
     .optional(),
+  pageCount: z.preprocess(
+    preprocessOptionalInt,
+    z
+      .number({ error: "Sayfa sayısı geçerli bir tam sayı olmalıdır." })
+      .int("Sayfa sayısı tam sayı olmalıdır.")
+      .min(1, "Sayfa sayısı en az 1 olmalıdır.")
+      .max(20000, "Sayfa sayısı en fazla 20000 olabilir.")
+      .nullable()
+      .optional(),
+  ),
 });
 
 export const createMaterialSchema = createMaterialBaseSchema.transform(
@@ -386,6 +396,13 @@ export const updateMaterialSchema = z
     isLoanable: z
       .boolean({ error: "Ödünç verilebilirlik alanı doğru/yanlış olmalıdır." })
       .optional(),
+    pageCount: z
+      .number({ error: "Sayfa sayısı geçerli bir tam sayı olmalıdır." })
+      .int("Sayfa sayısı tam sayı olmalıdır.")
+      .min(1, "Sayfa sayısı en az 1 olmalıdır.")
+      .max(20000, "Sayfa sayısı en fazla 20000 olabilir.")
+      .nullable()
+      .optional(),
   })
   .refine(
     (data) => Object.values(data).some((val) => val !== undefined),
@@ -406,6 +423,7 @@ export const materialSummaryDtoSchema = z.object({
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES),
   language: z.string(),
+  pageCount: z.number().int().min(1).max(20000).nullable().optional(),
   isLoanable: z.boolean(),
   totalCopies: z.number().int().min(0),
   availableCopies: z.number().int().min(0),

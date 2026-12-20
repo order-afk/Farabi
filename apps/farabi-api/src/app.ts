@@ -28,6 +28,7 @@ import { registerCopyRoutes } from "./modules/copies/routes";
 import { registerLabelRoutes } from "./modules/labels/routes";
 import { registerMebTransferRoutes } from "./modules/meb-transfer/routes";
 import { registerOpsRoutes } from "./modules/ops/routes";
+import { registerReadingRoutes } from "./modules/reading/routes";
 import { registerReportsRoutes } from "./modules/reports/routes";
 import { registerReservationRoutes } from "./modules/reservations/routes";
 import { registerStudentRoutes } from "./modules/students/routes";
@@ -193,6 +194,7 @@ export async function buildApp(
   await registerLabelRoutes(app, { db, guards });
   await registerStudentRoutes(app, { db, guards });
   await registerReportsRoutes(app, { db, guards });
+  await registerReadingRoutes(app, { db, guards });
   await registerOpsRoutes(app, { db, guards });
 
   app.get(

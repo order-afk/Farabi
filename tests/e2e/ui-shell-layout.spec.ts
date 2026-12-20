@@ -160,6 +160,17 @@ test.describe("FARABİ v1.2.0 Design System & Shell Layout Regression E2E", () =
     await login(page, SYNTHETIC_STUDENT_USERNAME);
 
     await expect(page.getByTestId("nav-student-mode")).toBeVisible();
+    await expect(page.getByTestId("student-reading-home")).toBeVisible();
+    await assertNoHorizontalOverflow(
+      page,
+      "Student Reading Home (Light 1366x768)",
+    );
+
+    await page.getByTestId("nav-my-library").click();
+    await expect(page.getByTestId("student-library-page")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Student Library (Light 1366x768)");
+
+    await page.getByTestId("nav-browse").click();
     await expect(page.getByTestId("student-summary-strip")).toBeVisible();
     await expect(page.getByTestId("catalog-type-pills")).toBeVisible();
     await expect(page.getByTestId("catalog-table")).toBeVisible();

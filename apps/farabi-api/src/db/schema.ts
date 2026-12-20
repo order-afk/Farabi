@@ -8,11 +8,13 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   unique,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 import {
   CARD_STATUSES,
@@ -251,6 +253,7 @@ export const catalogRecords = pgTable(
     deweyCode: text("dewey_code"),
     materialType: materialTypeEnum("material_type").notNull().default("book"),
     language: text("language").notNull().default("tr"),
+    pageCount: integer("page_count"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -259,6 +262,10 @@ export const catalogRecords = pgTable(
     index("catalog_records_isbn_idx").on(t.isbn),
     index("catalog_records_title_idx").on(t.title),
     index("catalog_records_dewey_code_idx").on(t.deweyCode),
+    check(
+      "catalog_records_page_count_range_chk",
+      sql`${t.pageCount} IS NULL OR (${t.pageCount} >= 1 AND ${t.pageCount} <= 20000)`,
+    ),
   ],
 );
 
@@ -560,6 +567,213 @@ export const auditLogs = pgTable(
     index("audit_logs_school_created_at_idx").on(
       t.schoolId,
       t.createdAt.desc(),
+    ),
+  ],
+);
+
+// 17. reading_entries — strictly owner-only & tenant-scoped reading shelves
+export const readingEntries = pgTable(
+  "reading_entries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    schoolMaterialId: uuid("school_material_id"),
+    customTitle: varchar("custom_title", { length: 240 }),
+    customAuthor: varchar("custom_author", { length: 160 }),
+    customIsbn: varchar("custom_isbn", { length: 20 }),
+    shelf: varchar("shelf", { length: 32 }).notNull(),
+    currentPage: integer("current_page").notNull().default(0),
+    totalPages: integer("total_pages"),
+    rating: smallint("rating"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("reading_entries_school_user_id_unique").on(
+      t.schoolId,
+      t.userId,
+      t.id,
+    ),
+    foreignKey({
+      columns: [t.schoolId, t.schoolMaterialId],
+      foreignColumns: [schoolMaterials.schoolId, schoolMaterials.id],
+      name: "reading_entries_school_material_fk",
+    }).onDelete("set null"),
+    check(
+      "reading_entries_shelf_chk",
+      sql`${t.shelf} IN ('want_to_read', 'currently_reading', 'read', 'dnf')`,
+    ),
+    check(
+      "reading_entries_current_page_range_chk",
+      sql`${t.currentPage} >= 0 AND ${t.currentPage} <= 20000`,
+    ),
+    check(
+      "reading_entries_total_pages_range_chk",
+      sql`${t.totalPages} IS NULL OR (${t.totalPages} >= 1 AND ${t.totalPages} <= 20000)`,
+    ),
+    check(
+      "reading_entries_rating_range_chk",
+      sql`${t.rating} IS NULL OR (${t.rating} >= 1 AND ${t.rating} <= 5)`,
+    ),
+    check(
+      "reading_entries_material_or_custom_title_chk",
+      sql`${t.schoolMaterialId} IS NOT NULL OR (${t.customTitle} IS NOT NULL AND length(btrim(${t.customTitle})) > 0)`,
+    ),
+    check(
+      "reading_entries_current_lte_total_chk",
+      sql`${t.totalPages} IS NULL OR ${t.currentPage} <= ${t.totalPages}`,
+    ),
+    uniqueIndex("reading_entries_school_user_material_uidx")
+      .on(t.schoolId, t.userId, t.schoolMaterialId)
+      .where(sql`${t.schoolMaterialId} IS NOT NULL`),
+    index("reading_entries_school_user_shelf_updated_idx").on(
+      t.schoolId,
+      t.userId,
+      t.shelf,
+      t.updatedAt.desc(),
+    ),
+  ],
+);
+
+// 18. reading_progress_logs — page delta history for monthly & all-time reading stats
+export const readingProgressLogs = pgTable(
+  "reading_progress_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readingEntryId: uuid("reading_entry_id").notNull(),
+    previousPage: integer("previous_page").notNull(),
+    newPage: integer("new_page").notNull(),
+    pagesDelta: integer("pages_delta").notNull(),
+    loggedAt: timestamp("logged_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.userId, t.readingEntryId],
+      foreignColumns: [
+        readingEntries.schoolId,
+        readingEntries.userId,
+        readingEntries.id,
+      ],
+      name: "reading_progress_logs_entry_fk",
+    }).onDelete("cascade"),
+    check(
+      "reading_progress_logs_previous_page_chk",
+      sql`${t.previousPage} >= 0`,
+    ),
+    check("reading_progress_logs_new_page_chk", sql`${t.newPage} >= 0`),
+    index("reading_progress_logs_school_user_logged_idx").on(
+      t.schoolId,
+      t.userId,
+      t.loggedAt.desc(),
+    ),
+  ],
+);
+
+// 19. reading_journals — strictly owner-only private notes & quotes (KVKK)
+export const readingJournals = pgTable(
+  "reading_journals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readingEntryId: uuid("reading_entry_id").notNull(),
+    entryType: varchar("entry_type", { length: 16 }).notNull().default("note"),
+    pageNumber: integer("page_number"),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.schoolId, t.userId, t.readingEntryId],
+      foreignColumns: [
+        readingEntries.schoolId,
+        readingEntries.userId,
+        readingEntries.id,
+      ],
+      name: "reading_journals_entry_fk",
+    }).onDelete("cascade"),
+    check(
+      "reading_journals_entry_type_chk",
+      sql`${t.entryType} IN ('note', 'quote')`,
+    ),
+    check(
+      "reading_journals_page_number_range_chk",
+      sql`${t.pageNumber} IS NULL OR (${t.pageNumber} >= 1 AND ${t.pageNumber} <= 20000)`,
+    ),
+    check(
+      "reading_journals_content_length_chk",
+      sql`length(btrim(${t.content})) >= 1 AND length(${t.content}) <= 1500`,
+    ),
+    index("reading_journals_school_user_entry_created_idx").on(
+      t.schoolId,
+      t.userId,
+      t.readingEntryId,
+      t.createdAt.desc(),
+    ),
+  ],
+);
+
+// 20. reading_goals — annual per-student book reading goal
+export const readingGoals = pgTable(
+  "reading_goals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goalYear: integer("goal_year").notNull(),
+    targetBooks: integer("target_books").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("reading_goals_school_user_year_unique").on(
+      t.schoolId,
+      t.userId,
+      t.goalYear,
+    ),
+    check(
+      "reading_goals_year_range_chk",
+      sql`${t.goalYear} >= 2020 AND ${t.goalYear} <= 2100`,
+    ),
+    check(
+      "reading_goals_target_books_range_chk",
+      sql`${t.targetBooks} >= 1 AND ${t.targetBooks} <= 500`,
     ),
   ],
 );

@@ -240,6 +240,7 @@ export async function registerCatalogRoutes(
             deweyCode: body.deweyCode ?? null,
             materialType: body.materialType,
             language: body.language,
+            pageCount: body.pageCount ?? null,
           })
           .returning();
 
@@ -295,6 +296,7 @@ export async function registerCatalogRoutes(
           deweyCode: catalog.deweyCode,
           materialType: catalog.materialType,
           language: catalog.language,
+          pageCount: catalog.pageCount,
           isLoanable: material.isLoanable,
           createdAt: material.createdAt,
         });
@@ -360,6 +362,7 @@ export async function registerCatalogRoutes(
           catalogPatch.materialType = body.materialType;
         }
         if (body.language !== undefined) catalogPatch.language = body.language;
+        if (body.pageCount !== undefined) catalogPatch.pageCount = body.pageCount;
 
         let effectiveCatalogRecordId = existing.catalogRecordId;
         let copyOnWrite = false;
@@ -429,6 +432,10 @@ export async function registerCatalogRoutes(
                   catalogPatch.language !== undefined
                     ? catalogPatch.language
                     : currentCatalog.language,
+                pageCount:
+                  catalogPatch.pageCount !== undefined
+                    ? catalogPatch.pageCount
+                    : currentCatalog.pageCount,
               })
               .returning({ id: catalogRecords.id });
 
