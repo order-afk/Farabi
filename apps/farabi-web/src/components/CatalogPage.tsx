@@ -7,7 +7,9 @@ import {
   type PaginatedMeta,
 } from "@farabi/shared";
 import { createMaterial, searchCatalog } from "../lib/inventory-client";
+import { getDeweyBadgeInfo } from "../lib/dewey-badge";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
+import { CameraIcon } from "./Icons";
 
 interface CatalogPageProps {
   canMutate: boolean;
@@ -405,23 +407,24 @@ export default function CatalogPage({
           type="button"
           onClick={() => setCameraTarget("search")}
           data-testid="catalog-search-camera-button"
-          className="rounded border px-4 py-2 sm:px-3 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
+          className="inline-flex items-center justify-center gap-1.5 rounded border px-3 py-2 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0 whitespace-nowrap"
           style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+            color: "var(--farabi-text)",
           }}
         >
-          Kamera
+          <CameraIcon width={15} height={15} />
+          <span>Kamera</span>
         </button>
         <button
           type="submit"
           data-testid="catalog-search-submit"
-          className="rounded border px-4 py-2 sm:px-3 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
+          className="rounded border px-4 py-2 sm:px-3.5 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0"
           style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
+            backgroundColor: "var(--farabi-surface-subtle)",
+            borderColor: "var(--farabi-border-strong)",
+            color: "var(--farabi-text)",
           }}
         >
           Ara
@@ -444,7 +447,10 @@ export default function CatalogPage({
 
       <div
         className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
+        style={{
+          borderColor: "var(--farabi-border)",
+          backgroundColor: "var(--farabi-surface)",
+        }}
       >
         <table
           data-testid="catalog-table"
@@ -452,19 +458,21 @@ export default function CatalogPage({
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wider"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
-              <th className="px-3 py-2 font-bold">Başlık / Yazar</th>
-              <th className="hidden sm:table-cell px-3 py-2 font-bold">
+              <th className="px-3 py-2.5 font-bold">Başlık / Yazar</th>
+              <th className="hidden sm:table-cell px-3 py-2.5 font-bold">
                 ISBN / Tür
               </th>
-              <th className="px-2 sm:px-3 py-2 font-bold">Müsaitlik</th>
-              <th className="px-2 sm:px-3 py-2 font-bold text-right">İşlem</th>
+              <th className="px-2 sm:px-3 py-2.5 font-bold">Müsaitlik</th>
+              <th className="px-2 sm:px-3 py-2.5 font-bold text-right">
+                İşlem
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -473,7 +481,7 @@ export default function CatalogPage({
                 <td
                   colSpan={4}
                   className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Katalog yükleniyor...
                 </td>
@@ -483,80 +491,110 @@ export default function CatalogPage({
                 <td
                   colSpan={4}
                   className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Arama kriterlerine uygun materyal bulunamadı.
                 </td>
               </tr>
             ) : (
-              items.map((item) => (
-                <tr
-                  key={item.schoolMaterialId}
-                  className="border-t"
-                  style={{ borderColor: "var(--border-default)" }}
-                >
-                  <td className="px-3 py-2.5 min-w-0 break-words">
-                    <p className="font-semibold">{item.title}</p>
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      {item.author ?? "Yazar belirtilmemiş"}
-                      {item.publisher ? ` • ${item.publisher}` : ""}
-                      {item.publicationYear ? ` (${item.publicationYear})` : ""}
-                    </p>
-                    <p
-                      className="sm:hidden text-xs mt-0.5"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      {MATERIAL_TYPE_LABELS_TR[item.materialType]}
-                      {item.isbn ? ` • ${item.isbn}` : ""}
-                    </p>
-                  </td>
-                  <td className="hidden sm:table-cell px-3 py-2.5 text-xs">
-                    <p>{item.isbn ?? "—"}</p>
-                    <p style={{ color: "var(--text-secondary)" }}>
-                      {MATERIAL_TYPE_LABELS_TR[item.materialType]}
-                      {item.deweyCode ? ` • ${item.deweyCode}` : ""}
-                    </p>
-                  </td>
-                  <td className="px-2 sm:px-3 py-2.5">
-                    <span
-                      data-testid="material-availability-badge"
-                      className="inline-block rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap"
-                      style={{
-                        backgroundColor: "var(--badge-bg)",
-                        color: "var(--badge-fg)",
-                      }}
-                    >
-                      Müsait: {item.availableCopies}/{item.totalCopies}
-                    </span>
-                    {!item.isLoanable && (
+              items.map((item) => {
+                const dewey = getDeweyBadgeInfo(item.deweyCode);
+                const hasAvailable = item.availableCopies > 0;
+                return (
+                  <tr
+                    key={item.schoolMaterialId}
+                    className="border-t"
+                    style={{ borderColor: "var(--farabi-border)" }}
+                  >
+                    <td className="px-3 py-2.5 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={dewey.className}
+                          title={`Dewey: ${item.deweyCode ?? "Belirtilmemiş"} (${dewey.groupName})`}
+                        >
+                          {dewey.label}
+                        </span>
+                        <div className="min-w-0 break-words">
+                          <p
+                            className="font-semibold leading-snug"
+                            style={{ color: "var(--farabi-text)" }}
+                          >
+                            {item.title}
+                          </p>
+                          <p
+                            className="text-xs mt-0.5"
+                            style={{ color: "var(--farabi-text-muted)" }}
+                          >
+                            {item.author ?? "Yazar belirtilmemiş"}
+                            {item.publisher ? ` • ${item.publisher}` : ""}
+                            {item.publicationYear
+                              ? ` (${item.publicationYear})`
+                              : ""}
+                          </p>
+                          <p
+                            className="sm:hidden text-xs mt-0.5 tabular-nums"
+                            style={{ color: "var(--farabi-text-muted)" }}
+                          >
+                            {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                            {item.isbn ? ` • ${item.isbn}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="hidden sm:table-cell px-3 py-2.5 text-xs">
+                      <p className="font-mono tabular-nums font-medium">
+                        {item.isbn ?? "—"}
+                      </p>
+                      <p style={{ color: "var(--farabi-text-muted)" }}>
+                        {MATERIAL_TYPE_LABELS_TR[item.materialType]}
+                        {item.deweyCode ? ` • ${item.deweyCode}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-2 sm:px-3 py-2.5">
                       <span
-                        className="block text-xs mt-1"
-                        style={{ color: "var(--text-secondary)" }}
+                        data-testid="material-availability-badge"
+                        className="inline-block rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap tabular-nums"
+                        style={
+                          hasAvailable
+                            ? {
+                                backgroundColor: "var(--farabi-teal-soft)",
+                                color: "var(--farabi-teal-text)",
+                              }
+                            : {
+                                backgroundColor: "var(--farabi-gold-soft)",
+                                color: "var(--farabi-gold-text)",
+                              }
+                        }
                       >
-                        Ödünç verilmez
+                        Müsait: {item.availableCopies}/{item.totalCopies}
                       </span>
-                    )}
-                  </td>
-                  <td className="px-2 sm:px-3 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => onSelectMaterial(item.schoolMaterialId)}
-                      data-testid="material-detail-button"
-                      className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-                      style={{
-                        backgroundColor: "var(--surface-page)",
-                        borderColor: "var(--border-default)",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      Detay
-                    </button>
-                  </td>
-                </tr>
-              ))
+                      {!item.isLoanable && (
+                        <span
+                          className="block text-xs mt-1"
+                          style={{ color: "var(--farabi-text-muted)" }}
+                        >
+                          Ödünç verilmez
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 sm:px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onSelectMaterial(item.schoolMaterialId)}
+                        data-testid="material-detail-button"
+                        className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
+                        style={{
+                          backgroundColor: "var(--farabi-surface)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        Detay
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

@@ -31,6 +31,7 @@ test.describe("FARABİ Reports, Policy Settings & Safe Backup E2E", () => {
     await page.getByTestId("reports-period-select").selectOption("all");
     await expect(page.getByTestId("reports-period-select")).toHaveValue("all");
 
+    await page.getByTestId("reports-tab-overdue").click();
     const overdueDownloadPromise = page.waitForEvent("download");
     await page.getByTestId("overdue-export-btn").click();
     const overdueDownload = await overdueDownloadPromise;

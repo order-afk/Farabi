@@ -22,27 +22,27 @@ const STATUS_META: Record<
 > = {
   create: {
     label: "Yeni",
-    bg: "var(--success-bg)",
-    fg: "var(--success-fg)",
-    border: "var(--success-border)",
+    bg: "var(--farabi-teal-soft)",
+    fg: "var(--farabi-teal-text)",
+    border: "var(--farabi-teal)",
   },
   update: {
     label: "Güncellenecek",
-    bg: "var(--surface-card)",
-    fg: "var(--brand-bg)",
-    border: "var(--brand-bg)",
+    bg: "var(--farabi-primary-soft)",
+    fg: "var(--farabi-primary-text)",
+    border: "var(--farabi-primary)",
   },
   unchanged: {
     label: "Değişmeyen",
-    bg: "var(--surface-subtle)",
-    fg: "var(--text-secondary)",
-    border: "var(--border-default)",
+    bg: "var(--farabi-surface-subtle)",
+    fg: "var(--farabi-text-muted)",
+    border: "var(--farabi-border)",
   },
   invalid: {
     label: "Hatalı",
-    bg: "var(--alert-bg)",
-    fg: "var(--alert-fg)",
-    border: "var(--alert-border)",
+    bg: "var(--farabi-danger-soft)",
+    fg: "var(--farabi-danger-text)",
+    border: "var(--farabi-danger)",
   },
 };
 

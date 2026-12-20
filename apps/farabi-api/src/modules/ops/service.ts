@@ -137,6 +137,29 @@ function buildSafeAuditSummary(
     }
   }
 
+  if (action === "AUTH_LOGIN") {
+    return "Oturum açıldı.";
+  }
+
+  if (action === "AUTH_LOGOUT") {
+    return "Oturum kapatıldı.";
+  }
+
+  if (action === "AUTH_REFRESH_REUSE_DETECTED") {
+    return "Yetkisiz oturum yenileme denemesi algılandı.";
+  }
+
+  if (action === "STUDENT_BULK_IMPORT") {
+    const createdCount =
+      typeof meta.createdCount === "number" ? meta.createdCount : 0;
+    const updatedCount =
+      typeof meta.updatedCount === "number" ? meta.updatedCount : 0;
+    if (createdCount > 0 || updatedCount > 0) {
+      return `${baseLabel}: ${createdCount} yeni, ${updatedCount} güncellendi.`;
+    }
+    return `${baseLabel} tamamlandı.`;
+  }
+
   const entityLabelTr: Readonly<Record<string, string>> = {
     school: "okul",
     unit: "birim",
@@ -148,6 +171,8 @@ function buildSafeAuditSummary(
     library_card: "kütüphane kartı",
     report: "rapor",
     user: "kullanıcı",
+    auth: "oturum",
+    session: "oturum",
   };
   const entityLabel = entityLabelTr[entityType] ?? "kayıt";
   return `${baseLabel} (${entityLabel}).`;

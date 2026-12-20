@@ -138,3 +138,51 @@ a:focus-visible {
   background-color: #ffffff;
   color: #000000;
 }
+
+/* v1.2.0-b Dewey book-spine badges (WCAG AA muted academic palette, zero blur/animation) */
+.dewey-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.35rem;
+  height: 2.35rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  border-left-width: 3px;
+  border-left-style: solid;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.dewey-badge-default {
+  background-color: var(--farabi-surface-subtle);
+  border-left-color: var(--farabi-border-strong);
+  color: var(--farabi-text-muted);
+}
+
+.dewey-badge-0 { background-color: #eceef2; border-left-color: #475569; color: #334155; }
+.dewey-badge-1 { background-color: #f1edf5; border-left-color: #6b4e7d; color: #4c355b; }
+.dewey-badge-2 { background-color: #f5efe6; border-left-color: #8c6239; color: #634222; }
+.dewey-badge-3 { background-color: #e7eef4; border-left-color: #172b3a; color: #172b3a; }
+.dewey-badge-4 { background-color: #e6f2f0; border-left-color: #39776f; color: #23524c; }
+.dewey-badge-5 { background-color: #eaf2ec; border-left-color: #3d6b52; color: #284b38; }
+.dewey-badge-6 { background-color: #f6efe4; border-left-color: #a67238; color: #754d1e; }
+.dewey-badge-7 { background-color: #f5ecee; border-left-color: #8b4a57; color: #67323d; }
+.dewey-badge-8 { background-color: #e8eef4; border-left-color: #2b4f70; color: #1d3852; }
+.dewey-badge-9 { background-color: #f4efe6; border-left-color: #7c5c3c; color: #563e26; }
+
+:root.dark .dewey-badge-0, :root[data-theme="dark"] .dewey-badge-0 { background-color: #222731; border-left-color: #94a3b8; color: #cbd5e1; }
+:root.dark .dewey-badge-1, :root[data-theme="dark"] .dewey-badge-1 { background-color: #282130; border-left-color: #b794d4; color: #e2d4f0; }
+:root.dark .dewey-badge-2, :root[data-theme="dark"] .dewey-badge-2 { background-color: #2b241b; border-left-color: #d4a163; color: #ebd0ac; }
+:root.dark .dewey-badge-3, :root[data-theme="dark"] .dewey-badge-3 { background-color: #1c2b3c; border-left-color: #60a5fa; color: #bfdbfe; }
+:root.dark .dewey-badge-4, :root[data-theme="dark"] .dewey-badge-4 { background-color: #172d2b; border-left-color: #4fa397; color: #9de0d6; }
+:root.dark .dewey-badge-5, :root[data-theme="dark"] .dewey-badge-5 { background-color: #1a2c24; border-left-color: #6ab08a; color: #b7e2c9; }
+:root.dark .dewey-badge-6, :root[data-theme="dark"] .dewey-badge-6 { background-color: #2c2418; border-left-color: #d4a163; color: #f0cf9e; }
+:root.dark .dewey-badge-7, :root[data-theme="dark"] .dewey-badge-7 { background-color: #2f1f24; border-left-color: #d68594; color: #f2ccd4; }
+:root.dark .dewey-badge-8, :root[data-theme="dark"] .dewey-badge-8 { background-color: #1c2a3a; border-left-color: #6ea8dc; color: #c4dff7; }
+:root.dark .dewey-badge-9, :root[data-theme="dark"] .dewey-badge-9 { background-color: #29231b; border-left-color: #c9a275; color: #ebd3b5; }
+

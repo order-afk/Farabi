@@ -218,27 +218,34 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
                   <td className="px-3 py-2">
                     {LIBRARY_UNIT_TYPE_LABELS_TR[unit.unitType]}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5">
                     <span
                       className="rounded px-2 py-0.5 text-xs font-bold"
-                      style={{
-                        backgroundColor: "var(--badge-bg)",
-                        color: "var(--badge-fg)",
-                      }}
+                      style={
+                        unit.isActive
+                          ? {
+                              backgroundColor: "var(--farabi-teal-soft)",
+                              color: "var(--farabi-teal-text)",
+                            }
+                          : {
+                              backgroundColor: "var(--farabi-surface-subtle)",
+                              color: "var(--farabi-text-muted)",
+                            }
+                      }
                     >
                       {unit.isActive ? "Aktif" : "Pasif"}
                     </span>
                   </td>
                   {canMutate && (
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"
                         onClick={() => handleToggleActive(unit)}
                         className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
                         style={{
-                          backgroundColor: "var(--surface-page)",
-                          borderColor: "var(--border-default)",
-                          color: "var(--text-primary)",
+                          backgroundColor: "var(--farabi-surface)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
                         }}
                       >
                         {unit.isActive ? "Pasife Al" : "Aktifleştir"}

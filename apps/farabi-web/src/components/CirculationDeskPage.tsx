@@ -9,10 +9,11 @@ import {
 } from "@farabi/shared";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 import { formatApiError } from "../lib/api-client";
-import { checkoutCopy, returnCopy } from "../lib/circulation-client";
+import { checkoutCopy, listLoans, returnCopy } from "../lib/circulation-client";
 import { formatDateTimeTr, formatDateTr } from "../lib/date-format";
 import { lookupBarcode } from "../lib/inventory-client";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
+import { CameraIcon, UserIcon } from "./Icons";
 
 type DeskMode = "checkout" | "return";
 type CameraTarget = "student" | "checkout_copy" | "return_copy" | null;
@@ -66,7 +67,48 @@ export default function CirculationDeskPage() {
     useState<ReservationDto | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLogEntry[]>([]);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget>(null);
+  const [studentLoanStats, setStudentLoanStats] = useState<{
+    activeCount: number;
+    overdueCount: number;
+  } | null>(null);
   const inFlightRef = useRef(false);
+
+  const refreshSelectedStudentStats = useCallback(
+    async (student: SelectedStudent | null) => {
+      if (!student) {
+        setStudentLoanStats(null);
+        return;
+      }
+      try {
+        const res = await listLoans({
+          page: 1,
+          limit: 25,
+          status: "active",
+          q: student.schoolNumber,
+        });
+        const matched = res.items.filter(
+          (loan) =>
+            (student.studentId && loan.studentId === student.studentId) ||
+            loan.studentSchoolNumber?.toUpperCase() ===
+              student.schoolNumber.toUpperCase(),
+        );
+        const overdueCount = matched.filter(
+          (loan) => loan.isOverdue || loan.status === "overdue",
+        ).length;
+        setStudentLoanStats({
+          activeCount: matched.length,
+          overdueCount,
+        });
+      } catch {
+        setStudentLoanStats(null);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void refreshSelectedStudentStats(selectedStudent);
+  }, [selectedStudent, refreshSelectedStudentStats]);
 
   const appendLog = useCallback((entry: Omit<SessionLogEntry, "id" | "time">) => {
     const newEntry: SessionLogEntry = {
@@ -180,6 +222,7 @@ export default function CirculationDeskPage() {
           title: result.loan.materialTitle,
           detail: `${studentLabel} • Son Teslim: ${dueDateText}`,
         });
+        void refreshSelectedStudentStats(activeStudent);
       } catch (err) {
         setFeedback({
           tone: "error",
@@ -650,191 +693,343 @@ export default function CirculationDeskPage() {
       )}
 
       {mode === "checkout" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Step 1: Student Selection */}
-          <div
-            className="rounded border p-4 space-y-3"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              borderColor: "var(--border-default)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold">1. Öğrenci Seçimi</h2>
-              {selectedStudent && (
-                <button
-                  type="button"
-                  onClick={clearDeskStudent}
-                  data-testid="desk-clear-student"
-                  className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+        <div className="space-y-4">
+          {selectedStudent && (
+            <div
+              data-testid="desk-selected-student"
+              className="rounded border-2 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+              style={{
+                backgroundColor: "var(--farabi-teal-soft)",
+                borderColor: "var(--farabi-teal)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
+                <span
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full shrink-0"
                   style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
+                    backgroundColor: "var(--farabi-surface)",
+                    color: "var(--farabi-teal-text)",
+                    border: "1px solid var(--farabi-teal)",
                   }}
                 >
-                  Öğrenciyi Temizle
-                </button>
-              )}
-            </div>
-
-            {selectedStudent ? (
-              <div
-                data-testid="desk-selected-student"
-                className="rounded border p-3"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--success-border)",
-                }}
-              >
-                <p
-                  className="text-xs font-bold uppercase"
-                  style={{ color: "var(--success-fg)" }}
-                >
-                  Seçili Öğrenci
-                </p>
-                <p className="text-base font-bold mt-0.5">
-                  {selectedStudent.fullName ??
-                    `Okul No: ${selectedStudent.schoolNumber}`}
-                </p>
-                <p
-                  className="text-xs mt-0.5"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Okul No: {selectedStudent.schoolNumber}
-                  {selectedStudent.grade && selectedStudent.section
-                    ? ` • Sınıf: ${selectedStudent.grade}/${selectedStudent.section}`
-                    : ""}
-                </p>
+                  <UserIcon width={18} height={18} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="text-[11px] font-bold uppercase tracking-wider"
+                      style={{ color: "var(--farabi-teal-text)" }}
+                    >
+                      Seçili Öğrenci
+                    </span>
+                    {selectedStudent.grade && selectedStudent.section && (
+                      <span
+                        className="rounded px-2 py-0.5 text-[11px] font-bold"
+                        style={{
+                          backgroundColor: "var(--farabi-surface)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        {selectedStudent.grade}/{selectedStudent.section}
+                      </span>
+                    )}
+                    {studentLoanStats && (
+                      <span
+                        className="rounded px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+                        style={{
+                          backgroundColor: "var(--farabi-surface)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        Aktif Ödünç: {studentLoanStats.activeCount}
+                      </span>
+                    )}
+                    {studentLoanStats && (
+                      <span
+                        className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
+                        style={
+                          studentLoanStats.overdueCount > 0
+                            ? {
+                                backgroundColor: "var(--farabi-danger-soft)",
+                                color: "var(--farabi-danger-text)",
+                              }
+                            : {
+                                backgroundColor: "var(--farabi-surface)",
+                                color: "var(--farabi-teal-text)",
+                              }
+                        }
+                      >
+                        {studentLoanStats.overdueCount > 0
+                          ? `Gecikmiş: ${studentLoanStats.overdueCount}`
+                          : "Gecikme Yok"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-base font-bold leading-snug mt-0.5">
+                    {selectedStudent.fullName ??
+                      `Okul No: ${selectedStudent.schoolNumber}`}{" "}
+                    <span
+                      className="text-xs font-mono tabular-nums font-semibold"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      ({selectedStudent.schoolNumber})
+                    </span>
+                  </p>
+                </div>
               </div>
-            ) : (
-              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Öğrenci kütüphane kartını USB okuyucu ile okutun veya aşağıdan
-                okul numarası / kart kodu girin.
-              </p>
-            )}
 
-            <form
-              onSubmit={handleSelectStudentSubmit}
-              className="flex flex-wrap gap-2"
-            >
-              <input
-                type="text"
-                value={studentInput}
-                onChange={(e) => setStudentInput(e.target.value)}
-                placeholder="Okul No (örn. SYN-0901) veya kart kodu..."
-                aria-label="Öğrenci okul numarası veya kart kodu"
-                data-testid="desk-student-input"
-                className="flex-1 min-w-44 rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
-              />
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => setCameraTarget("student")}
-                data-testid="desk-student-camera-button"
-                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                onClick={clearDeskStudent}
+                data-testid="desk-clear-student"
+                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                 style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
                 }}
               >
-                Kamera
+                Değiştir / Temizle
               </button>
-              <button
-                type="submit"
-                disabled={busy || studentInput.trim().length === 0}
-                data-testid="desk-select-student-submit"
-                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Step 1: Student Selection */}
+            <div
+              className="rounded p-4 space-y-3"
+              style={
+                !selectedStudent
+                  ? {
+                      backgroundColor: "var(--farabi-surface)",
+                      border: "2px solid var(--farabi-primary)",
+                    }
+                  : {
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      border: "1px solid var(--farabi-border)",
+                      opacity: 0.85,
+                    }
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <span
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
+                    style={
+                      !selectedStudent
+                        ? {
+                            backgroundColor: "var(--farabi-primary)",
+                            color: "var(--farabi-on-primary)",
+                          }
+                        : {
+                            backgroundColor: "var(--farabi-teal-soft)",
+                            color: "var(--farabi-teal-text)",
+                          }
+                    }
+                  >
+                    1
+                  </span>
+                  <span>Öğrenci Seçimi</span>
+                </h2>
+                <span
+                  className="text-[11px] font-semibold"
+                  style={{
+                    color: !selectedStudent
+                      ? "var(--farabi-primary-text)"
+                      : "var(--farabi-teal-text)",
+                  }}
+                >
+                  {!selectedStudent ? "Aktif Adım" : "Tamamlandı"}
+                </span>
+              </div>
+
+              <p
+                className="text-xs"
+                style={{ color: "var(--farabi-text-muted)" }}
               >
-                Öğrenciyi Seç
-              </button>
+                Öğrenci kütüphane kartını USB okuyucu ile okutun veya okul
+                numarası / kart kodu girin.
+              </p>
+
+              <form
+                onSubmit={handleSelectStudentSubmit}
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={studentInput}
+                  onChange={(e) => setStudentInput(e.target.value)}
+                  placeholder="Okul no veya kart kodu..."
+                  aria-label="Öğrenci okul numarası veya kart kodu"
+                  data-testid="desk-student-input"
+                  className="min-w-0 flex-1 w-full rounded border px-3 py-2 text-sm tabular-nums"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border-strong)",
+                    color: "var(--farabi-text)",
+                  }}
+                />
+                <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setCameraTarget("student")}
+                    data-testid="desk-student-camera-button"
+                    className="inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+                    style={{
+                      backgroundColor: "var(--farabi-surface)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
+                  >
+                    <CameraIcon width={14} height={14} />
+                    <span>Kamera</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy || studentInput.trim().length === 0}
+                    data-testid="desk-select-student-submit"
+                    className="flex-1 sm:flex-none rounded px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                    style={
+                      !selectedStudent
+                        ? {
+                            backgroundColor: "var(--farabi-primary)",
+                            color: "var(--farabi-on-primary)",
+                          }
+                        : {
+                            backgroundColor: "var(--farabi-surface)",
+                            border: "1px solid var(--farabi-border)",
+                            color: "var(--farabi-text)",
+                          }
+                    }
+                  >
+                    Öğrenciyi Seç
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Step 2: Physical Copy Checkout */}
+            <form
+              onSubmit={handleCheckoutSubmit}
+              className="rounded p-4 space-y-3"
+              style={
+                selectedStudent
+                  ? {
+                      backgroundColor: "var(--farabi-surface)",
+                      border: "2px solid var(--farabi-primary)",
+                    }
+                  : {
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      border: "1px solid var(--farabi-border)",
+                      opacity: 0.78,
+                    }
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <span
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
+                    style={
+                      selectedStudent
+                        ? {
+                            backgroundColor: "var(--farabi-primary)",
+                            color: "var(--farabi-on-primary)",
+                          }
+                        : {
+                            backgroundColor: "var(--farabi-border-strong)",
+                            color: "var(--farabi-surface)",
+                          }
+                    }
+                  >
+                    2
+                  </span>
+                  <span>Fiziksel Nüsha Okutma</span>
+                </h2>
+                <span
+                  className="text-[11px] font-semibold"
+                  style={{
+                    color: selectedStudent
+                      ? "var(--farabi-primary-text)"
+                      : "var(--farabi-text-muted)",
+                  }}
+                >
+                  {selectedStudent ? "Okutmaya Hazır" : "Öğrenci Bekleniyor"}
+                </span>
+              </div>
+
+              <p
+                className="text-xs"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                Öğrenci seçiliyken kitabın demirbaş barkodunu okuttuğunuzda
+                ödünç işlemi otomatik olarak tamamlanır.
+              </p>
+
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <input
+                  type="text"
+                  value={copyInput}
+                  onChange={(e) => setCopyInput(e.target.value)}
+                  placeholder="Demirbaş barkodu (örn. FRB-000001)"
+                  aria-label="Demirbaş barkod kodu"
+                  data-testid="desk-copy-input"
+                  className="min-w-0 flex-1 w-full rounded border px-3 py-2 text-sm font-mono tabular-nums"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border-strong)",
+                    color: "var(--farabi-text)",
+                  }}
+                />
+                <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setCameraTarget("checkout_copy")}
+                    data-testid="desk-checkout-camera-button"
+                    className="inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+                    style={{
+                      backgroundColor: "var(--farabi-surface)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
+                  >
+                    <CameraIcon width={14} height={14} />
+                    <span>Kamera</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy || copyInput.trim().length === 0}
+                    data-testid="desk-checkout-submit"
+                    className="flex-1 sm:flex-none rounded px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                    style={{
+                      backgroundColor: "var(--farabi-primary)",
+                      color: "var(--farabi-on-primary)",
+                    }}
+                  >
+                    {busy ? "İşleniyor..." : "Ödünç Ver"}
+                  </button>
+                </div>
+              </div>
             </form>
           </div>
-
-          {/* Step 2: Physical Copy Checkout */}
-          <form
-            onSubmit={handleCheckoutSubmit}
-            className="rounded border p-4 space-y-3"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              borderColor: "var(--border-default)",
-            }}
-          >
-            <h2 className="text-sm font-bold">2. Fiziksel Nüsha Okutma</h2>
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Öğrenci seçiliyken kitabın demirbaş barkodunu okuttuğunuzda ödünç
-              işlemi otomatik olarak tamamlanır.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                value={copyInput}
-                onChange={(e) => setCopyInput(e.target.value)}
-                placeholder="Demirbaş kodu (örn. FRB-2026-000001)..."
-                aria-label="Demirbaş barkod kodu"
-                data-testid="desk-copy-input"
-                className="flex-1 min-w-44 rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setCameraTarget("checkout_copy")}
-                data-testid="desk-checkout-camera-button"
-                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Kamera
-              </button>
-              <button
-                type="submit"
-                disabled={busy || copyInput.trim().length === 0}
-                data-testid="desk-checkout-submit"
-                className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
-                }}
-              >
-                {busy ? "İşleniyor..." : "Ödünç Ver"}
-              </button>
-            </div>
-          </form>
         </div>
       ) : (
         <form
           onSubmit={handleReturnSubmit}
-          className="rounded border p-4 space-y-3"
+          className="rounded p-4 space-y-3"
           style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
+            backgroundColor: "var(--farabi-surface)",
+            border: "2px solid var(--farabi-primary)",
           }}
         >
           <h2 className="text-sm font-bold">Hızlı İade Alma (1 Okutma)</h2>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
             Fiziksel kondisyonu seçip kitabın demirbaş barkodunu okutun.
             Rezervasyon sırası varsa sistem otomatik olarak uyarı gösterir.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
             <div>
               <label
                 htmlFor="desk-return-condition"
@@ -849,11 +1044,11 @@ export default function CirculationDeskPage() {
                 onChange={(e) =>
                   setReturnCondition(e.target.value as CopyCondition)
                 }
-                className="w-full rounded border px-3 py-1.5 text-sm"
+                className="w-full rounded border px-3 py-2 text-sm"
                 style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
                 }}
               >
                 {COPY_CONDITIONS.map((cond) => (
@@ -864,47 +1059,50 @@ export default function CirculationDeskPage() {
               </select>
             </div>
 
-            <div className="sm:col-span-2 flex flex-wrap gap-2">
+            <div className="md:col-span-2 flex flex-wrap sm:flex-nowrap items-center gap-2">
               <input
                 type="text"
                 value={copyInput}
                 onChange={(e) => setCopyInput(e.target.value)}
-                placeholder="İade alınacak demirbaş kodu..."
+                placeholder="Demirbaş barkodu (örn. FRB-000001)"
                 aria-label="İade alınacak demirbaş kodu"
                 data-testid="desk-copy-input"
-                className="flex-1 min-w-44 rounded border px-3 py-1.5 text-sm"
+                className="min-w-0 flex-1 w-full rounded border px-3 py-2 text-sm font-mono tabular-nums"
                 style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
                 }}
               />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setCameraTarget("return_copy")}
-                data-testid="desk-return-camera-button"
-                className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Kamera
-              </button>
-              <button
-                type="submit"
-                disabled={busy || copyInput.trim().length === 0}
-                data-testid="desk-return-submit"
-                className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
-                }}
-              >
-                {busy ? "İşleniyor..." : "İade Al"}
-              </button>
+              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setCameraTarget("return_copy")}
+                  data-testid="desk-return-camera-button"
+                  className="inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <CameraIcon width={14} height={14} />
+                  <span>Kamera</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy || copyInput.trim().length === 0}
+                  data-testid="desk-return-submit"
+                  className="flex-1 sm:flex-none rounded px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                  style={{
+                    backgroundColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
+                  }}
+                >
+                  {busy ? "İşleniyor..." : "İade Al"}
+                </button>
+              </div>
             </div>
           </div>
         </form>
@@ -912,60 +1110,108 @@ export default function CirculationDeskPage() {
 
       {/* Session Recap */}
       <div className="space-y-2">
-        <h2 className="text-sm font-bold">Bu Oturumdaki Son İşlemler</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold">Bu Oturumdaki Son İşlemler</h2>
+          {sessionLog.length > 0 && (
+            <span
+              className="text-xs font-semibold tabular-nums"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              {sessionLog.length} işlem
+            </span>
+          )}
+        </div>
         {sessionLog.length === 0 ? (
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Bu oturumda henüz ödünç veya iade işlemi yapılmadı.
-          </p>
-        ) : (
-          <ul
-            data-testid="desk-session-log"
-            className="rounded border divide-y text-sm"
+          <div
+            className="rounded border px-4 py-6 text-center text-xs"
             style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-text-muted)",
             }}
           >
-            {sessionLog.map((entry) => (
-              <li
-                key={entry.id}
-                className="px-3 py-2 flex flex-wrap items-center justify-between gap-2"
-                style={{ borderColor: "var(--border-default)" }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="rounded px-2 py-0.5 text-xs font-bold"
-                    style={
-                      entry.type === "checkout"
-                        ? {
-                            backgroundColor: "var(--badge-bg)",
-                            color: "var(--badge-fg)",
-                          }
-                        : {
-                            backgroundColor: "var(--success-bg)",
-                            color: "var(--success-fg)",
-                          }
-                    }
-                  >
-                    {entry.type === "checkout" ? "Ödünç" : "İade"}
-                  </span>
-                  <span className="font-semibold">{entry.title}</span>
-                  <span
-                    className="font-mono text-xs"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    ({entry.assetNumber})
-                  </span>
-                </div>
-                <span
-                  className="text-xs"
-                  style={{ color: "var(--text-secondary)" }}
+            Bu oturumda henüz ödünç veya iade işlemi yapılmadı.
+          </div>
+        ) : (
+          <div
+            className="overflow-x-auto rounded border"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+            }}
+          >
+            <table
+              data-testid="desk-session-log"
+              className="w-full text-left text-sm border-collapse"
+            >
+              <thead>
+                <tr
+                  className="border-b text-xs uppercase tracking-wider"
+                  style={{
+                    backgroundColor: "var(--farabi-surface-subtle)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text-muted)",
+                  }}
                 >
-                  {entry.detail} • {entry.time}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  <th className="px-3 py-2 font-bold">İşlem</th>
+                  <th className="px-3 py-2 font-bold">Eser / Demirbaş</th>
+                  <th className="px-3 py-2 font-bold">Detay</th>
+                  <th className="px-3 py-2 font-bold text-right">Saat</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessionLog.map((entry) => (
+                  <tr
+                    key={entry.id}
+                    className="border-t"
+                    style={{ borderColor: "var(--farabi-border)" }}
+                  >
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <span
+                        className="inline-block rounded px-2 py-0.5 text-xs font-bold"
+                        style={
+                          entry.type === "checkout"
+                            ? {
+                                backgroundColor: "var(--farabi-primary-soft)",
+                                color: "var(--farabi-primary-text)",
+                              }
+                            : {
+                                backgroundColor: "var(--farabi-teal-soft)",
+                                color: "var(--farabi-teal-text)",
+                              }
+                        }
+                      >
+                        {entry.type === "checkout"
+                          ? "Ödünç Verildi"
+                          : "İade Alındı"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <span className="font-semibold">{entry.title}</span>{" "}
+                      <span
+                        className="font-mono text-xs tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
+                      >
+                        ({entry.assetNumber})
+                      </span>
+                    </td>
+                    <td
+                      className="px-3 py-2 text-xs"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      {entry.detail}
+                    </td>
+                    <td
+                      className="px-3 py-2 text-xs font-mono tabular-nums text-right whitespace-nowrap"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      {entry.time}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
