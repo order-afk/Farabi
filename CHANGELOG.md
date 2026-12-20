@@ -5,6 +5,20 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-20
+
+Student Reading Platform & Editorial UI release spanning Phases A–C.
+
+### Added
+
+- **Phase A — Interactive Welcome Book & Editorial Covers (PR #32):** Zero-CDN system serif typography (`.font-editorial`), interactive 4-spread `FarabiWelcomeBook` (`Neden Fârâbî?`, `Öğrenciler İçin`, `Kütüphane ve Okul İçin`, `Pilot Uygulama ve Açık Kaynak`) with split desktop / mobile-first login layout, zero-network 2:3 Dewey cloth-bound `BookCover` (`sm`/`md`/`lg`) across student catalog/detail/loans, and warm Turkish student micro-copy (zero legacy-PC CSS violations).
+- **Phase B — Hardcover-Inspired Personal Reading Hub, Private Journal & Annual Goals (PR #33):** SQL migration `0001_student_reading_journal.sql` (`materials.page_count`, `reading_entries`, `reading_progress_logs`, `reading_journals`, `reading_goals`), owner-only & multi-tenant `/api/v1/reading/*` API with checkout auto-sync, **Okuma Alanım** (`Şu An Okuyorum`, page progress bar, monthly stats, annual reading goal, returned-book completion prompts) and **Kitaplığım** (4 shelves, 1–5 star ratings, strictly private notes/quotes, off-catalog personal books).
+- **Phase C — Offline Discover, KVKK-Safe Opt-In Peer Feed & Home ISBN Scan (PR #34):** SQL migration `0002_discovery_and_optin_social.sql` (`schools.social_feed_enabled`, `reading_social_profiles` defaulting `social_opt_in = false`, `student_follows`), 100% offline Dewey/author recommendation engine (`GET /api/v1/reading/discover`), linear `O(n)` student ISBN lookup with offline `CameraBarcodeScannerModal` inside `+ Evden Kitap Ekle`, structured milestone-only peer activity feed (zero DMs/comments/journal exposure) with school-admin kill-switch in `Ayarlar & Yedek`, and full PostgreSQL 16 + Playwright E2E regression coverage.
+
+### Changed
+
+- Refreshed the student login experience, catalog/detail/loan covers, and personal reading workflows into the cohesive **v2.0.0** Student Reading Platform while preserving strict `school_id` isolation, KVKK defaults, and legacy-PC performance constraints.
+
 ## [1.2.0] - 2026-12-20
 
 Modern Academic Library UI/UX overhaul across the staff shell, librarian screens, and student experience.
