@@ -31,6 +31,7 @@ export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
     maxRenewals: 1,
     reservationHoldHours: 48,
     blockCheckoutWhenOverdue: true,
+    socialFeedEnabled: true,
   });
   const [auditItems, setAuditItems] = useState<AuditFeedItemDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,6 +84,7 @@ export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
         maxRenewals: Number(policy.maxRenewals),
         reservationHoldHours: Number(policy.reservationHoldHours),
         blockCheckoutWhenOverdue: policy.blockCheckoutWhenOverdue,
+        socialFeedEnabled: policy.socialFeedEnabled,
       });
       setPolicy(updated.policy);
       setNotice("Kütüphane dolaşım politikası güncellendi.");
@@ -318,23 +320,46 @@ export default function OpsSettingsPage({ userRole }: OpsSettingsPageProps) {
               </label>
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                data-testid="policy-block-overdue"
-                disabled={!isSchoolAdmin || loading || savingPolicy}
-                checked={policy.blockCheckoutWhenOverdue}
-                onChange={(e) =>
-                  setPolicy((prev) => ({
-                    ...prev,
-                    blockCheckoutWhenOverdue: e.target.checked,
-                  }))
-                }
-              />
-              <span>
-                Gecikmiş kitabı bulunan öğrenciye yeni ödünç vermeyi engelle
-              </span>
-            </label>
+            <div className="space-y-2.5">
+              <label className="flex items-start gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  data-testid="policy-block-overdue"
+                  disabled={!isSchoolAdmin || loading || savingPolicy}
+                  checked={policy.blockCheckoutWhenOverdue}
+                  onChange={(e) =>
+                    setPolicy((prev) => ({
+                      ...prev,
+                      blockCheckoutWhenOverdue: e.target.checked,
+                    }))
+                  }
+                />
+                <span>
+                  Gecikmiş kitabı bulunan öğrenciye yeni ödünç vermeyi engelle
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  data-testid="policy-social-feed-checkbox"
+                  disabled={!isSchoolAdmin || loading || savingPolicy}
+                  checked={policy.socialFeedEnabled}
+                  onChange={(e) =>
+                    setPolicy((prev) => ({
+                      ...prev,
+                      socialFeedEnabled: e.target.checked,
+                    }))
+                  }
+                />
+                <span>
+                  Öğrenci okuma akışı ve arkadaş takibine izin ver (isteğe
+                  bağlı, yorumsuz/mesajlaşmasız)
+                </span>
+              </label>
+            </div>
 
             {isSchoolAdmin && (
               <div>

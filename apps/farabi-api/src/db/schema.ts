@@ -8,6 +8,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -67,6 +68,7 @@ export const schools = pgTable("schools", {
     .notNull()
     .default(MEB_DEFAULT_SETTINGS),
   assetSequence: integer("asset_sequence").notNull().default(0),
+  socialFeedEnabled: boolean("social_feed_enabled").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -777,3 +779,57 @@ export const readingGoals = pgTable(
     ),
   ],
 );
+
+// 21. reading_social_profiles — strictly opt-in (default false) peer activity visibility per school
+export const readingSocialProfiles = pgTable(
+  "reading_social_profiles",
+  {
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    socialOptIn: boolean("social_opt_in").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.schoolId, t.userId] })],
+);
+
+// 22. student_follows — same-school peer follow graph (no self-follow)
+export const studentFollows = pgTable(
+  "student_follows",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    followerUserId: uuid("follower_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    followedUserId: uuid("followed_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("student_follows_school_follower_followed_uidx").on(
+      t.schoolId,
+      t.followerUserId,
+      t.followedUserId,
+    ),
+    index("student_follows_school_followed_idx").on(
+      t.schoolId,
+      t.followedUserId,
+    ),
+    check(
+      "student_follows_no_self_follow_chk",
+      sql`${t.followerUserId} <> ${t.followedUserId}`,
+    ),
+  ],
+);
+

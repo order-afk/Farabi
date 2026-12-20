@@ -38,7 +38,10 @@ function formatIsoDate(date: Date): string {
  * Resolves the effective circulation policy from schools.settings_json using the exact
  * same key precedence as modules/circulation/service.ts.
  */
-export function resolveMergedSchoolPolicy(rawSettings: unknown): SchoolPolicy {
+export function resolveMergedSchoolPolicy(
+  rawSettings: unknown,
+  socialFeedEnabled = true,
+): SchoolPolicy {
   const raw =
     typeof rawSettings === "object" && rawSettings !== null
       ? (rawSettings as Record<string, unknown>)
@@ -80,6 +83,7 @@ export function resolveMergedSchoolPolicy(rawSettings: unknown): SchoolPolicy {
     maxRenewals,
     reservationHoldHours,
     blockCheckoutWhenOverdue,
+    socialFeedEnabled,
   };
 }
 
@@ -89,6 +93,7 @@ const POLICY_FIELD_LABELS_TR: Readonly<Record<string, string>> = {
   maxRenewals: "süre uzatma",
   reservationHoldHours: "rezervasyon bekletme",
   blockCheckoutWhenOverdue: "gecikme engeli",
+  socialFeedEnabled: "öğrenci okuma akışı",
 };
 
 function buildSafeAuditSummary(
@@ -188,6 +193,7 @@ export async function getSchoolPolicy(
       name: schools.name,
       code: schools.code,
       settingsJson: schools.settingsJson,
+      socialFeedEnabled: schools.socialFeedEnabled,
       updatedAt: schools.updatedAt,
     })
     .from(schools)
@@ -202,7 +208,10 @@ export async function getSchoolPolicy(
     schoolId: school.id,
     schoolName: school.name,
     schoolCode: school.code,
-    policy: resolveMergedSchoolPolicy(school.settingsJson),
+    policy: resolveMergedSchoolPolicy(
+      school.settingsJson,
+      school.socialFeedEnabled,
+    ),
     updatedAt: school.updatedAt.toISOString(),
   };
 }
@@ -219,6 +228,7 @@ export async function updateSchoolPolicy(
         name: schools.name,
         code: schools.code,
         settingsJson: schools.settingsJson,
+        socialFeedEnabled: schools.socialFeedEnabled,
       })
       .from(schools)
       .where(eq(schools.id, auth.schoolId))
@@ -234,7 +244,10 @@ export async function updateSchoolPolicy(
         ? (school.settingsJson as Record<string, unknown>)
         : {};
 
-    const currentPolicy = resolveMergedSchoolPolicy(existingSettings);
+    const currentPolicy = resolveMergedSchoolPolicy(
+      existingSettings,
+      school.socialFeedEnabled,
+    );
     const nextPolicy = schoolPolicySchema.parse({
       ...currentPolicy,
       ...input,
@@ -254,6 +267,7 @@ export async function updateSchoolPolicy(
       .update(schools)
       .set({
         settingsJson: nextSettingsJson,
+        socialFeedEnabled: nextPolicy.socialFeedEnabled,
         updatedAt: now,
       })
       .where(eq(schools.id, auth.schoolId))

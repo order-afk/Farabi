@@ -15,6 +15,13 @@
       "when": 1797781698387,
       "tag": "0001_student_reading_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797782507905,
+      "tag": "0002_discovery_and_optin_social",
+      "breakpoints": true
     }
   ]
 }
