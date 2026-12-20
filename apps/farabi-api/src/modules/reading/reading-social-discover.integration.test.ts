@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { buildApp } from "../../app";
 import { loadConfig, type ApiConfig } from "../../config";
 import {
+  auditLogs,
   catalogRecords,
   copies,
   createDbClient,
@@ -14,6 +15,7 @@ import {
   readingGoals,
   readingJournals,
   readingSocialProfiles,
+  refreshTokens,
   schoolMaterials,
   schools,
   studentFollows,
@@ -97,61 +99,106 @@ describe("Offline Discover, ISBN Lookup & Opt-In Peer Social Integration (Postgr
     app = await buildApp({ config, db, pool, logger: false });
     await app.ready();
 
-    schoolAdminTokenA = await loginAs("synthetic.admin");
-    librarianTokenA = await loginAs("synthetic.librarian");
-    studentAToken = await loginAs("synthetic.student");
-
-    const meAdmin = await app.inject({
-      method: "GET",
-      url: "/api/v1/auth/me",
-      headers: { authorization: `Bearer ${schoolAdminTokenA}` },
-    });
-    schoolAId = meAdmin.json<{ user: { schoolId: string } }>().user.schoolId;
-
-    const meStuA = await app.inject({
-      method: "GET",
-      url: "/api/v1/auth/me",
-      headers: { authorization: `Bearer ${studentAToken}` },
-    });
-    studentAUserId = meStuA.json<{ user: { id: string } }>().user.id;
-
-    const unitsRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/units",
-      headers: { authorization: `Bearer ${librarianTokenA}` },
-    });
-    const unitList = unitsRes.json<{ items: Array<{ id: string }> }>().items;
-    unitAId = unitList[0]!.id;
-
-    // Create Student B in same school & same class (10-B) or synthetic student A's class
-    const [stuARow] = await db
-      .select({ grade: students.grade, section: students.section })
-      .from(students)
-      .where(
-        and(eq(students.schoolId, schoolAId), eq(students.userId, studentAUserId)),
-      )
-      .limit(1);
-
     const passwordHash = await hashPassword(SEED_PASSWORD);
-    const [userB] = await db
-      .insert(users)
+
+    // Create isolated School A + library unit + users so concurrent tests can never race
+    const [schoolA] = await db
+      .insert(schools)
       .values({
-        username: `social.peer.b.${suffix}`,
-        passwordHash,
-        fullName: `Sentetik Arkadaş B ${suffix}`,
+        code: `SOC-A-${suffix}`,
+        name: `Sentetik Okul A ${suffix}`,
+        city: "Düzce",
+        district: "Merkez",
+        socialFeedEnabled: true,
+      })
+      .returning({ id: schools.id });
+    schoolAId = schoolA!.id;
+
+    const [unitA] = await db
+      .insert(libraryUnits)
+      .values({
+        schoolId: schoolAId,
+        name: `Ana Kütüphane ${suffix}`,
+        unitType: "main",
         isActive: true,
       })
-      .returning({ id: users.id });
-    studentBUserId = userB!.id;
-    createdUserIds.push(studentBUserId);
+      .returning({ id: libraryUnits.id });
+    unitAId = unitA!.id;
 
-    await db.insert(memberships).values({
-      schoolId: schoolAId,
-      userId: studentBUserId,
-      role: "student",
-      isActive: true,
-    });
+    async function createIsolatedUser(
+      schoolId: string,
+      role: "school_admin" | "librarian" | "student",
+      username: string,
+      fullName: string,
+    ): Promise<string> {
+      const [u] = await db
+        .insert(users)
+        .values({
+          username,
+          passwordHash,
+          fullName,
+          isActive: true,
+        })
+        .returning({ id: users.id });
+      const userId = u!.id;
+      createdUserIds.push(userId);
+      await db.insert(memberships).values({
+        schoolId,
+        userId,
+        role,
+        isActive: true,
+      });
+      return userId;
+    }
 
+    const adminUsername = `social.admin.${suffix}`;
+    await createIsolatedUser(
+      schoolAId,
+      "school_admin",
+      adminUsername,
+      `Sentetik Yönetici ${suffix}`,
+    );
+    schoolAdminTokenA = await loginAs(adminUsername);
+
+    const librarianUsername = `social.lib.${suffix}`;
+    await createIsolatedUser(
+      schoolAId,
+      "librarian",
+      librarianUsername,
+      `Sentetik Kütüphaneci ${suffix}`,
+    );
+    librarianTokenA = await loginAs(librarianUsername);
+
+    const studentAUsername = `social.peer.a.${suffix}`;
+    studentAUserId = await createIsolatedUser(
+      schoolAId,
+      "student",
+      studentAUsername,
+      `Sentetik Arkadaş A ${suffix}`,
+    );
+    const [stuA] = await db
+      .insert(students)
+      .values({
+        schoolId: schoolAId,
+        userId: studentAUserId,
+        schoolNumber: `970${suffix}`.slice(0, 8),
+        firstName: "Sentetik",
+        lastName: `Öğrenci A ${suffix}`,
+        grade: "10",
+        section: "B",
+        isActive: true,
+      })
+      .returning({ id: students.id });
+    createdStudentIds.push(stuA!.id);
+    studentAToken = await loginAs(studentAUsername);
+
+    const studentBUsername = `social.peer.b.${suffix}`;
+    studentBUserId = await createIsolatedUser(
+      schoolAId,
+      "student",
+      studentBUsername,
+      `Sentetik Arkadaş B ${suffix}`,
+    );
     const [stuB] = await db
       .insert(students)
       .values({
@@ -160,13 +207,13 @@ describe("Offline Discover, ISBN Lookup & Opt-In Peer Social Integration (Postgr
         schoolNumber: `980${suffix}`.slice(0, 8),
         firstName: "Sentetik",
         lastName: `Arkadaş ${suffix}`,
-        grade: stuARow?.grade ?? "10",
-        section: stuARow?.section ?? "B",
+        grade: "10",
+        section: "B",
         isActive: true,
       })
       .returning({ id: students.id });
     createdStudentIds.push(stuB!.id);
-    studentBToken = await loginAs(`social.peer.b.${suffix}`);
+    studentBToken = await loginAs(studentBUsername);
 
     // Create School B + Student C for cross-school isolation test
     const [schoolB] = await db
@@ -307,27 +354,27 @@ describe("Offline Discover, ISBN Lookup & Opt-In Peer Social Integration (Postgr
 
   afterAll(async () => {
     try {
-      // Restore School A social_feed_enabled = true
-      await db
-        .update(schools)
-        .set({ socialFeedEnabled: true })
-        .where(eq(schools.id, schoolAId));
-
-      await db
-        .delete(studentFollows)
-        .where(eq(studentFollows.schoolId, schoolAId));
-      await db
-        .delete(readingSocialProfiles)
-        .where(eq(readingSocialProfiles.schoolId, schoolAId));
-      await db
-        .delete(readingJournals)
-        .where(eq(readingJournals.schoolId, schoolAId));
-      await db
-        .delete(readingEntries)
-        .where(eq(readingEntries.schoolId, schoolAId));
-      await db
-        .delete(readingGoals)
-        .where(eq(readingGoals.schoolId, schoolAId));
+      const testSchoolIds = [schoolAId, schoolBId].filter(Boolean);
+      if (testSchoolIds.length > 0) {
+        await db
+          .delete(auditLogs)
+          .where(inArray(auditLogs.schoolId, testSchoolIds));
+        await db
+          .delete(studentFollows)
+          .where(inArray(studentFollows.schoolId, testSchoolIds));
+        await db
+          .delete(readingSocialProfiles)
+          .where(inArray(readingSocialProfiles.schoolId, testSchoolIds));
+        await db
+          .delete(readingJournals)
+          .where(inArray(readingJournals.schoolId, testSchoolIds));
+        await db
+          .delete(readingEntries)
+          .where(inArray(readingEntries.schoolId, testSchoolIds));
+        await db
+          .delete(readingGoals)
+          .where(inArray(readingGoals.schoolId, testSchoolIds));
+      }
 
       for (const mId of createdMaterialIds) {
         await db.delete(copies).where(eq(copies.schoolMaterialId, mId));
@@ -339,17 +386,24 @@ describe("Offline Discover, ISBN Lookup & Opt-In Peer Social Integration (Postgr
       for (const sId of createdStudentIds) {
         await db.delete(students).where(eq(students.id, sId));
       }
-      for (const uId of createdUserIds) {
-        await db.delete(memberships).where(eq(memberships.userId, uId));
-        await db.delete(users).where(eq(users.id, uId));
+      if (testSchoolIds.length > 0) {
+        await db
+          .delete(refreshTokens)
+          .where(inArray(refreshTokens.schoolId, testSchoolIds));
+        await db
+          .delete(memberships)
+          .where(inArray(memberships.schoolId, testSchoolIds));
+        await db
+          .delete(libraryUnits)
+          .where(inArray(libraryUnits.schoolId, testSchoolIds));
+        await db.delete(schools).where(inArray(schools.id, testSchoolIds));
       }
-      if (schoolBId) {
-        await db.delete(libraryUnits).where(eq(libraryUnits.schoolId, schoolBId));
-        await db.delete(schools).where(eq(schools.id, schoolBId));
+      if (createdUserIds.length > 0) {
+        await db.delete(users).where(inArray(users.id, createdUserIds));
       }
     } finally {
-      await app.close();
-      await pool.end();
+      await app?.close();
+      await pool?.end();
     }
   });
 

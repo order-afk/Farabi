@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const SYNTHETIC_STUDENT_USERNAME = "synthetic.student";
-const SYNTHETIC_ADMIN_USERNAME = "synthetic.admin";
+const SYNTHETIC_ADMIN_USERNAME = "synthetic.school.admin";
 const SYNTHETIC_DEV_PASSWORD =
   process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";
 const SEEDED_CATALOG_ISBN = "9789750800016";
@@ -61,6 +61,7 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
     // Check dark theme & mobile overflow on Okuma Alanım with social panel open
     await setTheme(page, "dark");
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId("student-bottom-nav")).toBeVisible();
     await assertNoHorizontalOverflow(page, "home-mobile-dark-social");
 
     await setTheme(page, "light");
@@ -99,6 +100,7 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
 
     await setTheme(page, "dark");
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId("student-bottom-nav")).toBeVisible();
     await assertNoHorizontalOverflow(page, "discover-mobile-dark");
 
     await setTheme(page, "light");
@@ -112,7 +114,7 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
       .click();
     await expect(page.getByTestId("material-detail-title")).toBeVisible();
 
-    // 5. School Admin kill-switch test
+    // 5. School Admin kill-switch test (always restore in finally)
     await page.getByTestId("logout-button").first().click();
     await loginAs(page, SYNTHETIC_ADMIN_USERNAME);
     await page.getByTestId("nav-ops").click();
@@ -126,20 +128,28 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
       "güncellendi",
     );
 
-    // Log back in as student -> social card must be hidden
-    await page.getByTestId("logout-button").first().click();
-    await loginAs(page, SYNTHETIC_STUDENT_USERNAME);
-    await expect(page.getByTestId("student-reading-home")).toBeVisible();
-    await expect(page.getByTestId("social-optin-card")).toHaveCount(0);
-    await expect(page.getByTestId("student-social-panel")).toHaveCount(0);
-
-    // Restore admin policy back ON cleanly
-    await page.getByTestId("logout-button").first().click();
-    await loginAs(page, SYNTHETIC_ADMIN_USERNAME);
-    await page.getByTestId("nav-ops").click();
-    await expect(page.getByTestId("ops-settings-page")).toBeVisible();
-    await page.getByTestId("policy-social-feed-checkbox").check();
-    await page.getByTestId("policy-save-btn").click();
-    await expect(page.getByTestId("policy-social-feed-checkbox")).toBeChecked();
+    try {
+      // Log back in as student -> social card must be hidden
+      await page.getByTestId("logout-button").first().click();
+      await loginAs(page, SYNTHETIC_STUDENT_USERNAME);
+      await expect(page.getByTestId("student-reading-home")).toBeVisible();
+      await expect(page.getByTestId("social-optin-card")).toHaveCount(0);
+      await expect(page.getByTestId("student-social-panel")).toHaveCount(0);
+    } finally {
+      // Restore admin policy back ON cleanly
+      const logoutBtn = page.getByTestId("logout-button").first();
+      if (await logoutBtn.isVisible()) {
+        await logoutBtn.click();
+      }
+      await loginAs(page, SYNTHETIC_ADMIN_USERNAME);
+      await page.getByTestId("nav-ops").click();
+      await expect(page.getByTestId("ops-settings-page")).toBeVisible();
+      const restoreCheckbox = page.getByTestId("policy-social-feed-checkbox");
+      if (!(await restoreCheckbox.isChecked())) {
+        await restoreCheckbox.check();
+        await page.getByTestId("policy-save-btn").click();
+      }
+      await expect(restoreCheckbox).toBeChecked();
+    }
   });
 });

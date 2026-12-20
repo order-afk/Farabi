@@ -42,6 +42,7 @@ export default function AddPersonalBookModal({
   }
 
   const resetAndClose = () => {
+    setCameraOpen(false);
     setIsbnInput("");
     setMatchedMaterial(null);
     setIsbnMissNotice(null);
