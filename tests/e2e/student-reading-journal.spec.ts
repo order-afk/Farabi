@@ -38,10 +38,23 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
       "25 kitap",
     );
 
-    // 2. Add a personal (off-catalog) book: Muhteşem Gatsby (232 sayfa)
+    // Capture baseline stats so retries never fail on cumulative totals
+    const monthlyStatsText =
+      (await page.getByTestId("reading-monthly-stats").textContent()) ?? "";
+    const baselinePagesMatch = monthlyStatsText.match(/(\d+)\s*sayfa/);
+    const baselinePages = baselinePagesMatch ? Number(baselinePagesMatch[1]) : 0;
+
+    const goalCardText =
+      (await page.getByTestId("reading-annual-goal-card").textContent()) ?? "";
+    const baselineBooksMatch = goalCardText.match(/(\d+)\s*\/\s*25\s*kitap/);
+    const baselineBooks = baselineBooksMatch ? Number(baselineBooksMatch[1]) : 0;
+
+    const bookTitle = `Muhteşem Gatsby ${Date.now().toString().slice(-4)}`;
+
+    // 2. Add a personal (off-catalog) book (232 sayfa)
     await page.getByTestId("reading-add-custom-book-btn").click();
     await expect(page.getByTestId("add-custom-book-modal")).toBeVisible();
-    await page.getByTestId("custom-book-title-input").fill("Muhteşem Gatsby");
+    await page.getByTestId("custom-book-title-input").fill(bookTitle);
     await page
       .getByTestId("custom-book-author-input")
       .fill("F. Scott Fitzgerald");
@@ -49,7 +62,7 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await page.getByTestId("custom-book-save-btn").click();
 
     await expect(page.getByTestId("student-reading-home")).toContainText(
-      "Muhteşem Gatsby",
+      bookTitle,
     );
 
     // 3. Update progress to page 190 -> %82
@@ -73,7 +86,7 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await page.getByTestId("journal-save-btn").click();
 
     await expect(page.getByTestId("reading-monthly-stats")).toContainText(
-      "190 sayfa",
+      `${baselinePages + 190} sayfa`,
     );
 
     // 5. Mark the book as read with 5 stars
@@ -83,7 +96,7 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await page.getByTestId("progress-save-btn").click();
 
     await expect(page.getByTestId("reading-annual-goal-card")).toContainText(
-      "1 / 25 kitap",
+      `${baselineBooks + 1} / 25 kitap`,
     );
 
     // 6. Verify Kitaplığım shelves & journal entry in Light & Dark
@@ -91,7 +104,7 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await expect(page.getByTestId("student-library-page")).toBeVisible();
     await page.getByTestId("shelf-tab-read").click();
     await expect(page.getByTestId("student-library-page")).toContainText(
-      "Muhteşem Gatsby",
+      bookTitle,
     );
     await assertNoHorizontalOverflow(page, "Kitaplığım (Light 1366x768)");
 
@@ -109,8 +122,10 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await assertNoHorizontalOverflow(page, "Okuma Alanım (Dark 1366x768)");
 
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId("student-bottom-nav")).toBeVisible();
     await assertNoHorizontalOverflow(page, "Okuma Alanım (Dark 375x812)");
     await page.getByTestId("bottom-nav-my-library").click();
+    await expect(page.getByTestId("student-library-page")).toBeVisible();
     await assertNoHorizontalOverflow(page, "Kitaplığım (Dark 375x812)");
   });
 });

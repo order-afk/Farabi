@@ -623,7 +623,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
       {/* Desktop full-height left sidebar (240px) */}
       {isDesktop && (
         <aside
-          className="w-60 shrink-0 border-r sticky top-0 h-screen"
+          className="hidden lg:block w-60 shrink-0 border-r sticky top-0 h-screen"
           style={{
             backgroundColor: "var(--farabi-surface-subtle)",
             borderColor: "var(--farabi-border)",
