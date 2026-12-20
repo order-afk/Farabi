@@ -18,14 +18,19 @@ import {
   getDueDateStatus,
 } from "../lib/date-format";
 import { CatalogIcon, LoansIcon, ReserveIcon } from "./Icons";
+import { StudentSummaryStrip } from "./StudentSummaryStrip";
 
 const DEFAULT_LIMIT = 25;
 
 interface StudentLoansPageProps {
+  studentFullName?: string;
+  onNavigate?: (sectionId: "my-loans" | "my-card") => void;
   onNavigateToCatalog?: () => void;
 }
 
 export default function StudentLoansPage({
+  studentFullName,
+  onNavigate,
   onNavigateToCatalog,
 }: StudentLoansPageProps) {
   const [loans, setLoans] = useState<LoanDetailDto[]>([]);
@@ -106,6 +111,13 @@ export default function StudentLoansPage({
 
   return (
     <section aria-label="Ödünçlerim ve Rezervasyonlarım" className="space-y-6">
+      {studentFullName && onNavigate && (
+        <StudentSummaryStrip
+          fullName={studentFullName}
+          onNavigate={onNavigate}
+          externalData={{ loans, reservations }}
+        />
+      )}
       <div>
         <h1 className="text-lg font-bold">Ödünçlerim ve Rezervasyonlarım</h1>
         <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>

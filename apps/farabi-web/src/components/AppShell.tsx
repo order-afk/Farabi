@@ -565,15 +565,11 @@ export function AppShell({ user, onLogout }: AppShellProps) {
 
     if (activeSection === "my-loans" && isStudent) {
       return (
-        <>
-          <StudentSummaryStrip
-            fullName={user.fullName}
-            onNavigate={(target) => handleNavClick(target)}
-          />
-          <StudentLoansPage
-            onNavigateToCatalog={() => handleNavClick("browse")}
-          />
-        </>
+        <StudentLoansPage
+          studentFullName={user.fullName}
+          onNavigate={(target) => handleNavClick(target)}
+          onNavigateToCatalog={() => handleNavClick("browse")}
+        />
       );
     }
 

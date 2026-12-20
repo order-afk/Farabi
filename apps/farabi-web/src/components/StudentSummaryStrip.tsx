@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { LoanDetailDto, ReservationDto } from "@farabi/shared";
 import { listLoans, listReservations } from "../lib/circulation-client";
 import { getDueDateStatus } from "../lib/date-format";
 import { CardIcon, LoansIcon, ReserveIcon } from "./Icons";
@@ -6,6 +7,14 @@ import { CardIcon, LoansIcon, ReserveIcon } from "./Icons";
 interface StudentSummaryStripProps {
   fullName: string;
   onNavigate: (sectionId: "my-loans" | "my-card") => void;
+  /**
+   * Optional pre-fetched loans & reservations (e.g. from StudentLoansPage).
+   * When provided, skips redundant API calls and stays live-synced after mutations.
+   */
+  externalData?: {
+    loans: LoanDetailDto[];
+    reservations: ReservationDto[];
+  };
 }
 
 interface SummaryCounts {
@@ -14,6 +23,41 @@ interface SummaryCounts {
   dueSoonLoans: number;
   activeReservations: number;
   readyReservations: number;
+}
+
+function computeSummaryCounts(
+  loans: LoanDetailDto[],
+  reservations: ReservationDto[],
+): SummaryCounts {
+  const openLoans = loans.filter((loan) => loan.status !== "returned");
+  let overdueLoans = 0;
+  let dueSoonLoans = 0;
+  for (const loan of openLoans) {
+    const status = getDueDateStatus(
+      loan.dueAt,
+      loan.isOverdue,
+      loan.overdueDays,
+    );
+    if (status.kind === "overdue") {
+      overdueLoans += 1;
+    } else if (status.kind === "due-soon") {
+      dueSoonLoans += 1;
+    }
+  }
+  const activeRes = reservations.filter(
+    (r) => r.status === "waiting" || r.status === "ready",
+  );
+  const readyReservations = activeRes.filter(
+    (r) => r.status === "ready",
+  ).length;
+
+  return {
+    activeLoans: openLoans.length,
+    overdueLoans,
+    dueSoonLoans,
+    activeReservations: activeRes.length,
+    readyReservations,
+  };
 }
 
 function getGreetingFirstName(fullName: string): string {
@@ -32,10 +76,16 @@ function getGreetingFirstName(fullName: string): string {
 export function StudentSummaryStrip({
   fullName,
   onNavigate,
+  externalData,
 }: StudentSummaryStripProps) {
-  const [counts, setCounts] = useState<SummaryCounts | null>(null);
+  const [fetchedCounts, setFetchedCounts] = useState<SummaryCounts | null>(
+    null,
+  );
 
   useEffect(() => {
+    if (externalData !== undefined) {
+      return;
+    }
     let cancelled = false;
     async function loadSummary() {
       try {
@@ -46,37 +96,9 @@ export function StudentSummaryStrip({
         if (cancelled) {
           return;
         }
-        const openLoans = loansRes.items.filter(
-          (loan) => loan.status !== "returned",
+        setFetchedCounts(
+          computeSummaryCounts(loansRes.items, reservationsRes.items),
         );
-        let overdueLoans = 0;
-        let dueSoonLoans = 0;
-        for (const loan of openLoans) {
-          const status = getDueDateStatus(
-            loan.dueAt,
-            loan.isOverdue,
-            loan.overdueDays,
-          );
-          if (status.kind === "overdue") {
-            overdueLoans += 1;
-          } else if (status.kind === "due-soon") {
-            dueSoonLoans += 1;
-          }
-        }
-        const activeRes = reservationsRes.items.filter(
-          (r) => r.status === "waiting" || r.status === "ready",
-        );
-        const readyReservations = activeRes.filter(
-          (r) => r.status === "ready",
-        ).length;
-
-        setCounts({
-          activeLoans: openLoans.length,
-          overdueLoans,
-          dueSoonLoans,
-          activeReservations: activeRes.length,
-          readyReservations,
-        });
       } catch {
         // Silent degradation: summary strip is supplementary and never blocks main views
       }
@@ -85,7 +107,15 @@ export function StudentSummaryStrip({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [externalData]);
+
+  const counts = useMemo(
+    () =>
+      externalData !== undefined
+        ? computeSummaryCounts(externalData.loans, externalData.reservations)
+        : fetchedCounts,
+    [externalData, fetchedCounts],
+  );
 
   const firstName = getGreetingFirstName(fullName);
 
