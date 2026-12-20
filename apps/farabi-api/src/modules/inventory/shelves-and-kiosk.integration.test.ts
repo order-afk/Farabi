@@ -179,7 +179,7 @@ describe("Physical Shelves, Vector QR Sticker PDF & KVKK-Safe Kiosk (PG16 integr
       url: "/api/v1/auth/login",
       payload: {
         schoolCode: schoolACode,
-        identifier: `shf_admin_a_${suffix}`,
+        username: `shf_admin_a_${suffix}`,
         password: TEST_PASSWORD,
       },
     });
@@ -191,7 +191,7 @@ describe("Physical Shelves, Vector QR Sticker PDF & KVKK-Safe Kiosk (PG16 integr
       url: "/api/v1/auth/login",
       payload: {
         schoolCode: schoolBCode,
-        identifier: `shf_admin_b_${suffix}`,
+        username: `shf_admin_b_${suffix}`,
         password: TEST_PASSWORD,
       },
     });

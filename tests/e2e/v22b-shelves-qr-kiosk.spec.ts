@@ -69,22 +69,29 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
     ).toBeVisible();
 
     // Zero horizontal overflow checks at 1366x768 & 375x812 in paper & amoled
-    for (const theme of ["paper", "amoled"] as const) {
-      await page.evaluate((t) => {
-        document.documentElement.dataset.theme = t;
-      }, theme);
-      for (const vp of [
-        { width: 1366, height: 768 },
-        { width: 375, height: 812 },
-      ]) {
-        await page.setViewportSize(vp);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth > window.innerWidth,
-        );
-        expect(overflow, `kiosk overflow (${theme} ${vp.width}x${vp.height})`).toBe(
-          false,
-        );
+    try {
+      for (const theme of ["paper", "amoled"] as const) {
+        await page.evaluate((t) => {
+          document.documentElement.dataset.theme = t;
+        }, theme);
+        for (const vp of [
+          { width: 1366, height: 768 },
+          { width: 375, height: 812 },
+        ]) {
+          await page.setViewportSize(vp);
+          await expect(page.getByTestId("kiosk-page")).toBeVisible();
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth > window.innerWidth,
+          );
+          expect(overflow, `kiosk overflow (${theme} ${vp.width}x${vp.height})`).toBe(
+            false,
+          );
+        }
       }
+    } finally {
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = "paper";
+      });
     }
 
     // 4. Test admin kiosk kill-switch (restore ON inside try...finally)
@@ -102,6 +109,10 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
       await page.goto(`/?kiosk=${SCHOOL_CODE}`);
       await expect(page.getByTestId("kiosk-disabled-notice")).toBeVisible();
     } finally {
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = "paper";
+      });
+      await page.setViewportSize({ width: 1366, height: 768 });
       await page.goto("/");
       await expect(page.getByTestId("nav-settings")).toBeVisible();
       await page.getByTestId("nav-settings").click();
