@@ -24,6 +24,7 @@
   --farabi-primary: #172b3a;
   --farabi-primary-hover: #223e54;
   --farabi-primary-soft: #e7eef4;
+  --farabi-primary-text: #172b3a;
   --farabi-on-primary: #ffffff;
 
   --farabi-teal: #39776f;
@@ -53,6 +54,9 @@
   --alert-bg: var(--farabi-danger-soft);
   --alert-border: var(--farabi-danger);
   --alert-fg: var(--farabi-danger-text);
+  --error-bg: var(--farabi-danger-soft);
+  --error-border: var(--farabi-danger);
+  --error-fg: var(--farabi-danger-text);
   --success-bg: var(--farabi-teal-soft);
   --success-border: var(--farabi-teal);
   --success-fg: var(--farabi-teal-text);
@@ -76,9 +80,10 @@
   --farabi-text: #f1efea;
   --farabi-text-muted: #a8a59e;
 
-  --farabi-primary: #4b83c3;
-  --farabi-primary-hover: #5e94d1;
+  --farabi-primary: #3367a3;
+  --farabi-primary-hover: #3f76b5;
   --farabi-primary-soft: #1d2c3f;
+  --farabi-primary-text: #93c5fd;
   --farabi-on-primary: #ffffff;
 
   --farabi-teal: #4fa397;

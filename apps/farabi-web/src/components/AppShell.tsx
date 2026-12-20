@@ -350,12 +350,14 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     setSelectedMaterialId(schoolMaterialId);
     setActiveSection(isLibrarianMode ? "catalog" : "browse");
     setMobileNavOpen(false);
+    setAccountMenuOpen(false);
   };
 
   const handleNavClick = (sectionId: string) => {
     setActiveSection(sectionId);
     setSelectedMaterialId(null);
     setMobileNavOpen(false);
+    setAccountMenuOpen(false);
   };
 
   const renderSidebarNav = () => (
@@ -443,7 +445,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                         selected
                           ? {
                               backgroundColor: "var(--farabi-primary-soft)",
-                              color: "var(--farabi-primary)",
+                              color: "var(--farabi-primary-text)",
                               borderLeftColor: "var(--farabi-primary)",
                               fontWeight: 600,
                             }
@@ -461,7 +463,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                         className="shrink-0"
                         style={{
                           color: selected
-                            ? "var(--farabi-primary)"
+                            ? "var(--farabi-primary-text)"
                             : "var(--farabi-text-muted)",
                         }}
                       />
@@ -633,6 +635,8 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 {isLibrarianMode && activeSection !== "circulation" ? (
                   <BarcodeLookupBar
                     variant="topbar"
+                    enabled={!showChangePassword && !mobileNavOpen}
+                    resetKey={`${activeSection}:${selectedMaterialId ?? ""}`}
                     onOpenMaterial={handleOpenMaterial}
                   />
                 ) : (
@@ -856,6 +860,8 @@ export function AppShell({ user, onLogout }: AppShellProps) {
           >
             <BarcodeLookupBar
               variant="topbar"
+              enabled={!showChangePassword && !mobileNavOpen}
+              resetKey={`${activeSection}:${selectedMaterialId ?? ""}`}
               onOpenMaterial={handleOpenMaterial}
             />
           </div>
@@ -917,7 +923,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                   selected
                     ? {
                         backgroundColor: "var(--farabi-primary-soft)",
-                        color: "var(--farabi-primary)",
+                        color: "var(--farabi-primary-text)",
                         borderTopColor: "var(--farabi-primary)",
                       }
                     : {

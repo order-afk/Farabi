@@ -19,12 +19,14 @@ interface BarcodeLookupBarProps {
   onOpenMaterial: (schoolMaterialId: string) => void;
   enabled?: boolean;
   variant?: "card" | "topbar";
+  resetKey?: string;
 }
 
 export function BarcodeLookupBar({
   onOpenMaterial,
   enabled = true,
   variant = "card",
+  resetKey,
 }: BarcodeLookupBarProps) {
   const [codeInput, setCodeInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -84,6 +86,13 @@ export function BarcodeLookupBar({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [variant, result, errorMessage]);
+
+  useEffect(() => {
+    if (variant === "topbar") {
+      setResult(null);
+      setErrorMessage(null);
+    }
+  }, [variant, resetKey]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
