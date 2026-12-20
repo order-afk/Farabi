@@ -133,6 +133,7 @@ export interface MaterialJoinedRow {
   deweyCode: string | null;
   materialType: MaterialSummaryDto["materialType"];
   language: string;
+  pageCount: number | null;
   isLoanable: boolean;
   createdAt: Date;
 }
@@ -153,6 +154,7 @@ export function mapMaterialSummaryDto(
     deweyCode: row.deweyCode,
     materialType: row.materialType,
     language: row.language,
+    pageCount: row.pageCount ?? null,
     isLoanable: row.isLoanable,
     totalCopies: counts?.totalCopies ?? 0,
     availableCopies: counts?.availableCopies ?? 0,
@@ -232,6 +234,7 @@ export const MATERIAL_SUMMARY_SELECT_FIELDS = {
   deweyCode: catalogRecords.deweyCode,
   materialType: catalogRecords.materialType,
   language: catalogRecords.language,
+  pageCount: catalogRecords.pageCount,
   isLoanable: schoolMaterials.isLoanable,
   createdAt: schoolMaterials.createdAt,
 } as const;

@@ -79,6 +79,7 @@ test.describe("FARABİ Inventory, Copies & USB HID Barcode Lookup E2E", () => {
     await expect(page.getByTestId("new-material-button")).toHaveCount(0);
 
     // Search the created material in Katalog and verify availability badge
+    await page.getByTestId("nav-browse").click();
     await page.getByTestId("catalog-search").fill(materialTitle);
     await page.getByTestId("catalog-search-submit").click();
 

@@ -18,12 +18,14 @@ import {
 import { changePassword } from "../lib/auth-client";
 import { BarcodeLookupBar } from "./BarcodeLookupBar";
 import {
+  BookmarkIcon,
   BranchesIcon,
   CardIcon,
   CatalogIcon,
   CloseIcon,
   DeskIcon,
   FarabiMarkIcon,
+  HomeIcon,
   KeyIcon,
   LoansIcon,
   LogoutIcon,
@@ -47,7 +49,9 @@ const MyLibraryCardPage = lazy(() => import("./MyLibraryCardPage"));
 const OpsSettingsPage = lazy(() => import("./OpsSettingsPage"));
 const ReportsPage = lazy(() => import("./ReportsPage"));
 const ReservationsPage = lazy(() => import("./ReservationsPage"));
+const StudentLibraryPage = lazy(() => import("./StudentLibraryPage"));
 const StudentLoansPage = lazy(() => import("./StudentLoansPage"));
+const StudentReadingHomePage = lazy(() => import("./StudentReadingHomePage"));
 const StudentsPage = lazy(() => import("./StudentsPage"));
 const TransferAndLabelsPage = lazy(() => import("./TransferAndLabelsPage"));
 const UnitsPage = lazy(() => import("./UnitsPage"));
@@ -131,21 +135,33 @@ function getNavGroupsForRole(role: UserRole): ReadonlyArray<NavGroup> {
         label: "Öğrenci Modu",
         items: [
           {
+            id: "reading-home",
+            label: "Okuma Alanım",
+            shortLabel: "Okuma",
+            icon: HomeIcon,
+          },
+          {
+            id: "my-library",
+            label: "Kitaplığım",
+            shortLabel: "Kitaplık",
+            icon: BookmarkIcon,
+          },
+          {
             id: "browse",
-            label: "Katalog",
-            shortLabel: "Katalog",
+            label: "Katalog ve Keşif",
+            shortLabel: "Keşfet",
             icon: CatalogIcon,
           },
           {
             id: "my-loans",
             label: "Ödünçlerim ve Rezervasyonlarım",
-            shortLabel: "Ödünçlerim",
+            shortLabel: "Ödünç",
             icon: LoansIcon,
           },
           {
             id: "my-card",
             label: "Dijital Kartım",
-            shortLabel: "Dijital Kartım",
+            shortLabel: "Kartım",
             icon: CardIcon,
           },
         ],
@@ -563,6 +579,19 @@ export function AppShell({ user, onLogout }: AppShellProps) {
       return <OpsSettingsPage userRole={user.role} />;
     }
 
+    if (activeSection === "reading-home" && isStudent) {
+      return (
+        <StudentReadingHomePage
+          fullName={user.fullName}
+          onNavigate={(target) => handleNavClick(target)}
+        />
+      );
+    }
+
+    if (activeSection === "my-library" && isStudent) {
+      return <StudentLibraryPage />;
+    }
+
     if (activeSection === "my-loans" && isStudent) {
       return (
         <StudentLoansPage
@@ -594,7 +623,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
       {/* Desktop full-height left sidebar (240px) */}
       {isDesktop && (
         <aside
-          className="w-60 shrink-0 border-r sticky top-0 h-screen"
+          className="hidden lg:block w-60 shrink-0 border-r sticky top-0 h-screen"
           style={{
             backgroundColor: "var(--farabi-surface-subtle)",
             borderColor: "var(--farabi-border)",
@@ -926,7 +955,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
         <nav
           aria-label="Mobil Öğrenci Menüsü"
           data-testid="student-bottom-nav"
-          className="fixed bottom-0 left-0 right-0 z-40 border-t grid grid-cols-3"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t grid grid-cols-5"
           style={{
             backgroundColor: "var(--farabi-surface)",
             borderColor: "var(--farabi-border)",
@@ -943,7 +972,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 onClick={() => handleNavClick(item.id)}
                 data-testid={`bottom-nav-${item.id}`}
                 aria-current={selected ? "page" : undefined}
-                className="flex flex-col items-center justify-center gap-1 text-center px-2 py-2 text-[11px] font-semibold cursor-pointer min-h-[56px] border-t-2"
+                className="flex flex-col items-center justify-center gap-1 text-center px-1 py-2 text-[11px] font-semibold cursor-pointer min-h-[56px] border-t-2 min-w-0"
                 style={
                   selected
                     ? {

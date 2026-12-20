@@ -156,6 +156,7 @@ test.describe("FARABİ Circulation Desk, Loans & Reservations E2E", () => {
     await page.getByTestId("logout-button").click();
     await login(page, SYNTHETIC_STUDENT_USERNAME);
     await expect(page.getByTestId("nav-student-mode")).toBeVisible();
+    await page.getByTestId("nav-browse").click();
 
     await page.getByTestId("catalog-search").fill(materialTitle);
     await page.getByTestId("catalog-search-submit").click();

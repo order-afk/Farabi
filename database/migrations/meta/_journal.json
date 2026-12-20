@@ -8,6 +8,13 @@
       "when": 1797536373098,
       "tag": "0000_init_farabi",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797781698387,
+      "tag": "0001_student_reading_journal",
+      "breakpoints": true
     }
   ]
 }

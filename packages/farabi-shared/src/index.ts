@@ -10,3 +10,5 @@ export * from "./transfer-schemas";
 export * from "./student-schemas";
 export * from "./student-import-schemas";
 export * from "./reports-schemas";
+export * from "./reading-schemas";
+

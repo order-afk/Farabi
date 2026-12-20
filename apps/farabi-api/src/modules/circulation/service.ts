@@ -39,6 +39,7 @@ import {
   copies,
   libraryCards,
   loans,
+  readingEntries,
   reservations,
   schoolMaterials,
   schools,
@@ -1085,6 +1086,64 @@ export async function checkoutCopy(
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
       });
+
+      // Auto-sync checked out book into student's personal 'currently_reading' shelf.
+      // Never overwrite 'read', 'dnf', or existing page progress.
+      if (student.userId) {
+        const [existingEntry] = await tx
+          .select({
+            id: readingEntries.id,
+            shelf: readingEntries.shelf,
+            startedAt: readingEntries.startedAt,
+          })
+          .from(readingEntries)
+          .where(
+            and(
+              eq(readingEntries.schoolId, actor.schoolId),
+              eq(readingEntries.userId, student.userId),
+              eq(readingEntries.schoolMaterialId, copy.schoolMaterialId),
+            ),
+          )
+          .limit(1);
+
+        if (!existingEntry) {
+          const [catRow] = await tx
+            .select({ pageCount: catalogRecords.pageCount })
+            .from(catalogRecords)
+            .where(eq(catalogRecords.id, material.catalogRecordId))
+            .limit(1);
+
+          await tx
+            .insert(readingEntries)
+            .values({
+              schoolId: actor.schoolId,
+              userId: student.userId,
+              schoolMaterialId: copy.schoolMaterialId,
+              shelf: "currently_reading",
+              currentPage: 0,
+              totalPages: catRow?.pageCount ?? null,
+              startedAt: now,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .onConflictDoNothing();
+        } else if (existingEntry.shelf === "want_to_read") {
+          await tx
+            .update(readingEntries)
+            .set({
+              shelf: "currently_reading",
+              startedAt: existingEntry.startedAt ?? now,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(readingEntries.schoolId, actor.schoolId),
+                eq(readingEntries.userId, student.userId),
+                eq(readingEntries.id, existingEntry.id),
+              ),
+            );
+        }
+      }
 
       const loanDto = await fetchLoanDetailById(
         tx,
