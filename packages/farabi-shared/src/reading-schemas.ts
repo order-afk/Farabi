@@ -318,3 +318,165 @@ export const readingDashboardDtoSchema = z.object({
 });
 
 export type ReadingDashboardDto = z.infer<typeof readingDashboardDtoSchema>;
+
+// ============================================================================
+// v2.0 Phase C: Offline Discovery, Student ISBN Lookup & Opt-In Peer Social
+// ============================================================================
+
+/**
+ * Normalizes an ISBN string strictly in linear O(n) time without backtracking regexes.
+ * Strips spaces and hyphens, uppercases characters, and keeps only digits plus optional trailing 'X'.
+ */
+export function normalizeStudentIsbn(raw: string): string {
+  const cleaned: string[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]!.toUpperCase();
+    if (ch === "-" || ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+      continue;
+    }
+    if (ch >= "0" && ch <= "9") {
+      cleaned.push(ch);
+      continue;
+    }
+    if (ch === "X") {
+      cleaned.push("X");
+      continue;
+    }
+    return "";
+  }
+  const normalized = cleaned.join("");
+  if (normalized.length !== 10 && normalized.length !== 13) {
+    return "";
+  }
+  for (let i = 0; i < normalized.length - 1; i += 1) {
+    const ch = normalized[i]!;
+    if (ch < "0" || ch > "9") {
+      return "";
+    }
+  }
+  const last = normalized[normalized.length - 1]!;
+  if (normalized.length === 13 && (last < "0" || last > "9")) {
+    return "";
+  }
+  return normalized;
+}
+
+export const discoverBookItemSchema = z.object({
+  materialId: z.string().uuid(),
+  title: z.string(),
+  author: z.string().nullable(),
+  deweyCode: z.string().nullable(),
+  materialType: z.enum(MATERIAL_TYPES),
+  pageCount: z.number().int().min(1).max(20000).nullable(),
+  availableCopies: z.number().int().min(0),
+  totalCopies: z.number().int().min(0),
+  reasonLabel: z.string(),
+  activityCount: z.number().int().min(0).optional(),
+});
+
+export type DiscoverBookItemDto = z.infer<typeof discoverBookItemSchema>;
+
+export const readingDiscoverDtoSchema = z.object({
+  personalized: z.array(discoverBookItemSchema),
+  popularInSchool: z.array(discoverBookItemSchema),
+  recentlyAdded: z.array(discoverBookItemSchema),
+});
+
+export type ReadingDiscoverDto = z.infer<typeof readingDiscoverDtoSchema>;
+
+export const studentIsbnMatchedMaterialSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  author: z.string().nullable(),
+  deweyCode: z.string().nullable(),
+  materialType: z.enum(MATERIAL_TYPES),
+  pageCount: z.number().int().min(1).max(20000).nullable(),
+  availableCopies: z.number().int().min(0),
+  totalCopies: z.number().int().min(0),
+});
+
+export type StudentIsbnMatchedMaterialDto = z.infer<
+  typeof studentIsbnMatchedMaterialSchema
+>;
+
+export const studentIsbnLookupDtoSchema = z.object({
+  normalizedIsbn: z.string(),
+  matchedMaterial: studentIsbnMatchedMaterialSchema.nullable(),
+});
+
+export type StudentIsbnLookupDto = z.infer<typeof studentIsbnLookupDtoSchema>;
+
+export const socialStatusDtoSchema = z.object({
+  schoolSocialEnabled: z.boolean(),
+  socialOptIn: z.boolean(),
+  followingCount: z.number().int().min(0),
+  followerCount: z.number().int().min(0),
+});
+
+export type SocialStatusDto = z.infer<typeof socialStatusDtoSchema>;
+
+export const socialOptInInputSchema = z.object({
+  socialOptIn: z.boolean({
+    error: "Katılım tercihi mantıksal değer olmalıdır.",
+  }),
+});
+
+export type SocialOptInInput = z.infer<typeof socialOptInInputSchema>;
+
+// KVKK: strictly NO schoolNumber, card code, email, or phone
+export const socialPeerDtoSchema = z.object({
+  userId: z.string().uuid(),
+  displayName: z.string(),
+  grade: z.string().nullable(),
+  section: z.string().nullable(),
+  booksReadThisYear: z.number().int().min(0),
+  isFollowing: z.boolean(),
+});
+
+export type SocialPeerDto = z.infer<typeof socialPeerDtoSchema>;
+
+export const socialPeersResponseSchema = z.object({
+  items: z.array(socialPeerDtoSchema),
+});
+
+export type SocialPeersResponse = z.infer<typeof socialPeersResponseSchema>;
+
+export const SOCIAL_FEED_EVENT_TYPES = [
+  "FINISHED_BOOK",
+  "STARTED_BOOK",
+  "REACHED_GOAL",
+] as const;
+
+export const socialFeedEventTypeSchema = z.enum(SOCIAL_FEED_EVENT_TYPES);
+export type SocialFeedEventType = z.infer<typeof socialFeedEventTypeSchema>;
+
+export const socialFeedScopeSchema = z.enum(["following", "class"]);
+export type SocialFeedScope = z.infer<typeof socialFeedScopeSchema>;
+
+// Strictly structured reading milestones — zero free text, comments, or reading_journals
+export const socialFeedEventDtoSchema = z.object({
+  id: z.string(),
+  eventType: socialFeedEventTypeSchema,
+  actorUserId: z.string().uuid(),
+  actorDisplayName: z.string(),
+  actorGrade: z.string().nullable(),
+  actorSection: z.string().nullable(),
+  materialId: z.string().uuid().nullable(),
+  bookTitle: z.string().nullable(),
+  bookAuthor: z.string().nullable(),
+  deweyCode: z.string().nullable(),
+  rating: z.number().int().min(1).max(5).nullable(),
+  goalYear: z.number().int().min(2020).max(2100).nullable(),
+  goalTarget: z.number().int().min(1).max(500).nullable(),
+  occurredAt: z.string(),
+});
+
+export type SocialFeedEventDto = z.infer<typeof socialFeedEventDtoSchema>;
+
+export const socialFeedResponseSchema = z.object({
+  scope: socialFeedScopeSchema,
+  items: z.array(socialFeedEventDtoSchema),
+});
+
+export type SocialFeedResponse = z.infer<typeof socialFeedResponseSchema>;
+

@@ -3,7 +3,6 @@ import {
   type ReadingDashboardDto,
   type ReadingEntryDto,
   type ReadingJournalType,
-  type ReadingShelf,
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { formatDateTr } from "../lib/date-format";
@@ -15,6 +14,7 @@ import {
   upsertReadingGoal,
 } from "../lib/reading-api";
 import { BookCover } from "./BookCover";
+import AddPersonalBookModal from "./AddPersonalBookModal";
 import {
   CardIcon,
   CloseIcon,
@@ -23,6 +23,7 @@ import {
   StarIcon,
   TargetIcon,
 } from "./Icons";
+import StudentSocialPanel from "./StudentSocialPanel";
 
 interface StudentReadingHomePageProps {
   fullName: string;
@@ -66,12 +67,6 @@ export default function StudentReadingHomePage({
 
   // Add personal book modal state
   const [showAddBookModal, setShowAddBookModal] = useState(false);
-  const [customTitle, setCustomTitle] = useState("");
-  const [customAuthor, setCustomAuthor] = useState("");
-  const [customTotalPages, setCustomTotalPages] = useState("");
-  const [customShelf, setCustomShelf] =
-    useState<ReadingShelf>("currently_reading");
-  const [savingCustomBook, setSavingCustomBook] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -194,36 +189,6 @@ export default function StudentReadingHomePage({
       setErrorMessage(formatApiError(err, "Okuma hedefi kaydedilemedi."));
     } finally {
       setSavingGoal(false);
-    }
-  };
-
-  const handleAddCustomBook = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSavingCustomBook(true);
-    setErrorMessage(null);
-    try {
-      const total = customTotalPages.trim()
-        ? Number(customTotalPages.trim())
-        : undefined;
-      await createReadingEntry({
-        customTitle: customTitle.trim(),
-        customAuthor: customAuthor.trim() || null,
-        totalPages:
-          total !== undefined && Number.isFinite(total) ? total : null,
-        shelf: customShelf,
-        currentPage: 0,
-      });
-      setCustomTitle("");
-      setCustomAuthor("");
-      setCustomTotalPages("");
-      setCustomShelf("currently_reading");
-      setShowAddBookModal(false);
-      setSuccessMessage("Kitap kişisel kitaplığına eklendi.");
-      await loadDashboard();
-    } catch (err) {
-      setErrorMessage(formatApiError(err, "Kitap eklenemedi."));
-    } finally {
-      setSavingCustomBook(false);
     }
   };
 
@@ -489,6 +454,9 @@ export default function StudentReadingHomePage({
           )}
         </div>
       </div>
+
+      {/* Opt-In Peer Activity Feed & Classmates (KVKK-safe, hidden when school disables) */}
+      <StudentSocialPanel />
 
       {/* Currently Reading Section (Hardcover Centerpiece) */}
       <div className="space-y-3">
@@ -1016,157 +984,16 @@ export default function StudentReadingHomePage({
         </div>
       )}
 
-      {/* Add Personal (Off-Catalog) Book Modal */}
-      {showAddBookModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Evden Kitap Ekle"
-            data-testid="add-custom-book-modal"
-            className="w-full max-w-md rounded-lg border p-5 space-y-4"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="text-base font-bold">Evden Kitap Ekle</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddBookModal(false)}
-                aria-label="Kapat"
-                className="rounded border p-1 cursor-pointer"
-                style={{
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
-              >
-                <CloseIcon width={16} height={16} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleAddCustomBook(e)}
-              className="space-y-3"
-            >
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Kitap Adı *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={240}
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  data-testid="custom-book-title-input"
-                  className="w-full rounded border px-3 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Yazar
-                </label>
-                <input
-                  type="text"
-                  maxLength={160}
-                  value={customAuthor}
-                  onChange={(e) => setCustomAuthor(e.target.value)}
-                  data-testid="custom-book-author-input"
-                  className="w-full rounded border px-3 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Sayfa Sayısı
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20000}
-                    value={customTotalPages}
-                    onChange={(e) => setCustomTotalPages(e.target.value)}
-                    data-testid="custom-book-pages-input"
-                    className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Raf
-                  </label>
-                  <select
-                    value={customShelf}
-                    onChange={(e) =>
-                      setCustomShelf(e.target.value as ReadingShelf)
-                    }
-                    data-testid="custom-book-shelf-select"
-                    className="w-full rounded border px-2.5 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
-                  >
-                    <option value="currently_reading">Şu An Okuyorum</option>
-                    <option value="want_to_read">Okumak İstediklerim</option>
-                    <option value="read">Bitirdiklerim</option>
-                    <option value="dnf">Yarım Bıraktıklarım</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowAddBookModal(false)}
-                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  style={{
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                >
-                  Vazgeç
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingCustomBook}
-                  data-testid="custom-book-save-btn"
-                  className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
-                >
-                  {savingCustomBook ? "Ekleniyor..." : "Kitaplığıma Ekle"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Add Personal Book Modal (with offline ISBN camera scan & catalog lookup) */}
+      <AddPersonalBookModal
+        open={showAddBookModal}
+        defaultShelf="currently_reading"
+        onClose={() => setShowAddBookModal(false)}
+        onAdded={(_shelf, message) => {
+          setSuccessMessage(message);
+          void loadDashboard();
+        }}
+      />
     </section>
   );
 }

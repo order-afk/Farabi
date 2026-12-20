@@ -3,6 +3,10 @@ import {
   computeReadingProgressPercent,
   createReadingEntryInputSchema,
   createReadingJournalInputSchema,
+  normalizeStudentIsbn,
+  socialFeedEventDtoSchema,
+  socialOptInInputSchema,
+  socialPeerDtoSchema,
   updateReadingEntryInputSchema,
   upsertReadingGoalInputSchema,
 } from "./reading-schemas";
@@ -107,4 +111,63 @@ describe("reading-schemas", () => {
       ).toBe(false);
     });
   });
+
+  describe("normalizeStudentIsbn", () => {
+    it("normalizes valid ISBN-13 and ISBN-10 strings including trailing X", () => {
+      expect(normalizeStudentIsbn("978-975-08-0001-6")).toBe("9789750800016");
+      expect(normalizeStudentIsbn(" 0 306 40615 2 ")).toBe("0306406152");
+      expect(normalizeStudentIsbn("0-8044-2957-x")).toBe("080442957X");
+    });
+
+    it("rejects invalid lengths, non-numeric characters, or misplaced X", () => {
+      expect(normalizeStudentIsbn("")).toBe("");
+      expect(normalizeStudentIsbn("12345")).toBe("");
+      expect(normalizeStudentIsbn("978975080001X")).toBe("");
+      expect(normalizeStudentIsbn("080X429572")).toBe("");
+      expect(normalizeStudentIsbn("978975080001A")).toBe("");
+    });
+  });
+
+  describe("social schemas", () => {
+    it("validates socialOptInInputSchema boolean field", () => {
+      expect(socialOptInInputSchema.safeParse({ socialOptIn: true }).success).toBe(true);
+      expect(socialOptInInputSchema.safeParse({ socialOptIn: false }).success).toBe(true);
+      expect(socialOptInInputSchema.safeParse({ socialOptIn: "yes" }).success).toBe(false);
+    });
+
+    it("validates socialPeerDtoSchema and socialFeedEventDtoSchema payloads", () => {
+      const peerId = "11111111-1111-4111-8111-111111111111";
+      const materialId = "22222222-2222-4222-8222-222222222222";
+      expect(
+        socialPeerDtoSchema.parse({
+          userId: peerId,
+          displayName: "Sentetik Öğrenci",
+          grade: "10",
+          section: "B",
+          booksReadThisYear: 4,
+          isFollowing: false,
+        }).booksReadThisYear,
+      ).toBe(4);
+
+      expect(
+        socialFeedEventDtoSchema.parse({
+          id: "finished:abc",
+          eventType: "FINISHED_BOOK",
+          actorUserId: peerId,
+          actorDisplayName: "Sentetik Öğrenci",
+          actorGrade: "10",
+          actorSection: "B",
+          materialId,
+          bookTitle: "Örnek Kitap",
+          bookAuthor: "Örnek Yazar",
+          deweyCode: "811",
+          rating: 5,
+          goalYear: null,
+          goalTarget: null,
+          occurredAt: "2026-12-20T10:00:00.000Z",
+        }).eventType,
+      ).toBe("FINISHED_BOOK");
+    });
+  });
 });
+

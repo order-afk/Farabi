@@ -11,6 +11,7 @@ import { getDeweyBadgeInfo } from "../lib/dewey-badge";
 import { BookCover } from "./BookCover";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 import { CameraIcon, CatalogIcon, SearchIcon } from "./Icons";
+import StudentDiscoverSection from "./StudentDiscoverSection";
 
 interface CatalogPageProps {
   canMutate: boolean;
@@ -391,6 +392,10 @@ export default function CatalogPage({
             </button>
           </div>
         </form>
+      )}
+
+      {isStudent && !appliedQuery && !materialType && (
+        <StudentDiscoverSection onSelectMaterial={onSelectMaterial} />
       )}
 
       <form

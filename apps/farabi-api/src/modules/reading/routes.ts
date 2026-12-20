@@ -4,6 +4,8 @@ import {
   createReadingEntryInputSchema,
   createReadingJournalInputSchema,
   readingShelfSchema,
+  socialFeedScopeSchema,
+  socialOptInInputSchema,
   updateReadingEntryInputSchema,
   upsertReadingGoalInputSchema,
 } from "@farabi/shared";
@@ -11,6 +13,16 @@ import type { FarabiDatabase } from "../../db/index";
 import { AppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import { parseUuidParam } from "../inventory-helpers";
+import {
+  followPeer,
+  getReadingDiscover,
+  getSocialFeed,
+  getSocialStatus,
+  listSocialPeers,
+  lookupStudentIsbn,
+  unfollowPeer,
+  updateSocialOptIn,
+} from "./discover-social-service";
 import {
   createOrUpsertReadingEntry,
   createReadingJournal,
@@ -38,6 +50,25 @@ const shelfQuerySchema = z.object({
   shelf: z
     .union([z.literal("all"), readingShelfSchema])
     .default("all"),
+});
+
+const isbnLookupQuerySchema = z.object({
+  code: z
+    .string({ error: "ISBN kodu gereklidir." })
+    .trim()
+    .min(1, "ISBN kodu boş olamaz.")
+    .max(32, "ISBN kodu çok uzun."),
+});
+
+const socialPeersQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  grade: z.string().trim().max(16).optional(),
+  section: z.string().trim().max(16).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+const socialFeedQuerySchema = z.object({
+  scope: socialFeedScopeSchema.default("following"),
 });
 
 export async function registerReadingRoutes(
@@ -205,6 +236,141 @@ export async function registerReadingRoutes(
         body.targetBooks,
       );
       return reply.code(200).send(goal);
+    },
+  );
+
+  // Offline Dewey/author recommendations & school shelves
+  app.get(
+    "/api/v1/reading/discover",
+    {
+      preHandler: [guards.requireAuth],
+    },
+    async (req, reply) => {
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const result = await getReadingDiscover(db, actor);
+      return reply.code(200).send(result);
+    },
+  );
+
+  // Student home ISBN camera/manual lookup against own school catalog
+  app.get(
+    "/api/v1/reading/isbn-lookup",
+    {
+      preHandler: [guards.requireAuth],
+    },
+    async (req, reply) => {
+      const query = isbnLookupQuerySchema.parse(req.query ?? {});
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const result = await lookupStudentIsbn(db, actor, query.code);
+      return reply.code(200).send(result);
+    },
+  );
+
+  // Opt-in peer reading social endpoints (student role only, school kill-switch enforced)
+  app.get(
+    "/api/v1/reading/social/status",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["student"])],
+    },
+    async (req, reply) => {
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const status = await getSocialStatus(db, actor);
+      return reply.code(200).send(status);
+    },
+  );
+
+  app.patch(
+    "/api/v1/reading/social/opt-in",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["student"])],
+    },
+    async (req, reply) => {
+      const body = socialOptInInputSchema.parse(req.body);
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const status = await updateSocialOptIn(db, actor, body.socialOptIn);
+      return reply.code(200).send(status);
+    },
+  );
+
+  app.get(
+    "/api/v1/reading/social/peers",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["student"])],
+    },
+    async (req, reply) => {
+      const query = socialPeersQuerySchema.parse(req.query ?? {});
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const result = await listSocialPeers(db, actor, query);
+      return reply.code(200).send(result);
+    },
+  );
+
+  app.post<{ Params: { targetUserId: string } }>(
+    "/api/v1/reading/social/follow/:targetUserId",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["student"])],
+    },
+    async (req, reply) => {
+      const targetUserId = parseUuidParam(
+        req.params.targetUserId,
+        "öğrenci kimliği",
+      );
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const result = await followPeer(db, actor, targetUserId);
+      return reply.code(200).send(result);
+    },
+  );
+
+  app.delete<{ Params: { targetUserId: string } }>(
+    "/api/v1/reading/social/follow/:targetUserId",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["student"])],
+    },
+    async (req, reply) => {
+      const targetUserId = parseUuidParam(
+        req.params.targetUserId,
+        "öğrenci kimliği",
+      );
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const result = await unfollowPeer(db, actor, targetUserId);
+      return reply.code(200).send(result);
+    },
+  );
+
+  app.get(
+    "/api/v1/reading/social/feed",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["student"])],
+    },
+    async (req, reply) => {
+      const query = socialFeedQuerySchema.parse(req.query ?? {});
+      const actor = {
+        schoolId: req.auth!.schoolId,
+        userId: req.auth!.userId,
+      };
+      const result = await getSocialFeed(db, actor, query.scope);
+      return reply.code(200).send(result);
     },
   );
 }

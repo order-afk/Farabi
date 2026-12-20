@@ -52,6 +52,7 @@ export const DEFAULT_SCHOOL_POLICY = {
   maxRenewals: 1,
   reservationHoldHours: 48,
   blockCheckoutWhenOverdue: true,
+  socialFeedEnabled: true,
 } as const;
 
 export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
@@ -201,11 +202,21 @@ export const schoolPolicySchema = z.object({
   blockCheckoutWhenOverdue: z.boolean({
     error: "Gecikmiş kitapta ödünç engeli alanı mantıksal değer olmalıdır.",
   }),
+  socialFeedEnabled: z
+    .boolean({
+      error: "Öğrenci okuma akışı ayarı mantıksal değer olmalıdır.",
+    })
+    .default(true),
 });
 
 export type SchoolPolicy = z.infer<typeof schoolPolicySchema>;
 
 export const updateSchoolPolicySchema = schoolPolicySchema
+  .extend({
+    socialFeedEnabled: z.boolean({
+      error: "Öğrenci okuma akışı ayarı mantıksal değer olmalıdır.",
+    }),
+  })
   .partial()
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

@@ -1,19 +1,30 @@
 import {
   readingDashboardDtoSchema,
+  readingDiscoverDtoSchema,
   readingEntriesListResponseSchema,
   readingEntryDtoSchema,
   readingGoalDtoSchema,
   readingJournalDtoSchema,
   readingJournalsListResponseSchema,
+  socialFeedResponseSchema,
+  socialPeersResponseSchema,
+  socialStatusDtoSchema,
+  studentIsbnLookupDtoSchema,
   type CreateReadingEntryInput,
   type CreateReadingJournalInput,
   type ReadingDashboardDto,
+  type ReadingDiscoverDto,
   type ReadingEntriesListResponse,
   type ReadingEntryDto,
   type ReadingGoalDto,
   type ReadingJournalDto,
   type ReadingJournalsListResponse,
   type ReadingShelf,
+  type SocialFeedResponse,
+  type SocialFeedScope,
+  type SocialPeersResponse,
+  type SocialStatusDto,
+  type StudentIsbnLookupDto,
   type UpdateReadingEntryInput,
 } from "@farabi/shared";
 import {
@@ -131,5 +142,91 @@ export function upsertReadingGoal(
       method: "PUT",
       body: JSON.stringify({ targetBooks }),
     },
+  );
+}
+
+export function fetchReadingDiscover(): Promise<ReadingDiscoverDto> {
+  return requestJson(
+    "/api/v1/reading/discover",
+    readingDiscoverDtoSchema,
+    "Önerilen kitaplar yüklenemedi.",
+  );
+}
+
+export function lookupStudentIsbn(
+  code: string,
+): Promise<StudentIsbnLookupDto> {
+  const qs = toQueryString({ code });
+  return requestJson(
+    `/api/v1/reading/isbn-lookup${qs}`,
+    studentIsbnLookupDtoSchema,
+    "ISBN sorgusu yapılamadı.",
+  );
+}
+
+export function fetchSocialStatus(): Promise<SocialStatusDto> {
+  return requestJson(
+    "/api/v1/reading/social/status",
+    socialStatusDtoSchema,
+    "Okuma akışı durumu yüklenemedi.",
+  );
+}
+
+export function updateSocialOptIn(
+  socialOptIn: boolean,
+): Promise<SocialStatusDto> {
+  return requestJson(
+    "/api/v1/reading/social/opt-in",
+    socialStatusDtoSchema,
+    "Katılım tercihi güncellenemedi.",
+    {
+      method: "PATCH",
+      body: JSON.stringify({ socialOptIn }),
+    },
+  );
+}
+
+export function fetchSocialPeers(params?: {
+  q?: string;
+  grade?: string;
+  section?: string;
+  limit?: number;
+}): Promise<SocialPeersResponse> {
+  const qs = toQueryString(params ?? {});
+  return requestJson(
+    `/api/v1/reading/social/peers${qs}`,
+    socialPeersResponseSchema,
+    "Arkadaş listesi yüklenemedi.",
+  );
+}
+
+export async function followSocialPeer(targetUserId: string): Promise<void> {
+  const res = await authorizedFetch(
+    `/api/v1/reading/social/follow/${encodeURIComponent(targetUserId)}`,
+    { method: "POST" },
+  );
+  if (!res.ok) {
+    throw await extractError(res, "Öğrenci takip edilemedi.");
+  }
+}
+
+export async function unfollowSocialPeer(targetUserId: string): Promise<void> {
+  const res = await authorizedFetch(
+    `/api/v1/reading/social/follow/${encodeURIComponent(targetUserId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) {
+    throw await extractError(res, "Takip bırakılamadı.");
+  }
+}
+
+export function fetchSocialFeed(
+  scope: SocialFeedScope = "following",
+): Promise<SocialFeedResponse> {
+  const qs = toQueryString({ scope });
+  return requestJson(
+    `/api/v1/reading/social/feed${qs}`,
+    socialFeedResponseSchema,
+    "Okuma akışı yüklenemedi.",
   );
 }
