@@ -5,6 +5,19 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-20
+
+Identity, Theme Engine, Offline Book Covers & School Reading Culture release spanning Phases A–B.
+
+### Added
+
+- **Phase A — 3×8 Theme Engine, Interactive Book, Multi-School Logo & Daily Quotes (PR #36):** Prosona-inspired 3 surface modes (`Kağıt`, `Gece`, `AMOLED` `#000000`) × 8 WCAG AA accent colors (defaulting to warm `Kiremit`) with zero-FOUC pre-paint sync and preserved `.barcode-light-lock` protection; closed-to-open cloth-bound `FarabiWelcomeBook` with top-spine bookmark and lightweight CSS transitions (zero `@keyframes`/`backdrop-filter`); multi-school logo support (`0003_school_logo.sql`, `PUT/DELETE /api/v1/ops/school-logo` with strict PNG/JPEG/WebP magic-byte verification, SVG rejection, `128 KB` cap, live `<SchoolLogoBadge />` with monogram fallback); and 32 offline Turkish/world literary quotes (`getDailyLiteraryQuote`).
+- **Phase B — Offline Book Covers, Monthly Readers A4 PDF & Donation Bridge (PR #37):** Tenant-scoped offline book cover storage (`0004_covers_and_donations.sql`: `school_materials.cover_data_url` + `copies.donor_note`), shared strict raster image validator (`<= 180 KB` covers, strict base64 padding & magic-byte checks), client-side `<canvas>` cover compression in `MaterialDetailPage`, `Ayın Okurları` 4th sub-tab in `ReportsPage` with 1-click offline Turkish UTF-8 A4 award sheet PDF (`GET /api/v1/reports/monthly-readers` & `/pdf`), KVKK-safe `Bu Ayın En Aktif Sınıfı` aggregate badge on `StudentReadingHomePage`, and copy donation attribution (`Bağış Nüshası`) + personal-book donation encouragement banner.
+
+### Changed
+
+- Refreshed the visual identity, theme customization, multi-school branding, cover rendering, and school reading-culture workflows into **v2.1.0** while preserving strict `school_id` isolation, KVKK defaults, and legacy-PC performance constraints.
+
 ## [2.0.0] - 2026-12-20
 
 Student Reading Platform & Editorial UI release spanning Phases A–C.

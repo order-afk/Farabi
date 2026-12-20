@@ -1,12 +1,12 @@
-# FARABİ (Bilgiyle Geleceğe) — v2.0.0
+# FARABİ (Bilgiyle Geleceğe) — v2.1.0
 
 **FARABİ** is a multi-tenant **School Library Management & Student Platform** built for on-premise, isolated school LANs (**Pardus 23 / Debian 12**, including legacy 3–4 GB RAM PCs with HDD storage). It is designed for **Farabi Anadolu Lisesi (Düzce, Türkiye)** and portable to a single centralized Linux server/VPS.
 
-**Status:** **v2.0.0 — Production-ready** for school LAN deployment (Phases 1–4, Modern Academic Library UI/UX, and the Student Reading Platform complete). See [CHANGELOG.md](CHANGELOG.md) for the full release summary.
+**Status:** **v2.1.0 — Production-ready** for school LAN deployment (Phases 1–4, Modern Academic Library UI/UX, Student Reading Platform, and v2.1 Identity/Covers/Reading Culture complete). See [CHANGELOG.md](CHANGELOG.md) for the full release summary.
 
 > End-user UI is in Turkish (`tr-TR`, `DD.MM.YYYY`). Repository documentation remains in English.
 
-## Key Features (Phases 1–4 & v2.0.0)
+## Key Features (Phases 1–4, v2.0.0 & v2.1.0)
 
 - **Authentication, RBAC & Multi-Tenancy:** School-isolated `school_id` scoping, Argon2id passwords, rotating `HttpOnly` refresh cookies with reuse detection, 5 roles (`school_admin`, `librarian`, `student_assistant`, `student`, `teacher`), and append-only non-PII `audit_logs`.
 - **Catalog, Inventory & USB HID Scanning:** Strict `Material != Copy` model, units and shelf locations, automatic/manual asset barcodes, keyboard-wedge USB HID scanner lookup, and Turkish-aware search.
@@ -20,6 +20,7 @@
 - **End-of-Term Clearance & Password Reset:** Class-filtered clearance UI with formula-safe `.xlsx` export, student-only staff one-time password reset/activation (CSPRNG, refresh-token revocation, `no-store`), and self-service `Parola Değiştir` modal.
 - **Modern Academic Library UI/UX (v1.2.0):** Warm Ivory / Reading Room Anthracite themes, inline monochrome SVG icons, grouped `240px` staff sidebar, top-bar `BarcodeLookupBar`, 2-step Circulation Desk, Dewey spine badges, 3-tab Reports, editorial student Digital Library Card, and expanded visual regression checks.
 - **Student Reading Platform & Editorial UI (v2.0.0):** Zero-CDN editorial serif typography and interactive 4-spread `FarabiWelcomeBook`, cloth-bound Dewey `BookCover` cards, personal reading hub (**Okuma Alanım**, **Kitaplığım**, private journals, annual goals, checkout auto-sync), offline Dewey/author recommendations, linear ISBN lookup with camera scan for personal books, and KVKK-safe opt-in peer milestone feed with school-admin kill-switch.
+- **Identity, Theme Engine, Book Covers & Reading Culture (v2.1.0):** 3×8 theme engine (`Kağıt`, `Gece`, `AMOLED` × 8 WCAG AA accents, default `Kiremit`), closed-to-open `FarabiWelcomeBook`, multi-school raster logo upload (`<= 128 KB`, magic-byte verified), 32 offline daily literary quotes, tenant-scoped offline book covers (`<= 180 KB`, client-side `<canvas>` compression), `Ayın Okurları` report tab with A4 Turkish UTF-8 PDF award sheet, KVKK-safe `Bu Ayın En Aktif Sınıfı` badge, and copy donation attribution (`Bağış Nüshası`).
 
 ## Architecture
 
@@ -68,6 +69,6 @@ pnpm dev:web
 
 ## Documentation
 
-- [Release Notes (v2.0.0)](CHANGELOG.md)
+- [Release Notes (v2.1.0)](CHANGELOG.md)
 - [School LAN Deployment Guide](docs/lan-deployment.md)
 - [Engineering & Agent Constitution](AGENTS.md)
