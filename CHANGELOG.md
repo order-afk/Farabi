@@ -5,6 +5,22 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-20
+
+Phase 4 school automation & LAN TLS release.
+
+### Added
+
+- **Bulk Student Excel Import & Class-Filtered Card PDF (PR #24):** Preview → transactional Commit flow with strict 4-column KVKK allowlist (`Okul No`, `Ad`, `Soyad`, `Sınıf / Şube`), safe grade promotion preserving active loans and existing library cards, auto-issuance of `frb_card_` tokens for new students, and class/section-filtered A4 2×4 student card PDFs.
+- **Offline Camera Barcode Scanner & Optional LAN HTTPS/TLS Profile (PR #25):** Client-side Code 128 + EAN-13/EAN-8 camera scanner (`BarcodeDetector` + lazy-loaded `@zxing/library` ~5 fps fallback) integrated into Circulation Desk, Catalog, and Quick Lookup alongside USB HID support; optional `--with-tls` offline OpenSSL CA/SAN setup (`https://<LAN_IP>:8443`) for mobile LAN camera access.
+- **End-of-Term Clearance Report & Student Password Reset (PR #26):** Class-filtered end-of-term clearance UI and formula-safe `.xlsx` export, librarian/admin one-time student password reset & account activation, and self-service `Parola Değiştir` modal with full Turkish audit labels.
+
+### Security
+
+- Strict student-only role guard on staff password reset/activation, CSPRNG one-time temporary password generation, automatic refresh-token revocation on password change/reset, and `Cache-Control: no-store` on credential responses.
+- Strict 4-column KVKK allowlist on bulk student Excel import and formula-injection neutralization on clearance `.xlsx` export.
+- Optional offline OpenSSL CA/SAN LAN HTTPS/TLS profile (`--with-tls`) for secure camera access on isolated school networks.
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed

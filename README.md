@@ -1,12 +1,12 @@
-# FARABİ (Bilgiyle Geleceğe) — v1.0.0
+# FARABİ (Bilgiyle Geleceğe) — v1.1.0
 
 **FARABİ** is a multi-tenant **School Library Management & Student Platform** built for on-premise, isolated school LANs (**Pardus 23 / Debian 12**, including legacy 3–4 GB RAM PCs with HDD storage). It is designed for **Farabi Anadolu Lisesi (Düzce, Türkiye)** and portable to a single centralized Linux server/VPS.
 
-**Status:** **v1.0.0 — Production-ready** for school LAN deployment (Phases 1–3 complete). See [CHANGELOG.md](CHANGELOG.md) for the full release summary.
+**Status:** **v1.1.0 — Production-ready** for school LAN deployment (Phases 1–4 complete). See [CHANGELOG.md](CHANGELOG.md) for the full release summary.
 
 > End-user UI is in Turkish (`tr-TR`, `DD.MM.YYYY`). Repository documentation remains in English.
 
-## Key Features (Phases 1–3)
+## Key Features (Phases 1–4)
 
 - **Authentication, RBAC & Multi-Tenancy:** School-isolated `school_id` scoping, Argon2id passwords, rotating `HttpOnly` refresh cookies with reuse detection, 5 roles (`school_admin`, `librarian`, `student_assistant`, `student`, `teacher`), and append-only non-PII `audit_logs`.
 - **Catalog, Inventory & USB HID Scanning:** Strict `Material != Copy` model, units and shelf locations, automatic/manual asset barcodes, keyboard-wedge USB HID scanner lookup, and Turkish-aware search.
@@ -15,6 +15,9 @@
 - **Student Registry & Digital Library Cards:** Staff student CRUD, revocable cryptographic card tokens (`frb_card_` + 24-byte `base64url`), automatic revocation on rotation/deactivation, and printable A4 2×4 student card PDFs.
 - **Mobile-First Student Experience:** Pure offline TypeScript ISO/IEC 15417 Code 128B SVG renderer, dark-mode-safe white quiet zone, full-screen `Okutma Modu (Büyüt)`, and zero-overflow mobile bottom navigation (`375×812`).
 - **Reports, Policy Settings & Safe Backups:** Overview KPIs, `Europe/Istanbul` 6-month trend chart, top borrowed materials, overdue `.xlsx` export, `school_admin` circulation policy editor (`schools.settings_json`), Turkish audit activity feed, and KVKK-safe tenant JSON snapshot export.
+- **Bulk Student Excel Import & Class-Filtered Card PDFs:** Preview → transactional Commit flow with strict 4-column KVKK allowlist (`Okul No`, `Ad`, `Soyad`, `Sınıf / Şube`), safe grade promotion, auto-issued `frb_card_` tokens, and class/section-filtered A4 2×4 card PDFs.
+- **Offline Camera Barcode Scanner & Optional LAN HTTPS/TLS:** Client-side Code 128 + EAN-13/EAN-8 scanner (`BarcodeDetector` + lazy `@zxing/library` fallback) in Circulation Desk, Catalog, and Quick Lookup, plus optional `--with-tls` offline OpenSSL CA/SAN setup (`https://<LAN_IP>:8443`).
+- **End-of-Term Clearance & Password Reset:** Class-filtered clearance UI with formula-safe `.xlsx` export, student-only staff one-time password reset/activation (CSPRNG, refresh-token revocation, `no-store`), and self-service `Parola Değiştir` modal.
 
 ## Architecture
 
@@ -63,6 +66,6 @@ pnpm dev:web
 
 ## Documentation
 
-- [Release Notes (v1.0.0)](CHANGELOG.md)
+- [Release Notes (v1.1.0)](CHANGELOG.md)
 - [School LAN Deployment Guide](docs/lan-deployment.md)
 - [Engineering & Agent Constitution](AGENTS.md)
