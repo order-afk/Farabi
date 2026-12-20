@@ -26,6 +26,7 @@ import {
   getStudentProfile,
   issueStudentCard,
   listStudents,
+  resetStudentPassword,
   revokeStudentCard,
   updateStudent,
 } from "./service";
@@ -368,6 +369,26 @@ export async function registerStudentRoutes(
         body,
       );
       return reply.code(200).send(result);
+    },
+  );
+
+  // Staff: one-time student password reset / account activation
+  app.post(
+    "/api/v1/students/:id/reset-password",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole([...STAFF_ONLY_ROLES]),
+      ],
+    },
+    async (req, reply) => {
+      const params = req.params as { id: string };
+      const studentId = parseUuidParam(params.id, "öğrenci");
+      const result = await resetStudentPassword(db, req.auth!, studentId);
+      return reply
+        .code(200)
+        .header("Cache-Control", "no-store")
+        .send(result);
     },
   );
 }

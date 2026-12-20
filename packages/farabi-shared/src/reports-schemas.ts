@@ -24,6 +24,26 @@ export const OVERDUE_REPORT_HEADERS = [
   "Gecikme (Gün)",
 ] as const;
 
+export const CLEARANCE_REPORT_HEADERS = [
+  "Okul No",
+  "Ad Soyad",
+  "Sınıf / Şube",
+  "İlişik Durumu",
+  "Aktif Kitap Sayısı",
+  "Geciken Kitap Sayısı",
+  "Üzerindeki Kitaplar",
+] as const;
+
+export const CLEARANCE_STATUSES = ["cleared", "pending"] as const;
+export type ClearanceStatus = (typeof CLEARANCE_STATUSES)[number];
+
+export const CLEARANCE_STATUS_LABELS_TR: Readonly<
+  Record<ClearanceStatus, string>
+> = {
+  cleared: "İlişiksiz",
+  pending: "İlişiği Kesilemez",
+};
+
 export const SCHOOL_BACKUP_SCHEMA_VERSION = "farabi.school-backup.v1" as const;
 
 export const DEFAULT_SCHOOL_POLICY = {
@@ -62,6 +82,9 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   MEB_EXCEL_EXPORT: "MEB Excel Dışa Aktarım",
   LABEL_PDF_EXPORT: "Etiket PDF Dışa Aktarım",
   OVERDUE_REPORT_EXPORTED: "Gecikme Raporu (.xlsx) İndirme",
+  CLEARANCE_REPORT_EXPORTED: "İlişik Kesme Raporu (.xlsx) İndirme",
+  "student.password_reset": "Öğrenci Parola Sıfırlama",
+  "auth.password_changed": "Parola Değişikliği",
   SCHOOL_POLICY_UPDATED: "Dolaşım Politikası Güncelleme",
   SCHOOL_BACKUP_EXPORTED: "Okul JSON Yedek Alma",
 };
@@ -223,3 +246,147 @@ export const auditFeedResponseSchema = z.object({
 });
 
 export type AuditFeedResponse = z.infer<typeof auditFeedResponseSchema>;
+
+// ============================================================================
+// End-of-Term Clearance Report Schemas & Helpers
+// ============================================================================
+
+/**
+ * Normalizes a grade/section filter string using strictly linear O(n) logic.
+ */
+export function normalizeGradeSectionFilter(raw: string): string {
+  let out = "";
+  let prevSpace = false;
+  const trimmed = raw.trim();
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i]!;
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+      if (!prevSpace && out.length > 0) {
+        out += " ";
+        prevSpace = true;
+      }
+    } else {
+      out += ch;
+      prevSpace = false;
+    }
+  }
+  return out;
+}
+
+export const clearanceReportQuerySchema = z.object({
+  gradeSection: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) {
+        return undefined;
+      }
+      if (typeof val === "string") {
+        const normalized = normalizeGradeSectionFilter(val);
+        return normalized.length === 0 ? undefined : normalized;
+      }
+      return val;
+    },
+    z
+      .string({ error: "Sınıf / Şube filtresi geçerli bir metin olmalıdır." })
+      .max(32, "Sınıf / Şube filtresi en fazla 32 karakter olabilir.")
+      .optional(),
+  ),
+  onlyPending: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null || val === "") {
+        return true;
+      }
+      if (typeof val === "boolean") {
+        return val;
+      }
+      if (typeof val === "string") {
+        const lower = val.trim().toLowerCase();
+        if (lower === "true" || lower === "1") {
+          return true;
+        }
+        if (lower === "false" || lower === "0") {
+          return false;
+        }
+      }
+      return val;
+    },
+    z.boolean({
+      error: "Yalnızca bekleyenler filtresi doğru/yanlış olmalıdır.",
+    }),
+  ),
+});
+
+export type ClearanceReportQuery = z.infer<typeof clearanceReportQuerySchema>;
+
+export const clearanceUnreturnedBookSchema = z.object({
+  loanId: z.string().uuid(),
+  copyBarcode: z.string(),
+  title: z.string(),
+  dueAt: z.string(),
+  isOverdue: z.boolean(),
+  overdueDays: z.number().int().min(0),
+});
+
+export type ClearanceUnreturnedBook = z.infer<
+  typeof clearanceUnreturnedBookSchema
+>;
+
+export const clearanceReportItemSchema = z.object({
+  studentId: z.string().uuid(),
+  schoolNumber: z.string(),
+  fullName: z.string(),
+  gradeSection: z.string(),
+  clearanceStatus: z.enum(CLEARANCE_STATUSES),
+  activeLoanCount: z.number().int().min(0),
+  overdueLoanCount: z.number().int().min(0),
+  unreturnedBooks: z.array(clearanceUnreturnedBookSchema),
+});
+
+export type ClearanceReportItem = z.infer<typeof clearanceReportItemSchema>;
+
+export const clearanceReportSummarySchema = z.object({
+  totalStudents: z.number().int().min(0),
+  clearedStudents: z.number().int().min(0),
+  pendingStudents: z.number().int().min(0),
+  totalActiveLoans: z.number().int().min(0),
+  totalOverdueLoans: z.number().int().min(0),
+});
+
+export type ClearanceReportSummary = z.infer<
+  typeof clearanceReportSummarySchema
+>;
+
+export const clearanceReportResponseSchema = z.object({
+  summary: clearanceReportSummarySchema,
+  availableGradeSections: z.array(z.string()),
+  items: z.array(clearanceReportItemSchema),
+});
+
+export type ClearanceReportResponse = z.infer<
+  typeof clearanceReportResponseSchema
+>;
+
+export function formatClearanceStatusLabel(status: ClearanceStatus): string {
+  return CLEARANCE_STATUS_LABELS_TR[status];
+}
+
+/**
+ * Formats unreturned books into a single semicolon-separated summary line (linear O(n)).
+ */
+export function formatUnreturnedBooksSummary(
+  books: ReadonlyArray<{
+    copyBarcode: string;
+    title: string;
+    dueAtTr: string;
+  }>,
+): string {
+  if (books.length === 0) {
+    return "";
+  }
+  const parts: string[] = [];
+  for (let i = 0; i < books.length; i += 1) {
+    const book = books[i]!;
+    parts.push(`${book.copyBarcode} - ${book.title} (Son Tarih: ${book.dueAtTr})`);
+  }
+  return parts.join("; ");
+}
+

@@ -369,3 +369,16 @@ export const myLibraryCardResponseSchema = z.discriminatedUnion("status", [
 ]);
 
 export type MyLibraryCardResponse = z.infer<typeof myLibraryCardResponseSchema>;
+
+export const studentPasswordResetResponseSchema = z.object({
+  studentId: z.string().uuid("Geçersiz öğrenci kimliği."),
+  schoolCode: z.string().min(1),
+  username: z.string().min(3).max(64),
+  temporaryPassword: z.string().min(8).max(128),
+  createdAccount: z.boolean(),
+});
+
+export type StudentPasswordResetResponse = z.infer<
+  typeof studentPasswordResetResponseSchema
+>;
+

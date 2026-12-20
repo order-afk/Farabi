@@ -5,13 +5,17 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import type { StudentDetailDto } from "@farabi/shared";
+import type {
+  StudentDetailDto,
+  StudentPasswordResetResponse,
+} from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import {
   createStudent,
   downloadStudentCardsPdf,
   issueStudentCard,
   listStudents,
+  resetStudentPassword,
   revokeStudentCard,
   updateStudent,
 } from "../lib/students-client";
@@ -89,11 +93,48 @@ export default function StudentsPage() {
   const [busyStudentId, setBusyStudentId] = useState<string | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
+  // One-time student password reset modal state (cleared immediately on close/unmount)
+  const [resetTarget, setResetTarget] = useState<StudentDetailDto | null>(null);
+  const [resetSubmitting, setResetSubmitting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetResult, setResetResult] =
+    useState<StudentPasswordResetResponse | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+
   // Synchronous action locks to prevent double-submit on slow HDD/legacy PCs
   const createLockRef = useRef(false);
   const editLockRef = useRef(false);
   const cardActionLockRef = useRef(false);
   const pdfLockRef = useRef(false);
+  const resetLockRef = useRef(false);
+
+  const closeResetModal = useCallback(() => {
+    setResetTarget(null);
+    setResetResult(null);
+    setResetError(null);
+    setCopyFeedback(null);
+    setResetSubmitting(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      // Ensure temporary credentials are cleared on unmount.
+      setResetResult(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!resetTarget) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !resetSubmitting) {
+        closeResetModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [resetTarget, resetSubmitting, closeResetModal]);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
@@ -272,6 +313,49 @@ export default function StudentsPage() {
     } finally {
       cardActionLockRef.current = false;
       setBusyStudentId(null);
+    }
+  };
+
+  const openResetModal = (student: StudentDetailDto) => {
+    setResetTarget(student);
+    setResetResult(null);
+    setResetError(null);
+    setCopyFeedback(null);
+  };
+
+  const handleConfirmResetPassword = async () => {
+    if (!resetTarget || resetLockRef.current) {
+      return;
+    }
+    resetLockRef.current = true;
+    setResetSubmitting(true);
+    setResetError(null);
+    setCopyFeedback(null);
+    try {
+      const response = await resetStudentPassword(resetTarget.id);
+      setResetResult(response);
+    } catch (err) {
+      setResetError(formatApiError(err, "Öğrenci parolası sıfırlanamadı."));
+    } finally {
+      resetLockRef.current = false;
+      setResetSubmitting(false);
+    }
+  };
+
+  const handleCopyCredentials = async () => {
+    if (!resetResult) {
+      return;
+    }
+    const text = `Okul Kodu: ${resetResult.schoolCode}\nKullanıcı Adı: ${resetResult.username}\nGeçici Parola: ${resetResult.temporaryPassword}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopyFeedback("Bilgiler panoya kopyalandı.");
+      } else {
+        setCopyFeedback("Otomatik kopyalama desteklenmiyor; lütfen manuel seçip kopyalayın.");
+      }
+    } catch {
+      setCopyFeedback("Panoya kopyalanamadı; lütfen manuel seçip kopyalayın.");
     }
   };
 
@@ -1059,6 +1143,23 @@ export default function StudentsPage() {
                         >
                           Düzenle / Pasife Al
                         </button>
+
+                        {student.isActive && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => openResetModal(student)}
+                            data-testid="reset-password-btn"
+                            className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            style={{
+                              backgroundColor: "var(--surface-page)",
+                              borderColor: "var(--border-default)",
+                              color: "var(--text-primary)",
+                            }}
+                          >
+                            Parola Sıfırla
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1102,6 +1203,210 @@ export default function StudentsPage() {
           </button>
         </div>
       </div>
+
+      {resetTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-password-modal-title"
+            data-testid="reset-password-modal"
+            className="w-full max-w-md rounded border p-5 space-y-4"
+            style={{
+              backgroundColor: "var(--surface-card)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2
+                id="reset-password-modal-title"
+                className="text-base font-bold"
+              >
+                {resetResult
+                  ? "Geçici Öğrenci Giriş Bilgileri"
+                  : "Öğrenci Parolasını Sıfırla"}
+              </h2>
+              <button
+                type="button"
+                onClick={closeResetModal}
+                disabled={resetSubmitting}
+                data-testid="reset-password-modal-close"
+                className="rounded border px-2 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{
+                  backgroundColor: "var(--surface-page)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                Kapat
+              </button>
+            </div>
+
+            {resetError && (
+              <div
+                role="alert"
+                className="rounded border p-2.5 text-sm"
+                style={{
+                  backgroundColor: "var(--alert-bg, #fef2f2)",
+                  borderColor: "var(--alert-border, #dc2626)",
+                  color: "var(--alert-fg, #991b1b)",
+                }}
+              >
+                {resetError}
+              </div>
+            )}
+
+            {!resetResult ? (
+              <div className="space-y-4">
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                  <strong style={{ color: "var(--text-primary)" }}>
+                    {resetTarget.fullName} ({resetTarget.schoolNumber})
+                  </strong>{" "}
+                  adlı öğrencinin önceki parolası ve açık oturumları iptal
+                  edilecektir. Öğrencinin henüz giriş hesabı yoksa yeni bir
+                  öğrenci hesabı otomatik olarak oluşturulacaktır.
+                </p>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={closeResetModal}
+                    disabled={resetSubmitting}
+                    className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundColor: "var(--surface-page)",
+                      borderColor: "var(--border-default)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleConfirmResetPassword()}
+                    disabled={resetSubmitting}
+                    data-testid="confirm-reset-password-btn"
+                    className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
+                    style={{
+                      backgroundColor: "var(--brand-bg)",
+                      color: "var(--brand-fg)",
+                    }}
+                  >
+                    {resetSubmitting ? "Sıfırlanıyor..." : "Onayla ve Sıfırla"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div
+                  className="rounded border p-2.5 text-xs font-medium"
+                  style={{
+                    backgroundColor: "var(--warning-bg, #fef9c3)",
+                    borderColor: "var(--warning-border, #ca8a04)",
+                    color: "var(--warning-fg, #854d0e)",
+                  }}
+                >
+                  Bu geçici parola yalnızca bir kez gösterilir. Pencere
+                  kapatıldığında tekrar görüntülenemez.
+                </div>
+
+                {resetResult.createdAccount && (
+                  <p
+                    className="text-xs font-semibold"
+                    style={{ color: "var(--success-fg, #166534)" }}
+                  >
+                    Yeni öğrenci giriş hesabı oluşturuldu ve etkinleştirildi.
+                  </p>
+                )}
+
+                <dl
+                  className="rounded border p-3 space-y-2 text-sm"
+                  style={{
+                    backgroundColor: "var(--surface-page)",
+                    borderColor: "var(--border-default)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <dt style={{ color: "var(--text-secondary)" }}>
+                      Okul Kodu
+                    </dt>
+                    <dd
+                      className="font-mono font-bold"
+                      data-testid="reset-school-code"
+                    >
+                      {resetResult.schoolCode}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt style={{ color: "var(--text-secondary)" }}>
+                      Kullanıcı Adı
+                    </dt>
+                    <dd
+                      className="font-mono font-bold break-all"
+                      data-testid="reset-username"
+                    >
+                      {resetResult.username}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt style={{ color: "var(--text-secondary)" }}>
+                      Geçici Parola
+                    </dt>
+                    <dd
+                      className="font-mono font-bold select-all"
+                      data-testid="reset-temp-password"
+                    >
+                      {resetResult.temporaryPassword}
+                    </dd>
+                  </div>
+                </dl>
+
+                {copyFeedback && (
+                  <p
+                    role="status"
+                    data-testid="reset-copy-feedback"
+                    className="text-xs font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {copyFeedback}
+                  </p>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCredentials()}
+                    data-testid="copy-reset-credentials-btn"
+                    className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--surface-page)",
+                      borderColor: "var(--border-default)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    Kopyala
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeResetModal}
+                    className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--brand-bg)",
+                      color: "var(--brand-fg)",
+                    }}
+                  >
+                    Tamam, Kapat
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

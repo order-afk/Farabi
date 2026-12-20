@@ -1,8 +1,11 @@
 import {
   auditFeedResponseSchema,
+  clearanceReportResponseSchema,
   reportsOverviewResponseSchema,
   schoolPolicyResponseSchema,
   type AuditFeedResponse,
+  type ClearanceReportQuery,
+  type ClearanceReportResponse,
   type ReportsOverviewResponse,
   type ReportsPeriod,
   type SchoolPolicyResponse,
@@ -57,6 +60,44 @@ export async function downloadOverdueReportExcel(): Promise<DownloadedFile> {
   const filename = parseFilename(
     res.headers.get("content-disposition"),
     "farabi-gecikmis-oduncler.xlsx",
+  );
+  return { blob, filename };
+}
+
+export function fetchClearanceReport(
+  query: Partial<ClearanceReportQuery> = {},
+): Promise<ClearanceReportResponse> {
+  const qs = toQueryString({
+    gradeSection: query.gradeSection,
+    onlyPending:
+      query.onlyPending === undefined ? true : String(query.onlyPending),
+  });
+  return requestJson(
+    `/api/v1/reports/clearance${qs}`,
+    clearanceReportResponseSchema,
+    "İlişik kesme raporu yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export async function downloadClearanceReportExcel(
+  query: Partial<ClearanceReportQuery> = {},
+): Promise<DownloadedFile> {
+  const qs = toQueryString({
+    gradeSection: query.gradeSection,
+    onlyPending:
+      query.onlyPending === undefined ? true : String(query.onlyPending),
+  });
+  const res = await authorizedFetch(`/api/v1/reports/clearance/export${qs}`, {
+    method: "GET",
+  });
+  if (!res.ok) {
+    throw await extractError(res, "İlişik kesme raporu (.xlsx) indirilemedi.");
+  }
+  const blob = await res.blob();
+  const filename = parseFilename(
+    res.headers.get("content-disposition"),
+    "farabi-ilisik-kesme.xlsx",
   );
   return { blob, filename };
 }

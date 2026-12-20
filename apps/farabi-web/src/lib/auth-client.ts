@@ -3,6 +3,7 @@ import {
   authResponseSchema,
   type AuthResponse,
   type AuthUser,
+  type ChangePasswordRequest,
   type LoginRequest,
 } from "@farabi/shared";
 
@@ -198,4 +199,35 @@ export async function logoutSession(): Promise<void> {
   } catch {
     // Even if network disconnects, local memory token is already cleared.
   }
+}
+
+export async function changePassword(
+  input: ChangePasswordRequest,
+): Promise<AuthUser> {
+  const token = getAccessToken();
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (token) {
+    headers.authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch("/api/v1/auth/change-password", {
+    method: "POST",
+    credentials: "include",
+    headers,
+    body: JSON.stringify(input),
+  });
+
+  if (!res.ok) {
+    const message = await parseErrorMessage(
+      res,
+      "Parola değiştirme işlemi başarısız oldu.",
+    );
+    throw new Error(message);
+  }
+
+  const data: AuthResponse = authResponseSchema.parse(await res.json());
+  inMemoryAccessToken = data.accessToken;
+  return data.user;
 }

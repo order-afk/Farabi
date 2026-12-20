@@ -21,6 +21,7 @@ import {
   type StudentActiveLoanSummaryDto,
   type StudentCardsPdfRequest,
   type StudentDetailDto,
+  type StudentPasswordResetResponse,
   type StudentProfileResponse,
   type StudentsListQuery,
   type UpdateStudentInput,
@@ -30,12 +31,16 @@ import {
   copies,
   libraryCards,
   loans,
+  memberships,
+  refreshTokens,
   schoolMaterials,
   schools,
   students,
+  users,
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import { generateTemporaryPassword, hashPassword } from "../auth/crypto";
 import {
   escapeIlikePattern,
   isPgUniqueViolation,
@@ -1266,3 +1271,238 @@ export async function generateStudentCardsPdf(
     pageCount,
   };
 }
+
+/**
+ * Normalizes a school code or school number into a safe lowercase username segment
+ * using strictly linear O(n) character scanning (zero backtracking regexes).
+ */
+function normalizeUsernameSegment(raw: string): string {
+  const lower = raw.trim().toLocaleLowerCase("en-US");
+  let out = "";
+  let prevDash = false;
+
+  for (let i = 0; i < lower.length; i += 1) {
+    const ch = lower[i]!;
+    const mapped =
+      ch === "ç"
+        ? "c"
+        : ch === "ğ"
+          ? "g"
+          : ch === "ı"
+            ? "i"
+            : ch === "ö"
+              ? "o"
+              : ch === "ş"
+                ? "s"
+                : ch === "ü"
+                  ? "u"
+                  : ch;
+    const code = mapped.charCodeAt(0);
+    const isAlnum =
+      (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    if (isAlnum) {
+      out += mapped;
+      prevDash = false;
+    } else if (mapped === "-" || mapped === "_" || mapped === "." || mapped === " ") {
+      if (!prevDash && out.length > 0) {
+        out += "-";
+        prevDash = true;
+      }
+    }
+  }
+
+  while (out.endsWith("-")) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
+function buildBaseStudentUsername(
+  schoolCode: string,
+  schoolNumber: string,
+): string {
+  const codeSeg = normalizeUsernameSegment(schoolCode).slice(0, 28) || "okul";
+  const numSeg = normalizeUsernameSegment(schoolNumber).slice(0, 24) || "ogr";
+  const combined = `${codeSeg}.${numSeg}`;
+  return combined.length >= 3 ? combined : `${combined}.ogr`;
+}
+
+export async function resetStudentPassword(
+  db: FarabiDatabase,
+  auth: AuthContext,
+  studentId: string,
+): Promise<StudentPasswordResetResponse> {
+  return db.transaction(async (tx) => {
+    const [student] = await tx
+      .select({
+        id: students.id,
+        userId: students.userId,
+        schoolNumber: students.schoolNumber,
+        firstName: students.firstName,
+        lastName: students.lastName,
+        isActive: students.isActive,
+      })
+      .from(students)
+      .where(
+        and(eq(students.id, studentId), eq(students.schoolId, auth.schoolId)),
+      )
+      .for("update")
+      .limit(1);
+
+    if (!student) {
+      throw new AppError(
+        404,
+        "STUDENT_NOT_FOUND",
+        "Öğrenci kaydı bulunamadı.",
+      );
+    }
+
+    const [school] = await tx
+      .select({
+        code: schools.code,
+      })
+      .from(schools)
+      .where(eq(schools.id, auth.schoolId))
+      .limit(1);
+
+    if (!school) {
+      throw new AppError(404, "SCHOOL_NOT_FOUND", "Okul kaydı bulunamadı.");
+    }
+
+    const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await hashPassword(temporaryPassword);
+    const now = new Date();
+
+    let username: string;
+    let createdAccount = false;
+
+    if (student.userId) {
+      // Refuse reset if the linked user holds ANY non-student role in ANY school.
+      const userMemberships = await tx
+        .select({ role: memberships.role })
+        .from(memberships)
+        .where(eq(memberships.userId, student.userId));
+
+      const hasPrivilegedRole = userMemberships.some(
+        (m) => m.role !== "student",
+      );
+      if (hasPrivilegedRole) {
+        throw new AppError(
+          403,
+          "FORBIDDEN_TARGET_ROLE",
+          "Bu işlem yalnızca öğrenci rolündeki hesaplar için uygulanabilir. Personel parolası buradan sıfırlanamaz.",
+        );
+      }
+
+      const [updatedUser] = await tx
+        .update(users)
+        .set({
+          passwordHash,
+          updatedAt: now,
+          ...(student.isActive ? { isActive: true } : {}),
+        })
+        .where(eq(users.id, student.userId))
+        .returning({ id: users.id, username: users.username });
+
+      if (!updatedUser) {
+        throw new AppError(
+          404,
+          "STUDENT_USER_NOT_FOUND",
+          "Öğrenciye bağlı kullanıcı hesabı bulunamadı.",
+        );
+      }
+
+      username = updatedUser.username;
+
+      // Revoke ALL active refresh tokens for this user.
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: now })
+        .where(
+          and(
+            eq(refreshTokens.userId, student.userId),
+            isNull(refreshTokens.revokedAt),
+          ),
+        );
+    } else {
+      const baseUsername = buildBaseStudentUsername(
+        school.code,
+        student.schoolNumber,
+      );
+      let candidate = baseUsername;
+      let attempt = 1;
+
+      while (attempt <= 50) {
+        const existingUser = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.username, candidate))
+          .limit(1);
+        if (existingUser.length === 0) {
+          break;
+        }
+        attempt += 1;
+        const suffix = `.${attempt}`;
+        candidate = `${baseUsername.slice(0, 64 - suffix.length)}${suffix}`;
+      }
+
+      const [insertedUser] = await tx
+        .insert(users)
+        .values({
+          username: candidate,
+          email: null,
+          passwordHash,
+          fullName: joinFullName(student.firstName, student.lastName),
+          isActive: student.isActive,
+        })
+        .returning({ id: users.id, username: users.username });
+
+      if (!insertedUser) {
+        throw new AppError(
+          500,
+          "STUDENT_ACCOUNT_PROVISION_FAILED",
+          "Öğrenci giriş hesabı oluşturulamadı.",
+        );
+      }
+
+      await tx.insert(memberships).values({
+        schoolId: auth.schoolId,
+        userId: insertedUser.id,
+        role: "student",
+        isActive: student.isActive,
+      });
+
+      await tx
+        .update(students)
+        .set({
+          userId: insertedUser.id,
+          updatedAt: now,
+        })
+        .where(
+          and(eq(students.id, student.id), eq(students.schoolId, auth.schoolId)),
+        );
+
+      username = insertedUser.username;
+      createdAccount = true;
+    }
+
+    // KVKK: never write temporaryPassword, username, or student PII into audit_logs.
+    await writeAuditLog(tx, {
+      schoolId: auth.schoolId,
+      actorUserId: auth.userId,
+      action: "student.password_reset",
+      entityType: "student",
+      entityId: student.id,
+      metadataJson: { createdAccount },
+    });
+
+    return {
+      studentId: student.id,
+      schoolCode: school.code,
+      username,
+      temporaryPassword,
+      createdAccount,
+    };
+  });
+}
+

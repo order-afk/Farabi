@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLEARANCE_REPORT_HEADERS,
   DEFAULT_SCHOOL_POLICY,
   OVERDUE_REPORT_HEADERS,
   auditFeedItemDtoSchema,
   auditFeedQuerySchema,
+  clearanceReportQuerySchema,
+  clearanceReportResponseSchema,
+  formatClearanceStatusLabel,
+  formatUnreturnedBooksSummary,
+  normalizeGradeSectionFilter,
   reportsOverviewQuerySchema,
   reportsOverviewResponseSchema,
   schoolPolicySchema,
@@ -169,5 +175,102 @@ describe("reports-schemas", () => {
       "Son Teslim Tarihi",
       "Gecikme (Gün)",
     ]);
+  });
+
+  it("validates clearanceReportQuerySchema and normalizes gradeSection linearly", () => {
+    expect(clearanceReportQuerySchema.parse({})).toEqual({
+      gradeSection: undefined,
+      onlyPending: true,
+    });
+    expect(
+      clearanceReportQuerySchema.parse({
+        gradeSection: "  10/A  ",
+        onlyPending: "false",
+      }),
+    ).toEqual({
+      gradeSection: "10/A",
+      onlyPending: false,
+    });
+    expect(
+      clearanceReportQuerySchema.parse({
+        gradeSection: "   ",
+        onlyPending: "true",
+      }),
+    ).toEqual({
+      gradeSection: undefined,
+      onlyPending: true,
+    });
+    expect(
+      clearanceReportQuerySchema.safeParse({
+        gradeSection: "A".repeat(33),
+      }).success,
+    ).toBe(false);
+    expect(normalizeGradeSectionFilter("  9   A  ")).toBe("9 A");
+  });
+
+  it("formats clearance statuses and unreturned books summary", () => {
+    expect(CLEARANCE_REPORT_HEADERS).toEqual([
+      "Okul No",
+      "Ad Soyad",
+      "Sınıf / Şube",
+      "İlişik Durumu",
+      "Aktif Kitap Sayısı",
+      "Geciken Kitap Sayısı",
+      "Üzerindeki Kitaplar",
+    ]);
+    expect(formatClearanceStatusLabel("pending")).toBe("İlişiği Kesilemez");
+    expect(formatClearanceStatusLabel("cleared")).toBe("İlişiksiz");
+    expect(formatUnreturnedBooksSummary([])).toBe("");
+    expect(
+      formatUnreturnedBooksSummary([
+        {
+          copyBarcode: "FRB-000001",
+          title: "Yunus Emre Divanı",
+          dueAtTr: "20.12.2026",
+        },
+        {
+          copyBarcode: "FRB-000002",
+          title: "Safahat",
+          dueAtTr: "25.12.2026",
+        },
+      ]),
+    ).toBe(
+      "FRB-000001 - Yunus Emre Divanı (Son Tarih: 20.12.2026); FRB-000002 - Safahat (Son Tarih: 25.12.2026)",
+    );
+
+    const responseSample = {
+      summary: {
+        totalStudents: 2,
+        clearedStudents: 1,
+        pendingStudents: 1,
+        totalActiveLoans: 1,
+        totalOverdueLoans: 0,
+      },
+      availableGradeSections: ["9/A", "10/B"],
+      items: [
+        {
+          studentId: "11111111-1111-4111-8111-111111111111",
+          schoolNumber: "1001",
+          fullName: "Sentetik Öğrenci",
+          gradeSection: "9/A",
+          clearanceStatus: "pending" as const,
+          activeLoanCount: 1,
+          overdueLoanCount: 0,
+          unreturnedBooks: [
+            {
+              loanId: "22222222-2222-4222-8222-222222222222",
+              copyBarcode: "FRB-000001",
+              title: "Yunus Emre Divanı",
+              dueAt: "2026-12-20T12:00:00.000Z",
+              isOverdue: false,
+              overdueDays: 0,
+            },
+          ],
+        },
+      ],
+    };
+    expect(clearanceReportResponseSchema.parse(responseSample)).toEqual(
+      responseSample,
+    );
   });
 });
