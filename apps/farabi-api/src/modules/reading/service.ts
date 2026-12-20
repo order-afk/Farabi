@@ -63,6 +63,7 @@ interface RawEntryJoined {
   materialDeweyCode: string | null;
   materialType: MaterialType | null;
   materialPageCount: number | null;
+  coverDataUrl: string | null;
 }
 
 function mapEntryDto(
@@ -78,6 +79,7 @@ function mapEntryDto(
     isbn: row.materialIsbn ?? row.customIsbn ?? null,
     deweyCode: row.materialDeweyCode ?? null,
     materialType: row.materialType ?? null,
+    coverDataUrl: row.coverDataUrl ?? null,
     isCustom: row.schoolMaterialId === null,
     shelf: row.shelf as ReadingShelf,
     currentPage: row.currentPage,
@@ -136,6 +138,7 @@ const ENTRY_SELECT_FIELDS = {
   materialDeweyCode: catalogRecords.deweyCode,
   materialType: catalogRecords.materialType,
   materialPageCount: catalogRecords.pageCount,
+  coverDataUrl: schoolMaterials.coverDataUrl,
 } as const;
 
 async function getJournalCountsMap(
@@ -500,6 +503,47 @@ export async function getReadingDashboard(
     }
   }
 
+  // KVKK-safe aggregated active class highlight for current month (zero student names/PII)
+  const topClassRows = await db
+    .select({
+      grade: students.grade,
+      section: students.section,
+      completedLoans: sql<number>`count(*)::int`,
+    })
+    .from(loans)
+    .innerJoin(
+      students,
+      and(
+        eq(students.schoolId, loans.schoolId),
+        eq(students.id, loans.studentId),
+      ),
+    )
+    .where(
+      and(
+        eq(loans.schoolId, actor.schoolId),
+        isNotNull(loans.returnedAt),
+        gte(loans.returnedAt, monthStart),
+        lt(loans.returnedAt, nextMonthStart),
+      ),
+    )
+    .groupBy(students.grade, students.section)
+    .orderBy(
+      sql`count(*) desc`,
+      students.grade,
+      students.section,
+    )
+    .limit(1);
+
+  const topClassRow = topClassRows[0];
+  const topActiveClassThisMonth =
+    topClassRow && Number(topClassRow.completedLoans) > 0
+      ? {
+          grade: topClassRow.grade,
+          section: topClassRow.section || null,
+          completedLoans: Number(topClassRow.completedLoans),
+        }
+      : null;
+
   return {
     year,
     currentlyReading,
@@ -519,6 +563,7 @@ export async function getReadingDashboard(
     goal,
     completedBooksThisYear,
     recentlyReturnedPrompts,
+    topActiveClassThisMonth,
   };
 }
 

@@ -1,12 +1,14 @@
 import {
   auditFeedResponseSchema,
   clearanceReportResponseSchema,
+  monthlyReadersReportDtoSchema,
   reportsOverviewResponseSchema,
   schoolLogoResponseSchema,
   schoolPolicyResponseSchema,
   type AuditFeedResponse,
   type ClearanceReportQuery,
   type ClearanceReportResponse,
+  type MonthlyReadersReportDto,
   type ReportsOverviewResponse,
   type ReportsPeriod,
   type SchoolLogoResponse,
@@ -172,4 +174,34 @@ export function deleteSchoolLogo(): Promise<SchoolLogoResponse> {
       method: "DELETE",
     },
   );
+}
+
+export function fetchMonthlyReadersReport(
+  month?: string,
+): Promise<MonthlyReadersReportDto> {
+  const qs = month ? toQueryString({ month }) : "";
+  return requestJson(
+    `/api/v1/reports/monthly-readers${qs}`,
+    monthlyReadersReportDtoSchema,
+    "Ayın okurları raporu yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export async function downloadMonthlyReadersPdf(
+  month?: string,
+): Promise<DownloadedFile> {
+  const qs = month ? toQueryString({ month }) : "";
+  const res = await authorizedFetch(`/api/v1/reports/monthly-readers/pdf${qs}`, {
+    method: "GET",
+  });
+  if (!res.ok) {
+    throw await extractError(res, "Ayın okurları PDF özeti indirilemedi.");
+  }
+  const blob = await res.blob();
+  const fallback = month
+    ? `farabi-ayin-okurlari-${month}.pdf`
+    : "farabi-ayin-okurlari.pdf";
+  const filename = parseFilename(res.headers.get("content-disposition"), fallback);
+  return { blob, filename };
 }

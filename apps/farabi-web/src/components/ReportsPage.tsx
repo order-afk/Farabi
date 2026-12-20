@@ -17,6 +17,7 @@ import {
   fetchReportsOverview,
 } from "../lib/reports-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
+import MonthlyReadersTab from "./MonthlyReadersTab";
 
 function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
   const maxValue = Math.max(
@@ -180,7 +181,7 @@ function MonthlyTrendChart({ items }: { items: ReportsMonthlyTrendItem[] }) {
   );
 }
 
-type ReportsTab = "overview" | "overdue" | "clearance";
+type ReportsTab = "overview" | "overdue" | "clearance" | "monthly-readers";
 
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState<ReportsTab>("overview");
@@ -352,7 +353,7 @@ export default function ReportsPage() {
           </p>
         </div>
 
-        {activeTab !== "clearance" && (
+        {activeTab !== "clearance" && activeTab !== "monthly-readers" && (
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="reports-period-select" className="sr-only">
               Rapor dönemi
@@ -393,7 +394,7 @@ export default function ReportsPage() {
         )}
       </div>
 
-      {/* Accessible 3-tab navigation */}
+      {/* Accessible 4-tab navigation */}
       <div
         role="tablist"
         aria-label="Rapor sekmeleri"
@@ -412,6 +413,10 @@ export default function ReportsPage() {
             {
               id: "clearance",
               label: "Dönem Sonu İlişik Kesme",
+            },
+            {
+              id: "monthly-readers",
+              label: "Ayın Okurları",
             },
           ] as const
         ).map((tab) => {
@@ -1078,6 +1083,8 @@ export default function ReportsPage() {
         </div>
         </section>
       )}
+
+      {activeTab === "monthly-readers" && <MonthlyReadersTab />}
     </div>
   );
 }

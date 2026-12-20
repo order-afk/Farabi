@@ -97,6 +97,9 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   SCHOOL_BACKUP_EXPORTED: "Okul JSON Yedek Alma",
   SCHOOL_LOGO_UPDATED: "Okul Logosu Güncellendi",
   SCHOOL_LOGO_REMOVED: "Okul Logosu Kaldırıldı",
+  MATERIAL_COVER_UPDATED: "Kitap Kapağı Güncellendi",
+  MATERIAL_COVER_REMOVED: "Kitap Kapağı Kaldırıldı",
+  MONTHLY_READERS_PDF_GENERATED: "Ayın Okurları PDF Üretildi",
 };
 
 export const reportsPeriodSchema = z
@@ -426,4 +429,98 @@ export function formatUnreturnedBooksSummary(
   }
   return parts.join("; ");
 }
+
+// ============================================================================
+// Monthly Readers Report Schemas (v2.1-b)
+// ============================================================================
+
+export const TR_MONTH_FULL_LABELS = [
+  "Ocak",
+  "Şubat",
+  "Mart",
+  "Nisan",
+  "Mayıs",
+  "Haziran",
+  "Temmuz",
+  "Ağustos",
+  "Eylül",
+  "Ekim",
+  "Kasım",
+  "Aralık",
+] as const;
+
+export function isValidYearMonthKey(raw: string): boolean {
+  if (raw.length !== 7 || raw[4] !== "-") {
+    return false;
+  }
+  for (let i = 0; i < 7; i += 1) {
+    if (i === 4) continue;
+    const ch = raw.charCodeAt(i);
+    if (ch < 48 || ch > 57) {
+      return false;
+    }
+  }
+  const year = Number(raw.slice(0, 4));
+  const month = Number(raw.slice(5, 7));
+  return year >= 2000 && year <= 2100 && month >= 1 && month <= 12;
+}
+
+export function formatYearMonthLabelTr(yearMonth: string): string {
+  if (!isValidYearMonthKey(yearMonth)) {
+    return yearMonth;
+  }
+  const year = yearMonth.slice(0, 4);
+  const monthIndex = Number(yearMonth.slice(5, 7)) - 1;
+  return `${TR_MONTH_FULL_LABELS[monthIndex] ?? ""} ${year}`.trim();
+}
+
+export const monthlyReadersQuerySchema = z.object({
+  month: z
+    .string({ error: "Ay parametresi metin olmalıdır." })
+    .trim()
+    .refine(isValidYearMonthKey, {
+      message: "Ay parametresi YYYY-MM formatında olmalıdır.",
+    })
+    .optional(),
+});
+
+export type MonthlyReadersQuery = z.infer<typeof monthlyReadersQuerySchema>;
+
+export const monthlyReaderStudentDtoSchema = z.object({
+  rank: z.number().int().min(1),
+  studentId: z.string().uuid(),
+  fullName: z.string(),
+  grade: z.string(),
+  section: z.string(),
+  schoolNumber: z.string(),
+  returnedBooksCount: z.number().int().min(0),
+});
+
+export type MonthlyReaderStudentDto = z.infer<
+  typeof monthlyReaderStudentDtoSchema
+>;
+
+export const monthlyReaderClassDtoSchema = z.object({
+  rank: z.number().int().min(1),
+  grade: z.string(),
+  section: z.string(),
+  returnedBooksCount: z.number().int().min(0),
+  uniqueReadersCount: z.number().int().min(0),
+});
+
+export type MonthlyReaderClassDto = z.infer<typeof monthlyReaderClassDtoSchema>;
+
+export const monthlyReadersReportDtoSchema = z.object({
+  month: z.string().refine(isValidYearMonthKey),
+  monthLabelTr: z.string(),
+  schoolName: z.string(),
+  totalReturnedBooks: z.number().int().min(0),
+  activeReadersCount: z.number().int().min(0),
+  topStudents: z.array(monthlyReaderStudentDtoSchema).max(10),
+  topClasses: z.array(monthlyReaderClassDtoSchema).max(5),
+});
+
+export type MonthlyReadersReportDto = z.infer<
+  typeof monthlyReadersReportDtoSchema
+>;
 

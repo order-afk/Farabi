@@ -643,6 +643,7 @@ export default function CatalogPage({
                       author={item.author}
                       deweyCode={item.deweyCode}
                       materialType={item.materialType}
+                      coverDataUrl={item.coverDataUrl}
                       size="md"
                     />
 

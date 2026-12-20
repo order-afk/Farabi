@@ -74,6 +74,7 @@ export const readingEntryDtoSchema = z.object({
   isbn: z.string().nullable(),
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES).nullable(),
+  coverDataUrl: z.string().nullable().optional(),
   isCustom: z.boolean(),
   shelf: readingShelfSchema,
   currentPage: z.number().int().min(0).max(20000),
@@ -315,6 +316,14 @@ export const readingDashboardDtoSchema = z.object({
   goal: readingGoalDtoSchema.nullable(),
   completedBooksThisYear: z.number().int().min(0),
   recentlyReturnedPrompts: z.array(recentlyReturnedPromptDtoSchema),
+  topActiveClassThisMonth: z
+    .object({
+      grade: z.string(),
+      section: z.string().nullable(),
+      completedLoans: z.number().int().min(0),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type ReadingDashboardDto = z.infer<typeof readingDashboardDtoSchema>;
@@ -368,6 +377,7 @@ export const discoverBookItemSchema = z.object({
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES),
   pageCount: z.number().int().min(1).max(20000).nullable(),
+  coverDataUrl: z.string().nullable().optional(),
   availableCopies: z.number().int().min(0),
   totalCopies: z.number().int().min(0),
   reasonLabel: z.string(),
@@ -391,6 +401,7 @@ export const studentIsbnMatchedMaterialSchema = z.object({
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES),
   pageCount: z.number().int().min(1).max(20000).nullable(),
+  coverDataUrl: z.string().nullable().optional(),
   availableCopies: z.number().int().min(0),
   totalCopies: z.number().int().min(0),
 });

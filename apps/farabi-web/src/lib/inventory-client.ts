@@ -3,6 +3,7 @@ import {
   copyDetailDtoSchema,
   libraryUnitDtoSchema,
   libraryUnitsListResponseSchema,
+  materialCoverResponseSchema,
   materialDetailDtoSchema,
   materialSummaryDtoSchema,
   paginatedCatalogResponseSchema,
@@ -14,6 +15,7 @@ import {
   type CreateMaterialInput,
   type LibraryUnitDto,
   type LibraryUnitsListResponse,
+  type MaterialCoverResponse,
   type MaterialDetailDto,
   type MaterialSummaryDto,
   type PaginatedCatalogResponse,
@@ -137,6 +139,34 @@ export async function deleteMaterial(id: string): Promise<void> {
   if (!res.ok) {
     throw await extractError(res, "Materyal silinemedi.");
   }
+}
+
+export function uploadMaterialCover(
+  materialId: string,
+  dataUrl: string,
+): Promise<MaterialCoverResponse> {
+  return requestJson(
+    `/api/v1/inventory/materials/${encodeURIComponent(materialId)}/cover`,
+    materialCoverResponseSchema,
+    "Kitap kapağı yüklenemedi.",
+    {
+      method: "PUT",
+      body: JSON.stringify({ dataUrl }),
+    },
+  );
+}
+
+export function deleteMaterialCover(
+  materialId: string,
+): Promise<MaterialCoverResponse> {
+  return requestJson(
+    `/api/v1/inventory/materials/${encodeURIComponent(materialId)}/cover`,
+    materialCoverResponseSchema,
+    "Kitap kapağı kaldırılamadı.",
+    {
+      method: "DELETE",
+    },
+  );
 }
 
 // ============================================================================

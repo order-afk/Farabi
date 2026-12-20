@@ -38,6 +38,7 @@ export default function StudentLibraryPage() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [showDonationHint, setShowDonationHint] = useState(false);
 
   // Add personal book modal
   const [showAddBookModal, setShowAddBookModal] = useState(false);
@@ -83,10 +84,14 @@ export default function StudentLibraryPage() {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
+      const targetEntry = entries.find((e) => e.id === entryId);
       await updateReadingEntry(entryId, { shelf: nextShelf });
       setStatusMessage(
         `Kitap "${READING_SHELF_LABELS_TR[nextShelf]}" rafına taşındı.`,
       );
+      if (nextShelf === "read" && targetEntry?.schoolMaterialId === null) {
+        setShowDonationHint(true);
+      }
       await loadData(activeShelf);
     } catch (err) {
       setErrorMessage(formatApiError(err, "Raf güncellenemedi."));
@@ -290,6 +295,36 @@ export default function StudentLibraryPage() {
         </div>
       )}
 
+      {showDonationHint && (
+        <div
+          role="status"
+          data-testid="donation-encouragement-banner"
+          className="rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          style={{
+            backgroundColor: "var(--farabi-gold-soft)",
+            borderColor: "var(--farabi-gold)",
+            color: "var(--farabi-gold-text)",
+          }}
+        >
+          <p className="text-xs sm:text-sm font-medium">
+            Bu kitabı bitirdin! Okul kütüphanesine bağışlayarak başka
+            arkadaşlarının da okumasını ister misin?
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowDonationHint(false)}
+            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-text)",
+            }}
+          >
+            Kapat
+          </button>
+        </div>
+      )}
+
       {/* 4 Shelf Filter Tabs */}
       <div
         role="tablist"
@@ -364,6 +399,7 @@ export default function StudentLibraryPage() {
                 author={entry.author}
                 deweyCode={entry.deweyCode}
                 materialType={entry.materialType ?? undefined}
+                coverDataUrl={entry.coverDataUrl}
                 size="sm"
               />
               <div className="flex-1 min-w-0 space-y-2">

@@ -425,6 +425,7 @@ export const materialSummaryDtoSchema = z.object({
   language: z.string(),
   pageCount: z.number().int().min(1).max(20000).nullable().optional(),
   isLoanable: z.boolean(),
+  coverDataUrl: z.string().nullable().optional(),
   totalCopies: z.number().int().min(0),
   availableCopies: z.number().int().min(0),
   loanedCopies: z.number().int().min(0),
@@ -432,6 +433,25 @@ export const materialSummaryDtoSchema = z.object({
 });
 
 export type MaterialSummaryDto = z.infer<typeof materialSummaryDtoSchema>;
+
+export const MATERIAL_COVER_MAX_BYTES = 180 * 1024;
+
+export const updateMaterialCoverInputSchema = z.object({
+  dataUrl: z
+    .string({ error: "Kapak görseli verisi zorunludur." })
+    .min(1, "Kapak görseli verisi boş olamaz.")
+    .max(280_000, "Kitap kapağı en fazla 180 KB olabilir."),
+});
+
+export type UpdateMaterialCoverInput = z.infer<
+  typeof updateMaterialCoverInputSchema
+>;
+
+export const materialCoverResponseSchema = z.object({
+  coverDataUrl: z.string().nullable(),
+});
+
+export type MaterialCoverResponse = z.infer<typeof materialCoverResponseSchema>;
 
 export const paginatedCatalogResponseSchema = z.object({
   items: z.array(materialSummaryDtoSchema),
@@ -517,6 +537,13 @@ export const createCopySchema = z.object({
       .max(500, "Not alanı en fazla 500 karakter olabilir.")
       .optional(),
   ),
+  donorNote: z.preprocess(
+    preprocessOptionalTrimmedString,
+    z
+      .string({ error: "Bağışlayan notu metin olmalıdır." })
+      .max(120, "Bağışlayan notu en fazla 120 karakter olabilir.")
+      .optional(),
+  ),
 });
 
 export type CreateCopyInput = z.input<typeof createCopySchema>;
@@ -540,6 +567,12 @@ export const updateCopySchema = z
       .max(500, "Not alanı en fazla 500 karakter olabilir.")
       .nullable()
       .optional(),
+    donorNote: z
+      .string({ error: "Bağışlayan notu metin olmalıdır." })
+      .trim()
+      .max(120, "Bağışlayan notu en fazla 120 karakter olabilir.")
+      .nullable()
+      .optional(),
   })
   .refine(
     (data) => Object.values(data).some((val) => val !== undefined),
@@ -557,6 +590,7 @@ export const copyDetailDtoSchema = z.object({
   loanStatus: z.enum(COPY_LOAN_STATUSES),
   condition: z.enum(COPY_CONDITIONS),
   notes: z.string().nullable(),
+  donorNote: z.string().nullable().optional(),
   materialTitle: z.string(),
   materialAuthor: z.string().nullable(),
   materialIsbn: z.string().nullable(),
