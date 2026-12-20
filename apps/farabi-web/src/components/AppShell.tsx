@@ -1,4 +1,14 @@
-import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type FormEvent,
+} from "react";
 import {
   USER_ROLE_LABELS_TR,
   changePasswordRequestSchema,
@@ -7,6 +17,25 @@ import {
 } from "@farabi/shared";
 import { changePassword } from "../lib/auth-client";
 import { BarcodeLookupBar } from "./BarcodeLookupBar";
+import {
+  BranchesIcon,
+  CardIcon,
+  CatalogIcon,
+  CloseIcon,
+  DeskIcon,
+  FarabiMarkIcon,
+  KeyIcon,
+  LoansIcon,
+  LogoutIcon,
+  MenuIcon,
+  ReportsIcon,
+  ReserveIcon,
+  SettingsIcon,
+  StudentsIcon,
+  TransferIcon,
+  UserIcon,
+  type IconProps,
+} from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 const CatalogPage = lazy(() => import("./CatalogPage"));
@@ -42,40 +71,117 @@ interface NavItem {
   readonly id: string;
   readonly label: string;
   readonly shortLabel?: string;
+  readonly icon: ComponentType<IconProps>;
 }
 
-function getNavItemsForRole(role: UserRole): ReadonlyArray<NavItem> {
+interface NavGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly items: ReadonlyArray<NavItem>;
+}
+
+function getNavGroupsForRole(role: UserRole): ReadonlyArray<NavGroup> {
   if (DESK_ROLES.has(role)) {
-    const items: NavItem[] = [
-      { id: "circulation", label: "Dolaşım Masası" },
-      { id: "loans", label: "Ödünçler" },
-      { id: "reservations", label: "Rezervasyonlar" },
-      { id: "catalog", label: "Katalog" },
+    const canMutate = MUTATION_ROLES.has(role);
+    const groups: NavGroup[] = [
+      {
+        id: "daily",
+        label: "Günlük İşlem",
+        items: [
+          { id: "circulation", label: "Dolaşım Masası", icon: DeskIcon },
+          { id: "loans", label: "Ödünçler", icon: LoansIcon },
+          { id: "reservations", label: "Rezervasyonlar", icon: ReserveIcon },
+        ],
+      },
+      {
+        id: "collection",
+        label: "Koleksiyon",
+        items: [
+          { id: "catalog", label: "Katalog", icon: CatalogIcon },
+          ...(canMutate
+            ? [
+                { id: "students", label: "Öğrenciler", icon: StudentsIcon },
+                { id: "units", label: "Birimler", icon: BranchesIcon },
+              ]
+            : []),
+        ],
+      },
     ];
-    if (MUTATION_ROLES.has(role)) {
-      items.push({ id: "students", label: "Öğrenciler" });
-      items.push({ id: "units", label: "Birimler" });
-      items.push({ id: "transfer", label: "Veri & Etiket" });
-      items.push({ id: "reports", label: "Raporlar" });
-      items.push({ id: "ops", label: "Ayarlar & Yedek" });
+
+    if (canMutate) {
+      groups.push({
+        id: "management",
+        label: "Yönetim",
+        items: [
+          { id: "transfer", label: "Veri & Etiket", icon: TransferIcon },
+          { id: "reports", label: "Raporlar", icon: ReportsIcon },
+          { id: "ops", label: "Ayarlar & Yedek", icon: SettingsIcon },
+        ],
+      });
     }
-    return items;
+
+    return groups.filter((group) => group.items.length > 0);
   }
 
   if (role === "student") {
     return [
-      { id: "browse", label: "Katalog", shortLabel: "Katalog" },
       {
-        id: "my-loans",
-        label: "Ödünçlerim ve Rezervasyonlarım",
-        shortLabel: "Ödünçlerim",
+        id: "student",
+        label: "Öğrenci Modu",
+        items: [
+          {
+            id: "browse",
+            label: "Katalog",
+            shortLabel: "Katalog",
+            icon: CatalogIcon,
+          },
+          {
+            id: "my-loans",
+            label: "Ödünçlerim ve Rezervasyonlarım",
+            shortLabel: "Ödünçlerim",
+            icon: LoansIcon,
+          },
+          {
+            id: "my-card",
+            label: "Dijital Kartım",
+            shortLabel: "Dijital Kartım",
+            icon: CardIcon,
+          },
+        ],
       },
-      { id: "my-card", label: "Dijital Kartım", shortLabel: "Dijital Kartım" },
     ];
   }
 
   // teacher: read-only catalog access only
-  return [{ id: "browse", label: "Katalog" }];
+  return [
+    {
+      id: "teacher",
+      label: "Öğretmen Modu",
+      items: [{ id: "browse", label: "Katalog", icon: CatalogIcon }],
+    },
+  ];
+}
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return true;
+    }
+    return window.matchMedia("(min-width: 1024px)").matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return isDesktop;
 }
 
 function formatTurkishToday(): string {
@@ -87,10 +193,15 @@ function formatTurkishToday(): string {
 }
 
 export function AppShell({ user, onLogout }: AppShellProps) {
+  const isDesktop = useIsDesktop();
   const isLibrarianMode = DESK_ROLES.has(user.role);
   const canMutateInventory = MUTATION_ROLES.has(user.role);
   const isStudent = user.role === "student";
-  const navItems = getNavItemsForRole(user.role);
+  const navGroups = useMemo(() => getNavGroupsForRole(user.role), [user.role]);
+  const navItems = useMemo(
+    () => navGroups.flatMap((group) => group.items),
+    [navGroups],
+  );
   const [activeSection, setActiveSection] = useState<string>(
     navItems[0]?.id ?? "browse",
   );
@@ -98,6 +209,11 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     null,
   );
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // Mobile drawer & account menu states
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   // Self-service change password modal state
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -113,6 +229,14 @@ export function AppShell({ user, onLogout }: AppShellProps) {
   >(null);
 
   const roleLabel = USER_ROLE_LABELS_TR[user.role];
+  const modeLabel = isLibrarianMode
+    ? "Kütüphaneci Modu"
+    : isStudent
+      ? "Öğrenci Modu"
+      : "Öğretmen Modu";
+  const activeItemLabel = selectedMaterialId
+    ? "Materyal Detayı"
+    : (navItems.find((item) => item.id === activeSection)?.label ?? modeLabel);
 
   const closeChangePasswordModal = useCallback(() => {
     setShowChangePassword(false);
@@ -136,6 +260,33 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [showChangePassword, changingPassword, closeChangePasswordModal]);
+
+  useEffect(() => {
+    if (!mobileNavOpen && !accountMenuOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileNavOpen(false);
+        setAccountMenuOpen(false);
+      }
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        accountMenuOpen &&
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [mobileNavOpen, accountMenuOpen]);
 
   const handleChangePasswordSubmit = async (
     event: FormEvent<HTMLFormElement>,
@@ -179,6 +330,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
   };
 
   const handleLogoutClick = async () => {
+    setAccountMenuOpen(false);
     setLoggingOut(true);
     try {
       await onLogout();
@@ -187,15 +339,155 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     }
   };
 
+  const handleOpenChangePassword = () => {
+    setAccountMenuOpen(false);
+    setChangePasswordError(null);
+    setChangePasswordSuccess(null);
+    setShowChangePassword(true);
+  };
+
   const handleOpenMaterial = (schoolMaterialId: string) => {
     setSelectedMaterialId(schoolMaterialId);
     setActiveSection(isLibrarianMode ? "catalog" : "browse");
+    setMobileNavOpen(false);
   };
 
   const handleNavClick = (sectionId: string) => {
     setActiveSection(sectionId);
     setSelectedMaterialId(null);
+    setMobileNavOpen(false);
   };
+
+  const renderSidebarNav = () => (
+    <div className="flex flex-col h-full">
+      {/* Brand block */}
+      <div
+        className="px-4 py-4 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
+        <div className="flex items-center gap-2.5">
+          <span
+            className="inline-flex h-8 w-8 items-center justify-center rounded border shrink-0"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-primary)",
+            }}
+          >
+            <FarabiMarkIcon width={20} height={20} />
+          </span>
+          <div className="min-w-0">
+            <p
+              className="text-sm font-bold tracking-tight leading-tight"
+              style={{ color: "var(--farabi-text)" }}
+            >
+              FARABİ
+            </p>
+            <p
+              className="text-xs leading-tight truncate"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Bilgiyle Geleceğe
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 space-y-1">
+          <p
+            data-testid="shell-school-name"
+            className="text-xs font-semibold truncate"
+            style={{ color: "var(--farabi-text)" }}
+            title={user.schoolName}
+          >
+            {user.schoolName}
+          </p>
+          <span
+            className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+            style={{
+              backgroundColor: "var(--farabi-gold-soft)",
+              color: "var(--farabi-gold-text)",
+            }}
+          >
+            {user.schoolCode}
+          </span>
+        </div>
+      </div>
+
+      {/* Grouped navigation */}
+      <nav
+        aria-label={`${modeLabel} Gezinme Menüsü`}
+        data-testid={isLibrarianMode ? "nav-librarian-mode" : "nav-student-mode"}
+        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+      >
+        {navGroups.map((group) => (
+          <div key={group.id}>
+            <p
+              className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              {group.label}
+            </p>
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const selected = activeSection === item.id;
+                const Icon = item.icon;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleNavClick(item.id)}
+                      data-testid={`nav-${item.id}`}
+                      aria-current={selected ? "page" : undefined}
+                      className="w-full flex items-center gap-2.5 text-left rounded-r px-2.5 py-2 text-sm cursor-pointer border-l-[3px]"
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: "var(--farabi-primary-soft)",
+                              color: "var(--farabi-primary)",
+                              borderLeftColor: "var(--farabi-primary)",
+                              fontWeight: 600,
+                            }
+                          : {
+                              backgroundColor: "transparent",
+                              color: "var(--farabi-text)",
+                              borderLeftColor: "transparent",
+                              fontWeight: 500,
+                            }
+                      }
+                    >
+                      <Icon
+                        width={18}
+                        height={18}
+                        className="shrink-0"
+                        style={{
+                          color: selected
+                            ? "var(--farabi-primary)"
+                            : "var(--farabi-text-muted)",
+                        }}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {/* Sidebar footer */}
+      <div
+        className="px-4 py-3 border-t flex items-center justify-between gap-2 text-xs tabular-nums"
+        style={{
+          borderColor: "var(--farabi-border)",
+          color: "var(--farabi-text-muted)",
+        }}
+      >
+        <span>Tarih: {formatTurkishToday()}</span>
+        <span className="font-semibold">v1.2</span>
+      </div>
+    </div>
+  );
 
   const renderMainContent = () => {
     if (selectedMaterialId) {
@@ -268,190 +560,351 @@ export function AppShell({ user, onLogout }: AppShellProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header
-        className="border-b px-4 py-3"
-        style={{
-          backgroundColor: "var(--surface-card)",
-          borderColor: "var(--border-default)",
-        }}
-      >
-        <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-base font-bold tracking-tight">
-                FARABİ — Bilgiyle Geleceğe
-              </span>
-              <span
-                data-testid="shell-school-name"
-                className="text-sm font-semibold"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                • {user.schoolName}
-              </span>
-            </div>
-            <p
-              className="text-xs mt-0.5"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Okul Kodu: {user.schoolCode} • Tarih: {formatTurkishToday()}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <span
-              data-testid="shell-user-fullname"
-              className="text-sm font-medium"
-            >
-              {user.fullName}
-            </span>
-            <span
-              data-testid="shell-role-badge"
-              className="rounded px-2.5 py-0.5 text-xs font-bold"
-              style={{
-                backgroundColor: "var(--badge-bg)",
-                color: "var(--badge-fg)",
-              }}
-            >
-              {roleLabel}
-            </span>
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={() => {
-                setChangePasswordError(null);
-                setChangePasswordSuccess(null);
-                setShowChangePassword(true);
-              }}
-              data-testid="change-password-button"
-              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-              style={{
-                backgroundColor: "var(--surface-page)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
-            >
-              Parola Değiştir
-            </button>
-            <button
-              type="button"
-              onClick={handleLogoutClick}
-              disabled={loggingOut}
-              data-testid="logout-button"
-              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--surface-page)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
-            >
-              {loggingOut ? "Çıkış Yapılıyor..." : "Çıkış Yap"}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div
-        className={`mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-6 min-w-0 ${
-          isStudent ? "pb-24 md:pb-6" : ""
-        }`}
-      >
-        <nav
-          aria-label={`${
-            isLibrarianMode
-              ? "Kütüphaneci Modu"
-              : isStudent
-                ? "Öğrenci Modu"
-                : "Öğretmen Modu"
-          } Gezinme Menüsü`}
-          data-testid={
-            isLibrarianMode ? "nav-librarian-mode" : "nav-student-mode"
-          }
-          className={`rounded border p-4 h-fit ${
-            isStudent ? "hidden md:block" : ""
-          }`}
+    <div
+      className="min-h-screen flex"
+      style={{ backgroundColor: "var(--farabi-bg)", color: "var(--farabi-text)" }}
+    >
+      {/* Desktop full-height left sidebar (240px) */}
+      {isDesktop && (
+        <aside
+          className="w-60 shrink-0 border-r sticky top-0 h-screen"
           style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
+            backgroundColor: "var(--farabi-surface-subtle)",
+            borderColor: "var(--farabi-border)",
           }}
         >
-          <p
-            className="text-xs font-bold uppercase tracking-wider mb-3"
-            style={{ color: "var(--text-secondary)" }}
+          {renderSidebarNav()}
+        </aside>
+      )}
+
+      {/* Mobile staff drawer (solid surface, zero blur, zero keyframes) */}
+      {!isDesktop && isLibrarianMode && mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-50 flex"
+          style={{ backgroundColor: "rgba(19, 21, 26, 0.55)" }}
+          onClick={() => setMobileNavOpen(false)}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Gezinme Menüsü"
+            className="w-64 max-w-[85vw] h-full border-r flex flex-col"
+            style={{
+              backgroundColor: "var(--farabi-surface-subtle)",
+              borderColor: "var(--farabi-border-strong)",
+            }}
+            onClick={(e) => e.stopPropagation()}
           >
-            {isLibrarianMode
-              ? "Kütüphaneci Modu"
-              : isStudent
-                ? "Öğrenci Modu"
-                : "Öğretmen Modu"}
-          </p>
-          <ul className="space-y-1.5">
-            {navItems.map((item) => {
-              const selected = activeSection === item.id;
-              return (
-                <li key={item.id}>
+            <div className="flex justify-end px-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Menüyü kapat"
+                className="rounded border p-1.5 cursor-pointer"
+                style={{
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                <CloseIcon width={16} height={16} />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              {renderSidebarNav()}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main workspace column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top bar (56px, solid background, zero blur) */}
+        <header
+          className="sticky top-0 z-30 h-14 border-b px-3 lg:px-6 flex items-center justify-between gap-2 lg:gap-4"
+          style={{
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
+          }}
+        >
+          {isDesktop ? (
+            <>
+              <div className="flex-1 min-w-0 flex items-center gap-3">
+                {isLibrarianMode && activeSection !== "circulation" ? (
+                  <BarcodeLookupBar
+                    variant="topbar"
+                    onOpenMaterial={handleOpenMaterial}
+                  />
+                ) : (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="text-sm font-semibold truncate"
+                      style={{ color: "var(--farabi-text)" }}
+                    >
+                      {activeItemLabel}
+                    </span>
+                    <span
+                      className="text-xs truncate"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      • {modeLabel}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 mr-1 min-w-0">
+                  <span
+                    data-testid="shell-user-fullname"
+                    className="text-sm font-medium truncate max-w-[160px]"
+                  >
+                    {user.fullName}
+                  </span>
+                  <span
+                    data-testid="shell-role-badge"
+                    className="rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                    style={{
+                      backgroundColor: "var(--farabi-teal-soft)",
+                      color: "var(--farabi-teal-text)",
+                    }}
+                  >
+                    {roleLabel}
+                  </span>
+                </div>
+                <ThemeToggle compact />
+                <button
+                  type="button"
+                  onClick={handleOpenChangePassword}
+                  data-testid="change-password-button"
+                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <KeyIcon width={15} height={15} />
+                  <span>Parola Değiştir</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogoutClick}
+                  disabled={loggingOut}
+                  data-testid="logout-button"
+                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <LogoutIcon width={15} height={15} />
+                  <span>{loggingOut ? "Çıkış..." : "Çıkış Yap"}</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Mobile single-row compact header */}
+              <div className="flex items-center gap-2 min-w-0">
+                {isLibrarianMode && (
                   <button
                     type="button"
-                    onClick={() => handleNavClick(item.id)}
-                    data-testid={`nav-${item.id}`}
-                    aria-current={selected ? "page" : undefined}
-                    className="w-full text-left rounded px-3 py-2 text-sm font-medium cursor-pointer"
-                    style={
-                      selected
-                        ? {
-                            backgroundColor: "var(--brand-bg)",
-                            color: "var(--brand-fg)",
-                          }
-                        : {
-                            backgroundColor: "transparent",
-                            color: "var(--text-primary)",
-                          }
-                    }
+                    onClick={() => setMobileNavOpen(true)}
+                    aria-label="Gezinme menüsünü aç"
+                    data-testid="mobile-menu-button"
+                    className="inline-flex items-center justify-center rounded border p-1.5 cursor-pointer shrink-0"
+                    style={{
+                      backgroundColor: "var(--farabi-surface)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
                   >
-                    {item.label}
+                    <MenuIcon width={18} height={18} />
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+                )}
+                <span
+                  className="shrink-0"
+                  style={{ color: "var(--farabi-primary)" }}
+                >
+                  <FarabiMarkIcon width={20} height={20} />
+                </span>
+                <div className="min-w-0 leading-tight">
+                  <p className="text-sm font-bold tracking-tight truncate">
+                    FARABİ
+                  </p>
+                  <p
+                    data-testid="shell-school-name"
+                    className="text-[11px] truncate"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    {user.schoolName}
+                  </p>
+                </div>
+              </div>
 
-        <main
-          className="md:col-span-3 rounded border p-4 sm:p-6 min-w-0"
-          style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
-          }}
-        >
-          {isLibrarianMode && activeSection !== "circulation" && (
-            <BarcodeLookupBar onOpenMaterial={handleOpenMaterial} />
+              <div className="relative shrink-0" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((open) => !open)}
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  aria-label="Hesap menüsü"
+                  data-testid="account-menu-button"
+                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <UserIcon width={15} height={15} />
+                  <span>Hesap</span>
+                </button>
+
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Hesap ve Görünüm"
+                    data-testid="account-menu-popover"
+                    className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] z-50 rounded border p-3 shadow-md space-y-2.5"
+                    style={{
+                      backgroundColor: "var(--farabi-surface)",
+                      borderColor: "var(--farabi-border-strong)",
+                    }}
+                  >
+                    <div
+                      className="pb-2.5 border-b space-y-1"
+                      style={{ borderColor: "var(--farabi-border)" }}
+                    >
+                      <p
+                        data-testid="shell-user-fullname"
+                        className="text-sm font-semibold truncate"
+                      >
+                        {user.fullName}
+                      </p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          data-testid="shell-role-badge"
+                          className="rounded px-2 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            backgroundColor: "var(--farabi-teal-soft)",
+                            color: "var(--farabi-teal-text)",
+                          }}
+                        >
+                          {roleLabel}
+                        </span>
+                        <span
+                          className="text-[11px] tabular-nums"
+                          style={{ color: "var(--farabi-text-muted)" }}
+                        >
+                          {user.schoolCode}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <ThemeToggle className="w-full" />
+                      <button
+                        type="button"
+                        onClick={handleOpenChangePassword}
+                        data-testid="change-password-button"
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-sm font-medium cursor-pointer"
+                        style={{
+                          backgroundColor: "var(--farabi-surface)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        <KeyIcon width={16} height={16} />
+                        <span>Parola Değiştir</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleLogoutClick}
+                        disabled={loggingOut}
+                        data-testid="logout-button"
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-sm font-medium cursor-pointer disabled:opacity-60"
+                        style={{
+                          backgroundColor: "var(--farabi-surface-subtle)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        <LogoutIcon width={16} height={16} />
+                        <span>
+                          {loggingOut ? "Çıkış Yapılıyor..." : "Çıkış Yap"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
           )}
+        </header>
 
-          <Suspense
-            fallback={
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                Ekran yükleniyor...
-              </p>
-            }
+        {/* Compact mobile staff barcode bar (only for staff outside Circulation Desk) */}
+        {!isDesktop && isLibrarianMode && activeSection !== "circulation" && (
+          <div
+            className="border-b px-3 py-2"
+            style={{
+              backgroundColor: "var(--farabi-surface-subtle)",
+              borderColor: "var(--farabi-border)",
+            }}
           >
-            {renderMainContent()}
-          </Suspense>
-        </main>
+            <BarcodeLookupBar
+              variant="topbar"
+              onOpenMaterial={handleOpenMaterial}
+            />
+          </div>
+        )}
+
+        {/* Fluid main content workspace */}
+        <div
+          className={`w-full max-w-[1440px] mx-auto flex-1 px-3 sm:px-4 lg:px-6 py-4 lg:py-5 min-w-0 ${
+            isStudent && !isDesktop ? "pb-24" : ""
+          }`}
+        >
+          <main
+            className="rounded-lg border p-4 sm:p-5 lg:p-6 min-w-0"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+            }}
+          >
+            <Suspense
+              fallback={
+                <p
+                  className="text-sm"
+                  style={{ color: "var(--farabi-text-muted)" }}
+                >
+                  Ekran yükleniyor...
+                </p>
+              }
+            >
+              {renderMainContent()}
+            </Suspense>
+          </main>
+        </div>
       </div>
 
-      {isStudent && (
+      {/* Mobile student bottom navigation */}
+      {isStudent && !isDesktop && (
         <nav
           aria-label="Mobil Öğrenci Menüsü"
           data-testid="student-bottom-nav"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t grid grid-cols-3"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t grid grid-cols-3"
           style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border)",
             paddingBottom: "env(safe-area-inset-bottom, 0px)",
           }}
         >
           {navItems.map((item) => {
             const selected = activeSection === item.id;
+            const Icon = item.icon;
             return (
               <button
                 key={item.id}
@@ -459,43 +912,47 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 onClick={() => handleNavClick(item.id)}
                 data-testid={`bottom-nav-${item.id}`}
                 aria-current={selected ? "page" : undefined}
-                className="flex items-center justify-center text-center px-2 py-2.5 text-xs font-bold cursor-pointer min-h-[48px] border-t-2"
+                className="flex flex-col items-center justify-center gap-0.5 text-center px-2 py-2 text-[11px] font-semibold cursor-pointer min-h-[54px] border-t-2"
                 style={
                   selected
                     ? {
-                        backgroundColor: "var(--badge-bg)",
-                        color: "var(--badge-fg)",
-                        borderTopColor: "var(--brand-bg)",
+                        backgroundColor: "var(--farabi-primary-soft)",
+                        color: "var(--farabi-primary)",
+                        borderTopColor: "var(--farabi-primary)",
                       }
                     : {
                         backgroundColor: "transparent",
-                        color: "var(--text-secondary)",
+                        color: "var(--farabi-text-muted)",
                         borderTopColor: "transparent",
                       }
                 }
               >
-                {item.shortLabel ?? item.label}
+                <Icon width={18} height={18} />
+                <span className="truncate max-w-full">
+                  {item.shortLabel ?? item.label}
+                </span>
               </button>
             );
           })}
         </nav>
       )}
 
+      {/* Self-service change password modal */}
       {showChangePassword && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
+          style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="change-password-modal-title"
             data-testid="change-password-modal"
-            className="w-full max-w-md rounded border p-5 space-y-4"
+            className="w-full max-w-md rounded-lg border p-5 space-y-4"
             style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border-strong)",
+              color: "var(--farabi-text)",
             }}
           >
             <div className="flex items-start justify-between gap-3">
@@ -510,11 +967,11 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 onClick={closeChangePasswordModal}
                 disabled={changingPassword}
                 data-testid="change-password-modal-close"
-                className="rounded border px-2 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="rounded border px-2.5 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
                 style={{
-                  backgroundColor: "var(--surface-page)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
+                  backgroundColor: "var(--farabi-surface-subtle)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
                 }}
               >
                 Kapat
@@ -527,9 +984,9 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 data-testid="change-password-error"
                 className="rounded border p-2.5 text-sm"
                 style={{
-                  backgroundColor: "var(--alert-bg, #fef2f2)",
-                  borderColor: "var(--alert-border, #dc2626)",
-                  color: "var(--alert-fg, #991b1b)",
+                  backgroundColor: "var(--farabi-danger-soft)",
+                  borderColor: "var(--farabi-danger)",
+                  color: "var(--farabi-danger-text)",
                 }}
               >
                 {changePasswordError}
@@ -542,9 +999,9 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 data-testid="change-password-success"
                 className="rounded border p-2.5 text-sm font-medium"
                 style={{
-                  backgroundColor: "var(--success-bg, #dcfce7)",
-                  borderColor: "var(--success-border, #16a34a)",
-                  color: "var(--success-fg, #166534)",
+                  backgroundColor: "var(--farabi-teal-soft)",
+                  borderColor: "var(--farabi-teal)",
+                  color: "var(--farabi-teal-text)",
                 }}
               >
                 {changePasswordSuccess}
@@ -572,9 +1029,9 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                   data-testid="change-password-current"
                   className="w-full rounded border px-3 py-1.5 text-sm"
                   style={{
-                    backgroundColor: "var(--surface-page)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
                   }}
                 />
               </div>
@@ -598,14 +1055,14 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                   data-testid="change-password-new"
                   className="w-full rounded border px-3 py-1.5 text-sm"
                   style={{
-                    backgroundColor: "var(--surface-page)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
                   }}
                 />
                 <p
                   className="text-xs mt-1"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   En az 8 karakter; büyük harf, küçük harf, rakam ve sembol
                   içermelidir.
@@ -631,9 +1088,9 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                   data-testid="change-password-confirm"
                   className="w-full rounded border px-3 py-1.5 text-sm"
                   style={{
-                    backgroundColor: "var(--surface-page)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
                   }}
                 />
               </div>
@@ -645,9 +1102,9 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                   disabled={changingPassword}
                   className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
                   style={{
-                    backgroundColor: "var(--surface-page)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
                   }}
                 >
                   Vazgeç
@@ -658,8 +1115,8 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                   data-testid="change-password-submit"
                   className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
                   style={{
-                    backgroundColor: "var(--brand-bg)",
-                    color: "var(--brand-fg)",
+                    backgroundColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
                   }}
                 >
                   {changingPassword ? "Kaydediliyor..." : "Parolayı Güncelle"}

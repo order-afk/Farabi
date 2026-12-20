@@ -3,15 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <script>
       try {
         var storedScheme = localStorage.getItem("color-scheme");
-        if (storedScheme === "light" || storedScheme === "dark") {
-          var meta = document.querySelector('meta[name="color-scheme"]');
-          if (meta) meta.content = storedScheme;
-        }
-      } catch (_e) {}
+        var resolved = storedScheme === "dark" ? "dark" : "light";
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = resolved;
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.classList.toggle("dark", resolved === "dark");
+      } catch (_e) {
+        document.documentElement.dataset.theme = "light";
+      }
     </script>
     <title>FARABİ — Bilgiyle Geleceğe</title>
   </head>
