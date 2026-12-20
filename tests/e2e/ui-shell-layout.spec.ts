@@ -23,8 +23,8 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
   ).toBeLessThanOrEqual(dims.innerWidth);
 }
 
-test.describe("FARABİ v1.2.0-a Design System & Shell Layout Regression E2E", () => {
-  test("librarian desktop 1366x768 shows grouped sidebar, single top-bar lookup, theme switching, and zero overflow", async ({
+test.describe("FARABİ v1.2.0 Design System & Shell Layout Regression E2E", () => {
+  test("librarian desktop 1366x768 shows grouped sidebar, single top-bar lookup, theme switching, and zero overflow in Light & Dark", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -82,7 +82,7 @@ test.describe("FARABİ v1.2.0-a Design System & Shell Layout Regression E2E", ()
     );
     await assertNoHorizontalOverflow(page, "Ayarlar & Yedek (Light 1366x768)");
 
-    // Toggle to Dark Mode (Reading Room Anthracite) and re-check layout
+    // Toggle to Dark Mode (Reading Room Anthracite) and re-check all core librarian screens
     const themeToggle = page.getByTestId("theme-toggle");
     await themeToggle.click();
     await expect(themeToggle).toContainText("Açık Tema");
@@ -94,12 +94,57 @@ test.describe("FARABİ v1.2.0-a Design System & Shell Layout Regression E2E", ()
     expect(darkState.hasDarkClass).toBe(true);
 
     await assertNoHorizontalOverflow(page, "Ayarlar & Yedek (Dark 1366x768)");
+    await page.getByTestId("nav-reports").click();
+    await expect(page.getByTestId("reports-page")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Raporlar (Dark 1366x768)");
     await page.getByTestId("nav-students").click();
     await assertNoHorizontalOverflow(page, "Öğrenciler (Dark 1366x768)");
     await page.getByTestId("nav-catalog").click();
     await assertNoHorizontalOverflow(page, "Katalog (Dark 1366x768)");
     await page.getByTestId("nav-circulation").click();
     await assertNoHorizontalOverflow(page, "Dolaşım Masası (Dark 1366x768)");
+  });
+
+  test("student desktop 1366x768 renders editorial discovery, loans, and physical-ratio card with zero overflow in Light & Dark", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await login(page, SYNTHETIC_STUDENT_USERNAME);
+
+    await expect(page.getByTestId("nav-student-mode")).toBeVisible();
+    await expect(page.getByTestId("student-summary-strip")).toBeVisible();
+    await expect(page.getByTestId("catalog-type-pills")).toBeVisible();
+    await expect(page.getByTestId("catalog-table")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Student Catalog (Light 1366x768)");
+
+    await page.getByTestId("nav-my-loans").click();
+    await expect(
+      page.getByRole("heading", { name: "Ödünçlerim ve Rezervasyonlarım" }),
+    ).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Student Loans (Light 1366x768)");
+
+    await page.getByTestId("nav-my-card").click();
+    const quietZone = page.getByTestId("digital-card-quiet-zone");
+    await expect(quietZone).toBeVisible();
+    expect(
+      await quietZone.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe("rgb(255, 255, 255)");
+    await assertNoHorizontalOverflow(page, "Student Card (Light 1366x768)");
+
+    // Switch to Dark Mode and verify all student desktop screens + barcode quiet zone
+    const themeToggle = page.getByTestId("theme-toggle");
+    await themeToggle.click();
+    await expect(themeToggle).toContainText("Açık Tema");
+    expect(
+      await quietZone.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe("rgb(255, 255, 255)");
+    await assertNoHorizontalOverflow(page, "Student Card (Dark 1366x768)");
+
+    await page.getByTestId("nav-my-loans").click();
+    await assertNoHorizontalOverflow(page, "Student Loans (Dark 1366x768)");
+
+    await page.getByTestId("nav-browse").click();
+    await assertNoHorizontalOverflow(page, "Student Catalog (Dark 1366x768)");
   });
 
   test("student mobile 375x812 uses single-row header with Hesap menu and preserves white barcode quiet zone in both themes", async ({

@@ -12,11 +12,27 @@ import {
   listReservations,
   renewLoan,
 } from "../lib/circulation-client";
-import { formatDateTimeTr, formatDateTr } from "../lib/date-format";
+import {
+  formatDateTimeTr,
+  formatDateTr,
+  getDueDateStatus,
+} from "../lib/date-format";
+import { CatalogIcon, LoansIcon, ReserveIcon } from "./Icons";
+import { StudentSummaryStrip } from "./StudentSummaryStrip";
 
 const DEFAULT_LIMIT = 25;
 
-export default function StudentLoansPage() {
+interface StudentLoansPageProps {
+  studentFullName?: string;
+  onNavigate?: (sectionId: "my-loans" | "my-card") => void;
+  onNavigateToCatalog?: () => void;
+}
+
+export default function StudentLoansPage({
+  studentFullName,
+  onNavigate,
+  onNavigateToCatalog,
+}: StudentLoansPageProps) {
   const [loans, setLoans] = useState<LoanDetailDto[]>([]);
   const [reservations, setReservations] = useState<ReservationDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,7 +103,7 @@ export default function StudentLoansPage() {
 
   if (loading) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+      <p className="text-sm py-4" style={{ color: "var(--farabi-text-muted)" }}>
         Ödünç ve rezervasyon bilgileriniz yükleniyor...
       </p>
     );
@@ -95,11 +111,18 @@ export default function StudentLoansPage() {
 
   return (
     <section aria-label="Ödünçlerim ve Rezervasyonlarım" className="space-y-6">
+      {studentFullName && onNavigate && (
+        <StudentSummaryStrip
+          fullName={studentFullName}
+          onNavigate={onNavigate}
+          externalData={{ loans, reservations }}
+        />
+      )}
       <div>
         <h1 className="text-lg font-bold">Ödünçlerim ve Rezervasyonlarım</h1>
-        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          Üzerinizdeki kitapları takip edebilir, uygun olanların süresini
-          uzatabilir ve rezervasyon sıranızı görebilirsiniz.
+        <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
+          Üzerinizdeki kitapların teslim sürelerini takip edebilir, uygun
+          olanların süresini uzatabilir ve rezervasyon sıranızı görebilirsiniz.
         </p>
       </div>
 
@@ -109,9 +132,9 @@ export default function StudentLoansPage() {
           data-testid="student-loans-feedback"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {feedbackMessage}
@@ -123,9 +146,9 @@ export default function StudentLoansPage() {
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
@@ -134,43 +157,133 @@ export default function StudentLoansPage() {
 
       {/* Loans List */}
       <div className="space-y-3">
-        <h2 className="text-base font-bold">Ödünç Aldığım Kitaplar</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold">Ödünç Aldığım Kitaplar</h2>
+          <span
+            className="text-xs font-semibold tabular-nums"
+            style={{ color: "var(--farabi-text-muted)" }}
+          >
+            {loans.length} kayıt
+          </span>
+        </div>
+
         {loans.length === 0 ? (
-          <p
-            className="text-sm rounded border p-4"
+          <div
+            className="rounded-lg border p-6 text-center flex flex-col items-center justify-center gap-2.5"
             style={{
-              color: "var(--text-secondary)",
-              borderColor: "var(--border-default)",
+              backgroundColor: "var(--farabi-surface-subtle)",
+              borderColor: "var(--farabi-border)",
             }}
           >
-            Henüz kayıtlı bir ödünç kitabınız bulunmuyor.
-          </p>
+            <span
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                border: "1px solid var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
+              }}
+            >
+              <LoansIcon width={20} height={20} />
+            </span>
+            <p
+              className="text-sm font-semibold"
+              style={{ color: "var(--farabi-text)" }}
+            >
+              Henüz kayıtlı bir ödünç kitabınız bulunmuyor.
+            </p>
+            <p
+              className="text-xs max-w-xs"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Katalogdan ilginizi çeken kitapları inceleyip kütüphane
+              masasından ödünç alabilirsiniz.
+            </p>
+            {onNavigateToCatalog && (
+              <button
+                type="button"
+                onClick={onNavigateToCatalog}
+                data-testid="student-empty-explore-cta"
+                className="mt-1 inline-flex items-center gap-1.5 rounded px-4 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
+                style={{
+                  backgroundColor: "var(--farabi-primary)",
+                  color: "var(--farabi-on-primary)",
+                }}
+              >
+                <CatalogIcon width={15} height={15} />
+                <span>Kataloğu Keşfet</span>
+              </button>
+            )}
+          </div>
         ) : (
-          <ul data-testid="student-loans-list" className="space-y-2.5">
+          <ul data-testid="student-loans-list" className="space-y-3">
             {loans.map((loan) => {
               const isOpen = loan.status !== "returned";
+              const dueStatus = getDueDateStatus(
+                loan.dueAt,
+                loan.isOverdue,
+                loan.overdueDays,
+              );
               const canRenew =
                 isOpen &&
                 !loan.isOverdue &&
                 loan.renewalCount < MEB_DEFAULT_SETTINGS.maxRenewals;
+
+              const statusStyle =
+                loan.status === "returned"
+                  ? {
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      color: "var(--farabi-text-muted)",
+                      border: "1px solid var(--farabi-border)",
+                    }
+                  : dueStatus.kind === "overdue"
+                    ? {
+                        backgroundColor: "var(--farabi-danger-soft)",
+                        color: "var(--farabi-danger-text)",
+                        border: "1px solid var(--farabi-danger)",
+                      }
+                    : dueStatus.kind === "due-soon"
+                      ? {
+                          backgroundColor: "var(--farabi-gold-soft)",
+                          color: "var(--farabi-gold-text)",
+                          border: "1px solid var(--farabi-gold)",
+                        }
+                      : {
+                          backgroundColor: "var(--farabi-teal-soft)",
+                          color: "var(--farabi-teal-text)",
+                          border: "1px solid var(--farabi-teal)",
+                        };
+
               return (
                 <li
                   key={loan.id}
-                  className="rounded border p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
+                  className="rounded-lg border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
                   style={{
-                    backgroundColor: "var(--surface-subtle)",
-                    borderColor: "var(--border-default)",
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
                   }}
                 >
                   <div className="min-w-0 break-words">
-                    <p className="font-bold text-sm">{loan.materialTitle}</p>
                     <p
-                      className="text-xs mt-0.5 break-words"
-                      style={{ color: "var(--text-secondary)" }}
+                      className="font-semibold text-sm leading-snug"
+                      style={{ color: "var(--farabi-text)" }}
                     >
-                      Demirbaş: <span className="font-mono">{loan.assetNumber}</span>{" "}
+                      {loan.materialTitle}
+                    </p>
+                    <p
+                      className="text-xs mt-1 break-words tabular-nums"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      Demirbaş:{" "}
+                      <span
+                        className="font-mono font-semibold"
+                        style={{ color: "var(--farabi-text)" }}
+                      >
+                        {loan.assetNumber}
+                      </span>{" "}
                       • Veriliş: {formatDateTr(loan.loanedAt)} • Son Teslim:{" "}
-                      <strong>{formatDateTr(loan.dueAt)}</strong>
+                      <strong style={{ color: "var(--farabi-text)" }}>
+                        {formatDateTr(loan.dueAt)}
+                      </strong>
                       {loan.returnedAt
                         ? ` • İade: ${formatDateTr(loan.returnedAt)}`
                         : ""}
@@ -178,37 +291,15 @@ export default function StudentLoansPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {loan.status === "returned" ? (
-                      <span
-                        className="rounded px-2 py-0.5 text-xs font-bold"
-                        style={{
-                          backgroundColor: "var(--success-bg)",
-                          color: "var(--success-fg)",
-                        }}
-                      >
-                        İade Edildi
-                      </span>
-                    ) : loan.isOverdue ? (
-                      <span
-                        className="rounded px-2 py-0.5 text-xs font-bold"
-                        style={{
-                          backgroundColor: "var(--alert-bg)",
-                          color: "var(--alert-fg)",
-                        }}
-                      >
-                        Gecikmiş ({loan.overdueDays} gün)
-                      </span>
-                    ) : (
-                      <span
-                        className="rounded px-2 py-0.5 text-xs font-bold"
-                        style={{
-                          backgroundColor: "var(--badge-bg)",
-                          color: "var(--badge-fg)",
-                        }}
-                      >
-                        Aktif
-                      </span>
-                    )}
+                    <span
+                      data-testid="student-loan-status-badge"
+                      className="rounded px-2.5 py-1 text-xs font-bold whitespace-nowrap tabular-nums"
+                      style={statusStyle}
+                    >
+                      {loan.status === "returned"
+                        ? "İade Edildi"
+                        : dueStatus.label}
+                    </span>
 
                     {canRenew && (
                       <button
@@ -216,14 +307,14 @@ export default function StudentLoansPage() {
                         disabled={busyId === loan.id}
                         onClick={() => handleRenew(loan)}
                         data-testid="student-renew-button"
-                        className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
+                        className="rounded border px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
                         style={{
-                          backgroundColor: "var(--surface-card)",
-                          borderColor: "var(--border-default)",
-                          color: "var(--text-primary)",
+                          backgroundColor: "var(--farabi-surface-subtle)",
+                          borderColor: "var(--farabi-border-strong)",
+                          color: "var(--farabi-text)",
                         }}
                       >
-                        Süre Uzat
+                        {busyId === loan.id ? "Uzatılıyor..." : "Süre Uzat"}
                       </button>
                     )}
                   </div>
@@ -236,52 +327,118 @@ export default function StudentLoansPage() {
 
       {/* Active Reservations List */}
       <div className="space-y-3">
-        <h2 className="text-base font-bold">Aktif Rezervasyonlarım</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold">Aktif Rezervasyonlarım</h2>
+          <span
+            className="text-xs font-semibold tabular-nums"
+            style={{ color: "var(--farabi-text-muted)" }}
+          >
+            {activeReservations.length} kayıt
+          </span>
+        </div>
+
         {activeReservations.length === 0 ? (
-          <p
-            className="text-sm rounded border p-4"
+          <div
+            className="rounded-lg border p-6 text-center flex flex-col items-center justify-center gap-2.5"
             style={{
-              color: "var(--text-secondary)",
-              borderColor: "var(--border-default)",
+              backgroundColor: "var(--farabi-surface-subtle)",
+              borderColor: "var(--farabi-border)",
             }}
           >
-            Aktif rezervasyonunuz bulunmuyor.
-          </p>
+            <span
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                border: "1px solid var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
+              }}
+            >
+              <ReserveIcon width={20} height={20} />
+            </span>
+            <p
+              className="text-sm font-semibold"
+              style={{ color: "var(--farabi-text)" }}
+            >
+              Aktif rezervasyonunuz bulunmuyor.
+            </p>
+            <p
+              className="text-xs max-w-xs"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Tüm nüshaları ödünçte olan kitaplar için sıraya girebilirsiniz.
+            </p>
+            {onNavigateToCatalog && (
+              <button
+                type="button"
+                onClick={onNavigateToCatalog}
+                className="mt-1 inline-flex items-center gap-1.5 rounded border px-4 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
+                style={{
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor: "var(--farabi-border-strong)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                <CatalogIcon width={15} height={15} />
+                <span>Kataloğu Keşfet</span>
+              </button>
+            )}
+          </div>
         ) : (
-          <ul data-testid="student-reservations-list" className="space-y-2.5">
+          <ul data-testid="student-reservations-list" className="space-y-3">
             {activeReservations.map((res) => (
               <li
                 key={res.id}
-                className="rounded border p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
+                className="rounded-lg border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
                 style={{
-                  backgroundColor: "var(--surface-subtle)",
-                  borderColor: "var(--border-default)",
+                  backgroundColor: "var(--farabi-surface)",
+                  borderColor:
+                    res.status === "ready"
+                      ? "var(--farabi-teal)"
+                      : "var(--farabi-border)",
                 }}
               >
                 <div className="min-w-0 break-words">
-                  <p className="font-bold text-sm">{res.materialTitle}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p
+                      className="font-semibold text-sm leading-snug"
+                      style={{ color: "var(--farabi-text)" }}
+                    >
+                      {res.materialTitle}
+                    </p>
+                    <span
+                      className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
+                      style={{
+                        backgroundColor: "var(--farabi-primary-soft)",
+                        color: "var(--farabi-primary-text)",
+                      }}
+                    >
+                      Sıra: #{res.queuePosition}
+                    </span>
+                  </div>
                   <p
-                    className="text-xs mt-0.5 break-words"
-                    style={{ color: "var(--text-secondary)" }}
+                    className="text-xs mt-1 break-words tabular-nums"
+                    style={{ color: "var(--farabi-text-muted)" }}
                   >
                     {res.status === "ready"
-                      ? `Teslime Hazır (Son: ${formatDateTimeTr(res.expiresAt)})`
-                      : `Bekliyor • Sıra: #${res.queuePosition}`}
+                      ? `Teslime Hazır • Son alım: ${formatDateTimeTr(res.expiresAt)}`
+                      : `Bekleme kuyruğunda`}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className="rounded px-2 py-0.5 text-xs font-bold"
+                    className="rounded px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                     style={
                       res.status === "ready"
                         ? {
-                            backgroundColor: "var(--warning-bg)",
-                            color: "var(--warning-fg)",
+                            backgroundColor: "var(--farabi-teal-soft)",
+                            color: "var(--farabi-teal-text)",
+                            border: "1px solid var(--farabi-teal)",
                           }
                         : {
-                            backgroundColor: "var(--badge-bg)",
-                            color: "var(--badge-fg)",
+                            backgroundColor: "var(--farabi-gold-soft)",
+                            color: "var(--farabi-gold-text)",
+                            border: "1px solid var(--farabi-gold)",
                           }
                     }
                   >
@@ -294,14 +451,14 @@ export default function StudentLoansPage() {
                     disabled={busyId === res.id}
                     onClick={() => handleCancelReservation(res)}
                     data-testid="student-cancel-reservation-button"
-                    className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
+                    className="rounded border px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
                     style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      borderColor: "var(--farabi-border-strong)",
+                      color: "var(--farabi-text)",
                     }}
                   >
-                    Rezervasyonu İptal Et
+                    {busyId === res.id ? "İptal ediliyor..." : "Rezervasyonu İptal Et"}
                   </button>
                 </div>
               </li>

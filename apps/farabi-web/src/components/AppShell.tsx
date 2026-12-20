@@ -37,6 +37,7 @@ import {
   type IconProps,
 } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
+import { StudentSummaryStrip } from "./StudentSummaryStrip";
 
 const CatalogPage = lazy(() => import("./CatalogPage"));
 const CirculationDeskPage = lazy(() => import("./CirculationDeskPage"));
@@ -526,10 +527,19 @@ export function AppShell({ user, onLogout }: AppShellProps) {
 
     if (activeSection === "catalog" || activeSection === "browse") {
       return (
-        <CatalogPage
-          canMutate={canMutateInventory}
-          onSelectMaterial={handleOpenMaterial}
-        />
+        <>
+          {isStudent && (
+            <StudentSummaryStrip
+              fullName={user.fullName}
+              onNavigate={(target) => handleNavClick(target)}
+            />
+          )}
+          <CatalogPage
+            canMutate={canMutateInventory}
+            isStudent={isStudent}
+            onSelectMaterial={handleOpenMaterial}
+          />
+        </>
       );
     }
 
@@ -554,7 +564,13 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     }
 
     if (activeSection === "my-loans" && isStudent) {
-      return <StudentLoansPage />;
+      return (
+        <StudentLoansPage
+          studentFullName={user.fullName}
+          onNavigate={(target) => handleNavClick(target)}
+          onNavigateToCatalog={() => handleNavClick("browse")}
+        />
+      );
     }
 
     if (activeSection === "my-card" && isStudent) {
@@ -564,6 +580,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
     return (
       <CatalogPage
         canMutate={canMutateInventory}
+        isStudent={isStudent}
         onSelectMaterial={handleOpenMaterial}
       />
     );
@@ -878,7 +895,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
         {/* Fluid main content workspace */}
         <div
           className={`w-full max-w-[1440px] mx-auto flex-1 px-3 sm:px-4 lg:px-6 py-4 lg:py-5 min-w-0 ${
-            isStudent && !isDesktop ? "pb-24" : ""
+            isStudent && !isDesktop ? "pb-28" : ""
           }`}
         >
           <main
@@ -926,7 +943,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                 onClick={() => handleNavClick(item.id)}
                 data-testid={`bottom-nav-${item.id}`}
                 aria-current={selected ? "page" : undefined}
-                className="flex flex-col items-center justify-center gap-0.5 text-center px-2 py-2 text-[11px] font-semibold cursor-pointer min-h-[54px] border-t-2"
+                className="flex flex-col items-center justify-center gap-1 text-center px-2 py-2 text-[11px] font-semibold cursor-pointer min-h-[56px] border-t-2"
                 style={
                   selected
                     ? {
@@ -941,7 +958,7 @@ export function AppShell({ user, onLogout }: AppShellProps) {
                       }
                 }
               >
-                <Icon width={18} height={18} />
+                <Icon width={20} height={20} />
                 <span className="truncate max-w-full">
                   {item.shortLabel ?? item.label}
                 </span>
