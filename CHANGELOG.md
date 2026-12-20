@@ -5,6 +5,19 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-21
+
+Physical Shelves, Vector QR Stickers, Break-Time Kiosk Mode & UX Polish release spanning Phases A–B.
+
+### Added
+
+- **Phase A — Dark/AMOLED Accent Fix, 100% Zoom Scaling, Bidirectional 3D Book, ISBN Cover Fetch, Personal-Book Validation/Edit & Similar-Author Recs (PR #39):** Bidirectional CSS-transition book cover hinge & turning-leaf page flips (zero `@keyframes`/`backdrop-filter`); SSRF-hardened 1-click Open Library ISBN cover fetch cached locally (`POST /api/v1/inventory/materials/:materialId/cover/fetch-isbn`) + distinct 3-variant `BookCover` fallbacks; linear `O(n)` ISBN-10/ISBN-13 checksum validation & `EditPersonalBookModal`; offline Turkish/world literary author-similarity clusters (`author-similarity.ts`).
+- **Phase B — D&R-Style Physical Shelf Coding, Vector QR Sticker PDF & Break-Time Kiosk Mode (PR #40):** SQL migration `0005_physical_shelves_and_kiosk.sql` (`schools.kiosk_enabled`, `shelf_locations`, `copies.shelf_location_id`); zero-dependency pure TypeScript ISO/IEC 18004 QR matrix encoder (`qr-matrix.ts`); idempotent D&R batch shelf grid generator (`A1..D4`, max 120/batch); offline A4 3×5 vector QR shelf sticker PDF with bundled DejaVu Sans fonts & 4-module quiet zone; copy shelf assignment, catalog/barcode shelf badges & return-desk shelving prompts; login-free, read-only, strictly zero-PII/zero-`donorNote` **Teneffüs Raf Bulucu (Kiosk)** (`/?kiosk=<schoolCode>&shelf=<CODE>`) with school-admin kill-switch in `Ayarlar & Yedek`.
+
+### Fixed / Changed
+
+- Fixed `styles.css` specificity so all 8 accents update across `Kağıt`, `Gece`, and `AMOLED` (24/24 WCAG AA); dynamic sidebar version via `__APP_VERSION__`; comfortable 100% desktop scaling.
+
 ## [2.1.0] - 2026-12-20
 
 Identity, Theme Engine, Offline Book Covers & School Reading Culture release spanning Phases A–B.

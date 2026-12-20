@@ -1,6 +1,6 @@
 {
   "name": "farabi-monorepo",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "FARABİ (Bilgiyle Geleceğe) — Multi-tenant School Library Management & Student Platform",
   "packageManager": "pnpm@9.15.0",

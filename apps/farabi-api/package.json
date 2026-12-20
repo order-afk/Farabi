@@ -1,6 +1,6 @@
 {
   "name": "@farabi/api",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "FARABİ Modular Monolith API & PostgreSQL 16 Drizzle ORM layer",
   "type": "module",
