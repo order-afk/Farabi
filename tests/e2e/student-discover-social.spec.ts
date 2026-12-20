@@ -88,7 +88,7 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
     await page.getByRole("button", { name: "Vazgeç" }).click();
 
     // 4. Offline Keşfet shelves on student CatalogPage
-    await page.getByTestId("nav-catalog").click();
+    await page.getByTestId("nav-browse").click();
     await expect(page.getByTestId("student-discover-section")).toBeVisible();
     await expect(
       page
