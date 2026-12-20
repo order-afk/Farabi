@@ -97,8 +97,8 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
     // 4. Test admin kiosk kill-switch (restore ON inside try...finally)
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/");
-    await expect(page.getByTestId("nav-settings")).toBeVisible();
-    await page.getByTestId("nav-settings").click();
+    await expect(page.getByTestId("nav-ops")).toBeVisible();
+    await page.getByTestId("nav-ops").click();
     const kioskCheckbox = page.getByTestId("policy-kiosk-enabled-checkbox");
     await expect(kioskCheckbox).toBeVisible();
     try {
@@ -114,8 +114,8 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
       });
       await page.setViewportSize({ width: 1366, height: 768 });
       await page.goto("/");
-      await expect(page.getByTestId("nav-settings")).toBeVisible();
-      await page.getByTestId("nav-settings").click();
+      await expect(page.getByTestId("nav-ops")).toBeVisible();
+      await page.getByTestId("nav-ops").click();
       const cb = page.getByTestId("policy-kiosk-enabled-checkbox");
       await expect(cb).toBeVisible();
       if (!(await cb.isChecked())) {
