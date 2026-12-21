@@ -382,77 +382,195 @@ a:focus-visible {
   letter-spacing: -0.01em;
 }
 
+.farabi-book-viewport {
+  perspective: 1400px;
+  width: 100%;
+  min-width: 0;
+}
+
+.farabi-book-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Vector hardcover board frame overhanging pages 7px on all 4 sides */
+.farabi-book-board {
+  position: relative;
+  padding: 7px;
+  border-radius: 0.75rem;
+  background-color: var(--farabi-primary);
+  border: 1px solid rgba(0, 0, 0, 0.24);
+}
+
+:root.dark .farabi-book-board,
+:root[data-surface="night"] .farabi-book-board,
+:root[data-surface="amoled"] .farabi-book-board {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
 .farabi-book-frame {
   position: relative;
   background-color: var(--farabi-surface);
   border: 1px solid var(--farabi-border-strong);
-  box-shadow:
-    inset 0 0 0 1px var(--farabi-surface-subtle),
-    0 1px 0 var(--farabi-border),
-    0 4px 0 -1px var(--farabi-surface-subtle),
-    0 4px 0 var(--farabi-border);
+  border-radius: 0.375rem;
 }
 
 .farabi-book-cover {
   position: relative;
   background-color: var(--farabi-primary);
   color: var(--farabi-on-primary);
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  box-shadow:
-    inset 14px 0 18px -12px rgba(0, 0, 0, 0.35),
-    0 2px 0 rgba(0, 0, 0, 0.12),
-    0 6px 0 -2px var(--farabi-surface-subtle),
-    0 6px 0 var(--farabi-border-strong);
+  border: 1px solid rgba(0, 0, 0, 0.22);
 }
 
+:root.dark .farabi-book-cover,
+:root[data-surface="night"] .farabi-book-cover,
+:root[data-surface="amoled"] .farabi-book-cover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.farabi-book-cover-spine-shade {
+  background-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.26) 0%,
+    rgba(0, 0, 0, 0.08) 55%,
+    transparent 100%
+  );
+}
+
+/* 3-stop spine gutter gradient + 1px center crease + low-contrast hairline (visible on AMOLED #000) */
 .farabi-book-gutter {
+  --farabi-gutter-crease: rgba(28, 25, 23, 0.22);
+  --farabi-gutter-hairline: rgba(255, 255, 255, 0.5);
   background-image: linear-gradient(
     to right,
     transparent 0%,
-    rgba(28, 25, 23, 0.045) 47%,
-    rgba(28, 25, 23, 0.14) 50%,
-    rgba(28, 25, 23, 0.045) 53%,
+    rgba(28, 25, 23, 0.12) 50%,
     transparent 100%
   );
 }
 
 :root.dark .farabi-book-gutter,
-:root[data-theme="dark"] .farabi-book-gutter {
+:root[data-surface="night"] .farabi-book-gutter {
+  --farabi-gutter-crease: rgba(0, 0, 0, 0.58);
+  --farabi-gutter-hairline: rgba(255, 255, 255, 0.1);
   background-image: linear-gradient(
     to right,
     transparent 0%,
-    rgba(0, 0, 0, 0.18) 47%,
-    rgba(0, 0, 0, 0.42) 50%,
-    rgba(0, 0, 0, 0.18) 53%,
+    rgba(0, 0, 0, 0.36) 50%,
     transparent 100%
   );
 }
 
-/* Lightweight CSS-only bidirectional book open/close & page-turn transitions (zero @keyframes) */
-.farabi-book-stage {
-  perspective: 1400px;
+:root[data-surface="amoled"] .farabi-book-gutter {
+  --farabi-gutter-crease: rgba(0, 0, 0, 0.9);
+  --farabi-gutter-hairline: rgba(255, 255, 255, 0.16);
+  background-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    transparent 100%
+  );
 }
 
-.farabi-book-transition {
-  transition-property: opacity, transform;
-  transition-duration: 240ms;
-  transition-timing-function: ease-out;
+/* Mobile (< 768px): bound single-page layout with zero horizontal overflow */
+.farabi-book-cover-leaf {
+  position: relative;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
 }
 
-.farabi-book-hinge {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  transition-property: transform, opacity;
-  transition-duration: 480ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  transform: rotateY(0deg);
-  opacity: 1;
+.farabi-book-stage[data-open="true"] .farabi-book-cover-leaf {
+  display: none;
 }
 
-.farabi-book-hinge-opening {
-  transform: rotateY(-165deg);
-  opacity: 0;
+.farabi-book-spread-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.farabi-book-stage[data-open="false"] .farabi-book-spread-wrap {
+  display: none;
+}
+
+/* Desktop (md+): 3D left-spine 2-page opening (translateX + rotateY only) */
+@media (min-width: 768px) {
+  .farabi-book-stage {
+    transform-style: preserve-3d;
+    transition-property: transform;
+    transition-duration: 520ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .farabi-book-stage[data-open="false"] {
+    transform: translateX(-25%);
+  }
+
+  .farabi-book-stage[data-open="true"] {
+    transform: translateX(0%);
+  }
+
+  .farabi-book-cover-leaf {
+    display: flex;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 50%;
+    max-width: none;
+    margin-inline: 0;
+    z-index: 30;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+  }
+
+  .farabi-book-stage[data-open="false"] .farabi-book-cover-leaf {
+    display: flex;
+    transform: rotateY(0deg);
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0ms linear 0ms;
+  }
+
+  .farabi-book-stage[data-open="true"] .farabi-book-cover-leaf {
+    display: flex;
+    transform: rotateY(-180deg);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0ms linear 520ms;
+  }
+
+  .farabi-book-spread-wrap {
+    display: block;
+    position: relative;
+    z-index: 10;
+  }
+
+  .farabi-book-stage[data-open="false"] .farabi-book-spread-wrap {
+    display: block;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 200ms ease-in 0ms,
+      visibility 0ms linear 200ms;
+  }
+
+  .farabi-book-stage[data-open="true"] .farabi-book-spread-wrap {
+    display: block;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      opacity 260ms ease-out 90ms,
+      visibility 0ms linear 0ms;
+  }
 }
 
 .farabi-book-turn-leaf {
@@ -523,11 +641,13 @@ a:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .farabi-book-transition,
-  .farabi-book-hinge,
+  .farabi-book-stage,
+  .farabi-book-cover-leaf,
+  .farabi-book-spread-wrap,
   .farabi-book-turn-leaf,
   .farabi-book-mobile-slide {
-    transition-duration: 0ms;
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
   }
 }
 

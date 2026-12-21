@@ -65,42 +65,103 @@ test.describe("FARABİ v2.1 Theme Engine, Closed-to-Open Book, Logo & Shell Layo
     await page.goto("/");
 
     const book = page.getByTestId("welcome-book");
+    const stage = page.getByTestId("welcome-book-stage");
     const cover = page.getByTestId("welcome-book-cover");
+    const spread = page.getByTestId("welcome-book-spread");
     const openBtn = page.getByTestId("welcome-book-open-btn");
 
     await expect(book).toBeVisible();
+    await expect(stage).toHaveAttribute("data-open", "false");
     await expect(cover).toBeVisible();
-    await expect(page.getByTestId("welcome-book-spread")).toHaveCount(0);
+    await expect(spread).toBeHidden();
     await expect(page.getByTestId("login-username")).toBeVisible();
     await assertNoHorizontalOverflow(page, "Landing Login Closed Book (Paper 1366x768)");
 
     // Open book cover into 2-page spread
     await openBtn.click();
-    await expect(page.getByTestId("welcome-book-spread")).toBeVisible();
+    await expect(stage).toHaveAttribute("data-open", "true");
+    await expect(spread).toBeVisible();
+    await expect(cover).toBeHidden();
+
+    // Floating top tab bar removed; vector hardcover elements present
+    await expect(page.getByTestId("welcome-book-tab-1")).toHaveCount(0);
+    await expect(page.getByTestId("welcome-book-board")).toBeVisible();
+    await expect(page.getByTestId("welcome-book-headband-top")).toBeVisible();
+    await expect(page.getByTestId("welcome-book-headband-bottom")).toBeVisible();
+    await expect(page.getByTestId("welcome-book-ribbon")).toBeVisible();
+    await expect(page.getByTestId("welcome-book-gutter")).toBeVisible();
 
     const indicator = page.getByTestId("welcome-book-page-indicator");
     const nextBtn = page.getByTestId("welcome-book-next");
     const prevBtn = page.getByTestId("welcome-book-prev");
+    const closeBtn = page.getByTestId("welcome-book-close-btn");
+    const leftStack = page.getByTestId("welcome-book-stack-left");
+    const rightStack = page.getByTestId("welcome-book-stack-right");
 
     await expect(indicator).toContainText("1 / 4");
-    await expect(prevBtn).toBeDisabled();
+    await expect(prevBtn).toBeEnabled();
+    await expect(prevBtn).toContainText("Kapağı Kapat");
+    await expect(leftStack).toHaveAttribute("data-stack-count", "1");
+    await expect(rightStack).toHaveAttribute("data-stack-count", "4");
+    await expect(page.getByTestId("welcome-book-roman-1")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await assertNoHorizontalOverflow(page, "Landing Login Open Book (Paper 1366x768)");
 
+    // Paginate forward via button + verify dynamic page stack & prev label switch
     await nextBtn.click();
     await expect(indicator).toContainText("2 / 4");
-    await nextBtn.click();
+    await expect(prevBtn).toContainText("Önceki");
+    await expect(leftStack).toHaveAttribute("data-stack-count", "2");
+    await expect(rightStack).toHaveAttribute("data-stack-count", "3");
+
+    // Keyboard ArrowRight / ArrowLeft navigation
+    await page.keyboard.press("ArrowRight");
     await expect(indicator).toContainText("3 / 4");
-    await nextBtn.click();
+    await expect(leftStack).toHaveAttribute("data-stack-count", "3");
+    await expect(rightStack).toHaveAttribute("data-stack-count", "2");
+
+    await page.keyboard.press("ArrowRight");
     await expect(indicator).toContainText("4 / 4");
     await expect(nextBtn).toBeDisabled();
+    await expect(leftStack).toHaveAttribute("data-stack-count", "4");
+    await expect(rightStack).toHaveAttribute("data-stack-count", "1");
 
-    await prevBtn.click();
+    await page.keyboard.press("ArrowLeft");
     await expect(indicator).toContainText("3 / 4");
-    await page.getByTestId("welcome-book-tab-1").click();
-    await expect(indicator).toContainText("1 / 4");
 
-    // Close book back to cover
-    await page.getByTestId("welcome-book-close-btn").click();
+    // Roman numeral jumps (IV -> I) with accessible aria-label/title & aria-current
+    const roman4 = page.getByTestId("welcome-book-roman-4");
+    await expect(roman4).toHaveAttribute("title", /.+/);
+    await expect(roman4).toHaveAttribute("aria-label", /.+/);
+    await roman4.click();
+    await expect(indicator).toContainText("4 / 4");
+    await expect(roman4).toHaveAttribute("aria-current", "page");
+
+    const roman1 = page.getByTestId("welcome-book-roman-1");
+    await roman1.click();
+    await expect(indicator).toContainText("1 / 4");
+    await expect(roman1).toHaveAttribute("aria-current", "page");
+
+    // Close path 1: bottom-left "← Kapağı Kapat" on page 1
+    await prevBtn.click();
+    await expect(stage).toHaveAttribute("data-open", "false");
+    await expect(cover).toBeVisible();
+    await expect(spread).toBeHidden();
+
+    // Close path 2: top-right "Kapat ×" button
+    await openBtn.click();
+    await expect(spread).toBeVisible();
+    await closeBtn.click();
+    await expect(stage).toHaveAttribute("data-open", "false");
+    await expect(cover).toBeVisible();
+
+    // Close path 3: Escape key when open
+    await openBtn.click();
+    await expect(spread).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(stage).toHaveAttribute("data-open", "false");
     await expect(cover).toBeVisible();
 
     // Switch to Night & AMOLED + verify accent switch ACTUALLY updates computed --farabi-primary
@@ -120,6 +181,11 @@ test.describe("FARABİ v2.1 Theme Engine, Closed-to-Open Book, Logo & Shell Layo
     );
     expect(nightPetrolPrimary).toBe("#19727d");
     expect(nightPetrolPrimary).not.toBe(nightTerracottaPrimary);
+    await openBtn.click();
+    await expect(spread).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Landing Login Open Book (Night Petrol 1366x768)");
+    await closeBtn.click();
+    await expect(cover).toBeVisible();
     await assertNoHorizontalOverflow(page, "Landing Login (Night Petrol 1366x768)");
 
     await selectAppearance(page, { surface: "amoled", accent: "terracotta" });
@@ -138,6 +204,11 @@ test.describe("FARABİ v2.1 Theme Engine, Closed-to-Open Book, Logo & Shell Layo
     );
     expect(amoledPetrolPrimary).toBe("#19727d");
     expect(amoledPetrolPrimary).not.toBe(amoledTerracottaPrimary);
+    await openBtn.click();
+    await expect(spread).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Landing Login Open Book (AMOLED Petrol 1366x768)");
+    await closeBtn.click();
+    await expect(cover).toBeVisible();
     await assertNoHorizontalOverflow(page, "Landing Login (AMOLED Petrol 1366x768)");
 
     await page.reload();
@@ -154,9 +225,15 @@ test.describe("FARABİ v2.1 Theme Engine, Closed-to-Open Book, Logo & Shell Layo
       hasDark: true,
     });
 
-    // Mobile stacked viewport: login card above the fold, welcome book below, zero overflow
+    // Mobile stacked viewport: login card above the fold, welcome book below, zero overflow (closed + open)
     await page.setViewportSize({ width: 375, height: 812 });
-    await assertNoHorizontalOverflow(page, "Landing Login (AMOLED 375x812)");
+    await assertNoHorizontalOverflow(page, "Landing Login Closed (AMOLED 375x812)");
+    await openBtn.click();
+    await expect(spread).toBeVisible();
+    await assertNoHorizontalOverflow(page, "Landing Login Open (AMOLED 375x812)");
+    await closeBtn.click();
+    await expect(cover).toBeVisible();
+
     await selectAppearance(page, { surface: "paper", accent: "terracotta" });
     await assertNoHorizontalOverflow(page, "Landing Login (Paper 375x812)");
 
