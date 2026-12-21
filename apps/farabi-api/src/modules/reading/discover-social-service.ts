@@ -830,7 +830,7 @@ export async function getSocialFeed(
 ): Promise<SocialFeedResponse> {
   await requireSocialAccess(db, actor);
 
-  let targetUserIds: string[] = [];
+  let targetUserIds: string[];
 
   if (scope === "following") {
     const rows = await db
