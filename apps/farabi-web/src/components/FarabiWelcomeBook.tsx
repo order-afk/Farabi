@@ -779,7 +779,7 @@ export function FarabiWelcomeBook() {
 
                 {/* Page turn footer controls — echoes cover's 1px editorial rule */}
                 <div
-                  className="relative px-3.5 sm:px-5 py-2 border-t flex items-center justify-between gap-2"
+                  className="relative px-3.5 sm:px-5 py-2 border-t flex items-center justify-between gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center"
                   style={{
                     backgroundColor: "var(--farabi-surface-subtle)",
                     borderColor: "var(--farabi-border-strong)",
@@ -796,7 +796,7 @@ export function FarabiWelcomeBook() {
                     onClick={activeIndex === 0 ? handleCloseBook : goPrev}
                     aria-label={activeIndex === 0 ? "Kapağı Kapat" : "Önceki sayfa"}
                     data-testid="welcome-book-prev"
-                    className="rounded border px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+                    className="sm:justify-self-start rounded border px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
                     style={{
                       backgroundColor: "var(--farabi-surface)",
                       borderColor: "var(--farabi-border-strong)",
@@ -808,7 +808,7 @@ export function FarabiWelcomeBook() {
 
                   <nav
                     aria-label="Kitap bölümleri"
-                    className="flex items-center gap-0.5 sm:gap-1"
+                    className="sm:justify-self-center flex items-center gap-0.5 sm:gap-1"
                   >
                     {WELCOME_SPREADS.map((item, idx) => {
                       const isSelected = idx === activeIndex;
@@ -860,7 +860,7 @@ export function FarabiWelcomeBook() {
                     disabled={activeIndex === totalPages - 1}
                     aria-label="Sonraki sayfa"
                     data-testid="welcome-book-next"
-                    className="rounded border px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[36px] whitespace-nowrap"
+                    className="sm:justify-self-end rounded border px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[36px] whitespace-nowrap"
                     style={{
                       backgroundColor: "var(--farabi-surface)",
                       borderColor: "var(--farabi-border-strong)",
