@@ -502,7 +502,6 @@ export async function generateMonthlyReadersPdf(
       font: fontRegular,
       color: muted,
     });
-    y -= 22;
   } else {
     for (const cls of report.topClasses) {
       page.drawText(`${cls.rank}.`, {
