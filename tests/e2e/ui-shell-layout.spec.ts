@@ -109,12 +109,22 @@ test.describe("FARABİ v2.1 Theme Engine, Closed-to-Open Book, Logo & Shell Layo
     );
     await assertNoHorizontalOverflow(page, "Landing Login Open Book (Paper 1366x768)");
 
+    const romanNav = page.getByRole("navigation", { name: "Kitap bölümleri" });
+    const romanBoxPage1 = await romanNav.boundingBox();
+    expect(romanBoxPage1).not.toBeNull();
+    const romanCenterPage1 = romanBoxPage1!.x + romanBoxPage1!.width / 2;
+
     // Paginate forward via button + verify dynamic page stack & prev label switch
     await nextBtn.click();
     await expect(indicator).toContainText("2 / 4");
     await expect(prevBtn).toContainText("Önceki");
     await expect(leftStack).toHaveAttribute("data-stack-count", "2");
     await expect(rightStack).toHaveAttribute("data-stack-count", "3");
+
+    const romanBoxPage2 = await romanNav.boundingBox();
+    expect(romanBoxPage2).not.toBeNull();
+    const romanCenterPage2 = romanBoxPage2!.x + romanBoxPage2!.width / 2;
+    expect(Math.abs(romanCenterPage2 - romanCenterPage1)).toBeLessThanOrEqual(2);
 
     // Keyboard ArrowRight / ArrowLeft navigation
     await page.keyboard.press("ArrowRight");
