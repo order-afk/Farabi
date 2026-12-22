@@ -218,7 +218,7 @@ export default function StudentLoansPage({
         ) : (
           <ul data-testid="student-loans-list" className="space-y-3">
             {loans.map((loan) => {
-              const isOpen = loan.status !== "returned";
+              const isOpen = loan.returnedAt === null;
               const dueStatus = getDueDateStatus(
                 loan.dueAt,
                 loan.isOverdue,
@@ -230,7 +230,7 @@ export default function StudentLoansPage({
                 loan.renewalCount < MEB_DEFAULT_SETTINGS.maxRenewals;
 
               const statusStyle =
-                loan.status === "returned"
+                !isOpen
                   ? {
                       backgroundColor: "var(--farabi-surface-subtle)",
                       color: "var(--farabi-text-muted)",
@@ -300,7 +300,7 @@ export default function StudentLoansPage({
                           {formatDateTr(loan.dueAt)}
                         </strong>
                         {loan.returnedAt
-                          ? ` • İade: ${formatDateTr(loan.returnedAt)}`
+                          ? ` • ${loan.lostAt ? "Kayıp" : "İade"}: ${formatDateTr(loan.returnedAt)}`
                           : ""}
                       </p>
                     </div>
@@ -312,9 +312,11 @@ export default function StudentLoansPage({
                       className="rounded px-2.5 py-1 text-xs font-bold whitespace-nowrap tabular-nums"
                       style={statusStyle}
                     >
-                      {loan.status === "returned"
-                        ? "İade Edildi"
-                        : dueStatus.label}
+                      {isOpen
+                        ? dueStatus.label
+                        : loan.lostAt
+                          ? "Kayıp"
+                          : "İade Edildi"}
                     </span>
 
                     {canRenew && (

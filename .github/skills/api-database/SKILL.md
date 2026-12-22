@@ -34,7 +34,8 @@ This skill defines backend and database engineering standards for `apps/farabi-a
   ```
 
 ## 4. Transactional Row Locking (`SELECT ... FOR UPDATE`)
-- Checkout, return, and renewal endpoints must execute inside a single PostgreSQL transaction (`db.transaction`).
+- Checkout, return, and renewal endpoints must execute inside a single PostgreSQL transaction. Open it with `transactionWithDeadlockRetry(db, …)` wherever copies, titles or reservations are locked; the callback may run again, so it must change nothing outside the transaction.
+- `loans.returned_at` means "closed", not "returned": a lost loan has it too, together with `lost_at`. Test `returned_at IS NULL` for open loans, and use `loanWasReturned` to count returned or read books.
 - Lock the target `copies` row using `SELECT ... FOR UPDATE` (`.for("update")` in Drizzle) before checking `loan_status`, `condition`, and active loan counts.
 - Return HTTP `409 Conflict` when a copy is already loaned or locked in an incompatible state, and `422 Unprocessable Entity` when business rules (e.g., 4th book limit, non-loanable item) are violated.
 

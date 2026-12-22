@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type {
   LoanDetailDto,
   LoanListStatus,
@@ -8,6 +8,7 @@ import { formatApiError } from "../lib/api-client";
 import { listLoans, renewLoan, returnCopy } from "../lib/circulation-client";
 import { formatDateTr } from "../lib/date-format";
 import { DeskIcon, LoansIcon } from "./Icons";
+import { LostLoanDialog } from "./LostLoanDialog";
 
 const DEFAULT_LIMIT = 25;
 
@@ -15,6 +16,7 @@ const STATUS_FILTERS: ReadonlyArray<{ id: LoanListStatus; label: string }> = [
   { id: "active", label: "Aktif" },
   { id: "overdue", label: "Gecikmiş" },
   { id: "returned", label: "İade Edilenler" },
+  { id: "lost", label: "Kayıp" },
   { id: "all", label: "Tümü" },
 ];
 
@@ -37,10 +39,17 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
   });
   const [loading, setLoading] = useState(true);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [lostLoan, setLostLoan] = useState<LoanDetailDto | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
+  const latestLoadRef = useRef(0);
+
   const loadLoans = useCallback(async () => {
+    // Answers can arrive out of order; only the newest request may change the list.
+    const load = ++latestLoadRef.current;
+    const isLatest = () => load === latestLoadRef.current;
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -50,12 +59,14 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
         status: statusFilter,
         q: appliedSearch || undefined,
       });
+      if (!isLatest()) return;
       setItems(response.items);
       setMeta(response.meta);
     } catch (err) {
+      if (!isLatest()) return;
       setErrorMessage(formatApiError(err, "Ödünç kayıtları yüklenemedi."));
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [appliedSearch, page, statusFilter]);
 
@@ -109,6 +120,17 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
     }
   };
 
+  const handleLostLoanClosed = (loan: LoanDetailDto) => {
+    setLostLoan(null);
+    setErrorMessage(null);
+    setFeedbackMessage(
+      `${loan.materialTitle} (${loan.assetNumber}) kayıp olarak kapatıldı.`,
+    );
+    // The button that opened the dialog leaves the list together with its row.
+    searchRef.current?.focus();
+    void loadLoans();
+  };
+
   const renderStatusBadge = (loan: LoanDetailDto) => {
     if (loan.status === "returned") {
       return (
@@ -120,6 +142,20 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
           }}
         >
           İade Edildi
+        </span>
+      );
+    }
+    if (loan.status === "lost") {
+      return (
+        <span
+          className="inline-block rounded border px-2 py-0.5 text-xs font-bold"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          Kayıp
         </span>
       );
     }
@@ -201,6 +237,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
         className="flex flex-wrap items-center gap-2"
       >
         <input
+          ref={searchRef}
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -339,7 +376,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
             ) : (
               items.map((loan) => {
                 const isBusy = actionBusyId === loan.id;
-                const isOpen = loan.status !== "returned";
+                const isOpen = loan.returnedAt === null;
                 return (
                   <tr
                     key={loan.id}
@@ -379,7 +416,8 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                       </p>
                       {loan.returnedAt && (
                         <p style={{ color: "var(--farabi-text-muted)" }}>
-                          İade: {formatDateTr(loan.returnedAt)}
+                          {loan.lostAt ? "Kayıp" : "İade"}:{" "}
+                          {formatDateTr(loan.returnedAt)}
                         </p>
                       )}
                     </td>
@@ -413,6 +451,23 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                             }}
                           >
                             İade Al
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setFeedbackMessage(null);
+                              setLostLoan(loan);
+                            }}
+                            data-testid="loan-lost-button"
+                            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                            style={{
+                              backgroundColor: "var(--surface-page)",
+                              borderColor: "var(--border-default)",
+                              color: "var(--text-primary)",
+                            }}
+                          >
+                            Kayıp
                           </button>
                         </div>
                       ) : (
@@ -464,6 +519,16 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
             Sonraki
           </button>
         </div>
+      )}
+
+      {lostLoan && (
+        <LostLoanDialog
+          loan={lostLoan}
+          returnFocusRef={searchRef}
+          onCancel={() => setLostLoan(null)}
+          onAlreadyClosed={() => void loadLoans()}
+          onClosed={() => handleLostLoanClosed(lostLoan)}
+        />
       )}
     </section>
   );

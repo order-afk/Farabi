@@ -406,6 +406,32 @@ describe("Physical Shelves, Vector QR Sticker PDF & KVKK-Safe Kiosk (PG16 integr
     expect((crossSearch.json() as { items: unknown[] }).items).toHaveLength(0);
   });
 
+  it("refuses NUL bytes anywhere in a public kiosk URL with 400", async () => {
+    const kiosk = `/api/v1/kiosk/${schoolACode}`;
+    for (const url of [
+      "/api/v1/kiosk/%00/overview",
+      `${kiosk}%00/overview`,
+      `${kiosk}%00/search`,
+      `${kiosk}/search?q=%00`,
+      `${kiosk}/search?q=kitap%00`,
+      `${kiosk}/search?shelf=B2%00`,
+      `${kiosk}/materials/%00/cover`,
+    ]) {
+      const res = await app.inject({ method: "GET", url });
+      expect(res.statusCode, url).toBe(400);
+      expect(res.json(), url).toMatchObject({
+        error: { code: "VALIDATION_ERROR" },
+      });
+    }
+
+    // An escaped percent sign followed by zeros is ordinary text.
+    const harmless = await app.inject({
+      method: "GET",
+      url: `${kiosk}/search?q=%2500`,
+    });
+    expect(harmless.statusCode).toBe(200);
+  });
+
   it("disables public kiosk cleanly when kioskEnabled is turned off", async () => {
     const patchOff = await app.inject({
       method: "PATCH",

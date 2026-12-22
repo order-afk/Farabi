@@ -29,7 +29,7 @@ function computeSummaryCounts(
   loans: LoanDetailDto[],
   reservations: ReservationDto[],
 ): SummaryCounts {
-  const openLoans = loans.filter((loan) => loan.status !== "returned");
+  const openLoans = loans.filter((loan) => loan.returnedAt === null);
   let overdueLoans = 0;
   let dueSoonLoans = 0;
   for (const loan of openLoans) {

@@ -71,6 +71,13 @@
       "when": 1797964836987,
       "tag": "0009_cover_version_and_turkish_search",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797973196606,
+      "tag": "0010_lost_loans",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ export const LOAN_LIST_STATUSES = [
   "active",
   "overdue",
   "returned",
+  "lost",
   "all",
 ] as const;
 export type LoanListStatus = (typeof LOAN_LIST_STATUSES)[number];
@@ -22,6 +23,7 @@ export const COMPUTED_LOAN_STATUSES = [
   "active",
   "overdue",
   "returned",
+  "lost",
 ] as const;
 export type ComputedLoanStatus = (typeof COMPUTED_LOAN_STATUSES)[number];
 
@@ -44,11 +46,16 @@ function preprocessOptionalTrimmedString(value: unknown): unknown {
   return value;
 }
 
+export const LOAN_NOTE_MAX_LENGTH = 500;
+
 const optionalNotesSchema = z.preprocess(
   preprocessOptionalTrimmedString,
   z
     .string({ error: "Not alanı metin olmalıdır." })
-    .max(500, "Not alanı en fazla 500 karakter olabilir.")
+    .max(
+      LOAN_NOTE_MAX_LENGTH,
+      `Not alanı en fazla ${LOAN_NOTE_MAX_LENGTH} karakter olabilir.`,
+    )
     .optional(),
 );
 
@@ -211,6 +218,29 @@ export const renewLoanRequestSchema = z
 export type RenewLoanRequestInput = z.input<typeof renewLoanRequestSchema>;
 export type RenewLoanRequestParsed = z.infer<typeof renewLoanRequestSchema>;
 
+/** Eleven digits in a row, spaced or not: a national ID or a phone number. An ISBN has thirteen. */
+function containsPersonalNumber(text: string): boolean {
+  return (text.match(/\d(?:[ -]?\d)*/g) ?? []).some(
+    (run) => run.replace(/\D/g, "").length === 11,
+  );
+}
+
+export const closeLoanAsLostRequestSchema = z
+  .object({
+    notes: optionalNotesSchema.refine(
+      (value) => value === undefined || !containsPersonalNumber(value),
+      "Nota T.C. kimlik numarası veya telefon numarası yazılamaz.",
+    ),
+  })
+  .default({});
+
+export type CloseLoanAsLostRequestInput = z.input<
+  typeof closeLoanAsLostRequestSchema
+>;
+export type CloseLoanAsLostRequestParsed = z.infer<
+  typeof closeLoanAsLostRequestSchema
+>;
+
 export const loansListQuerySchema = paginationQuerySchema.extend({
   status: z.preprocess(
     preprocessOptionalTrimmedString,
@@ -293,7 +323,9 @@ export const loanDetailDtoSchema = z.object({
   academicYear: z.string(),
   loanedAt: z.string(),
   dueAt: z.string(),
+  /** When the loan was closed: the book came back or, if `lostAt` is set, was given up as lost. */
   returnedAt: z.string().nullable(),
+  lostAt: z.string().nullable(),
   renewalCount: z.number().int().min(0),
   status: z.enum(COMPUTED_LOAN_STATUSES),
   isOverdue: z.boolean(),
@@ -369,6 +401,15 @@ export const renewLoanResponseSchema = z.object({
 });
 
 export type RenewLoanResponse = z.infer<typeof renewLoanResponseSchema>;
+
+export const closeLoanAsLostResponseSchema = z.object({
+  loan: loanDetailDtoSchema,
+  copy: circulationCopySummaryDtoSchema,
+});
+
+export type CloseLoanAsLostResponse = z.infer<
+  typeof closeLoanAsLostResponseSchema
+>;
 
 export const paginatedLoansResponseSchema = z.object({
   items: z.array(loanDetailDtoSchema),

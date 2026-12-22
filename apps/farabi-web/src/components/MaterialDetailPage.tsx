@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import {
   COPY_CONDITION_LABELS_TR,
   COPY_LOAN_STATUS_LABELS_TR,
@@ -70,6 +71,10 @@ export default function MaterialDetailPage({
   const [notesInput, setNotesInput] = useState("");
   const [donorNoteInput, setDonorNoteInput] = useState("");
   const [submittingCopy, setSubmittingCopy] = useState(false);
+
+  // Restoring a lost copy
+  const [restoringCopyId, setRestoringCopyId] = useState<string | null>(null);
+  const actionResultRef = useRef<HTMLDivElement>(null);
 
   // Book cover upload state
   const [savingCover, setSavingCover] = useState(false);
@@ -223,6 +228,33 @@ export default function MaterialDetailPage({
     } finally {
       setSavingCover(false);
     }
+  };
+
+  const handleCopyFound = async (copyId: string, assetNumber: string) => {
+    setRestoringCopyId(copyId);
+    setActionError(null);
+    setActionSuccess(null);
+    let success: string | null = null;
+    let failure: string | null = null;
+    try {
+      const copy = await updateCopy(copyId, { loanStatus: "available" });
+      success =
+        copy.loanStatus === "reserved"
+          ? `${assetNumber} bulundu ve sıradaki öğrenci için ayrıldı.`
+          : `${assetNumber} bulundu ve kayıp durumundan çıkarıldı.`;
+    } catch (err) {
+      failure = formatApiError(err, "Nüsha kayıp durumundan çıkarılamadı.");
+    }
+    // After a refusal too: a colleague may have restored the copy first.
+    const latest = await getMaterialDetail(schoolMaterialId).catch(() => null);
+    flushSync(() => {
+      if (latest) setMaterial(latest);
+      setActionSuccess(success);
+      setActionError(failure);
+      setRestoringCopyId(null);
+    });
+    // The button is gone with the lost status, and the message is far above a long list.
+    actionResultRef.current?.focus();
   };
 
   const handleSoftDeleteCopy = async (copyId: string) => {
@@ -394,6 +426,8 @@ export default function MaterialDetailPage({
 
       {actionSuccess && (
         <div
+          ref={actionResultRef}
+          tabIndex={-1}
           role="status"
           data-testid="material-action-success"
           className="rounded border p-3 text-sm"
@@ -409,6 +443,8 @@ export default function MaterialDetailPage({
 
       {actionError && (
         <div
+          ref={actionResultRef}
+          tabIndex={-1}
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
@@ -945,7 +981,26 @@ export default function MaterialDetailPage({
                         {COPY_CONDITION_LABELS_TR[copy.condition]}
                       </td>
                       {canMutate && (
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-3 py-2 text-right space-x-1.5 whitespace-nowrap">
+                          {copy.loanStatus === "lost" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyFound(copy.id, copy.assetNumber)
+                              }
+                              disabled={restoringCopyId !== null}
+                              aria-label={`${copy.assetNumber} bulundu`}
+                              data-testid="copy-found-button"
+                              className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                              style={{
+                                backgroundColor: "var(--success-bg)",
+                                borderColor: "var(--success-border)",
+                                color: "var(--success-fg)",
+                              }}
+                            >
+                              Bulundu
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleSoftDeleteCopy(copy.id)}

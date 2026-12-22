@@ -254,6 +254,22 @@ describe("Reservation queue integrity (PostgreSQL 16)", () => {
     expect(ready.every((row) => row.loanStatus === "reserved")).toBe(true);
   }
 
+  async function waitUntilBlockedOn(table: string): Promise<void> {
+    for (let i = 0; i < 100; i += 1) {
+      const { rowCount } = await pool.query(
+        `SELECT 1 FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'
+           AND query ILIKE $1`,
+        [`%from "${table}"%for update%`],
+      );
+      if (rowCount) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(`Nothing ever waited for a lock on ${table}`);
+  }
+
   beforeAll(async () => {
     const config = loadConfig({
       NODE_ENV: "test",
@@ -647,6 +663,57 @@ describe("Reservation queue integrity (PostgreSQL 16)", () => {
         }
         await expectQueueConsistent(title);
       }
+    });
+
+    it("repeats a request that PostgreSQL ended because of a deadlock", async () => {
+      const title = await createTitle();
+      const copyId = await insertCopy(title);
+      const loan = await checkout(copyId, await createStudent());
+      expect(loan.statusCode).toBe(201);
+      const waiting = await createStudent();
+      await queueUp(title, [waiting]);
+
+      // Takes the locks in the wrong order: the title first, then the copy.
+      const rival = await pool.connect();
+      try {
+        await rival.query("BEGIN");
+        await rival.query(
+          "SELECT id FROM school_materials WHERE id = $1 FOR UPDATE",
+          [title.materialId],
+        );
+        const pending = request("POST", "/api/v1/circulation/return", {
+          copyId,
+        });
+        await waitUntilBlockedOn("school_materials");
+        // The return holds this copy and waits for the title, so this succeeds only if PostgreSQL ends
+        // the return. It does: the return has waited longer and is the first to look for a deadlock.
+        await rival.query("SELECT id FROM copies WHERE id = $1 FOR UPDATE", [
+          copyId,
+        ]);
+        await rival.query("COMMIT");
+
+        const returned = await pending;
+        expect(returned.statusCode).toBe(200);
+      } finally {
+        rival.release(true);
+      }
+
+      // Done once, not once per attempt.
+      const audits = await db
+        .select({ id: auditLogs.id })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.entityId, loan.json<{ loan: { id: string } }>().loan.id),
+            eq(auditLogs.action, "LOAN_RETURN"),
+          ),
+        );
+      expect(audits).toHaveLength(1);
+      expect(await reservationOf(title, waiting)).toEqual({
+        status: "ready",
+        assignedCopyId: copyId,
+      });
+      await expectQueueConsistent(title);
     });
   });
 });

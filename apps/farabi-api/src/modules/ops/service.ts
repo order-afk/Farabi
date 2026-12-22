@@ -548,6 +548,7 @@ export async function exportSchoolBackupSnapshot(
         loanedAt: loans.loanedAt,
         dueAt: loans.dueAt,
         returnedAt: loans.returnedAt,
+        lostAt: loans.lostAt,
         renewalCount: loans.renewalCount,
       })
       .from(loans)
@@ -613,6 +614,7 @@ export async function exportSchoolBackupSnapshot(
         loanedAt: loan.loanedAt.toISOString(),
         dueAt: loan.dueAt.toISOString(),
         returnedAt: loan.returnedAt ? loan.returnedAt.toISOString() : null,
+        lostAt: loan.lostAt ? loan.lostAt.toISOString() : null,
       })),
       reservations: reservationRows.map((res) => ({
         ...res,

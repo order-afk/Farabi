@@ -28,6 +28,7 @@ import {
 } from "../../db/index";
 import {
   getCopyCountsByMaterialIds,
+  loanWasReturned,
   writeAuditLog,
 } from "../inventory-helpers";
 import { sanitizeExcelFormulaCell } from "../meb-transfer/service";
@@ -190,8 +191,8 @@ export async function getReportsOverview(
           ? sql<number>`count(*) filter (where ${loans.loanedAt} >= ${periodStart})::int`
           : sql<number>`count(*)::int`,
         returnsInPeriod: periodStart
-          ? sql<number>`count(*) filter (where ${loans.returnedAt} is not null and ${loans.returnedAt} >= ${periodStart})::int`
-          : sql<number>`count(*) filter (where ${loans.returnedAt} is not null)::int`,
+          ? sql<number>`count(*) filter (where ${loanWasReturned} and ${loans.returnedAt} >= ${periodStart})::int`
+          : sql<number>`count(*) filter (where ${loanWasReturned})::int`,
       })
       .from(loans)
       .where(eq(loans.schoolId, schoolId)),
@@ -223,7 +224,7 @@ export async function getReportsOverview(
       .where(
         and(
           eq(loans.schoolId, schoolId),
-          isNotNull(loans.returnedAt),
+          loanWasReturned,
           gte(loans.returnedAt, trendStart),
         ),
       )

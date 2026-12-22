@@ -20,11 +20,13 @@ import {
   catalogRecords,
   copies,
   libraryUnits,
+  loans,
   schoolMaterials,
   shelfLocations,
   students,
   type FarabiDatabase,
 } from "../db/index";
+import { hasPgErrorCode } from "../db/transaction";
 import { AppError } from "../errors";
 
 const uuidSchema = z.string().uuid();
@@ -46,20 +48,6 @@ export function parseUuidParam(raw: string, entityLabelTr: string): string {
   return parsed.data;
 }
 
-function hasPgErrorCode(err: unknown, codes: readonly string[]): boolean {
-  if (typeof err !== "object" || err === null) {
-    return false;
-  }
-  if (
-    "code" in err &&
-    typeof err.code === "string" &&
-    codes.includes(err.code)
-  ) {
-    return true;
-  }
-  return "cause" in err && hasPgErrorCode(err.cause, codes);
-}
-
 export function isPgUniqueViolation(err: unknown): boolean {
   return hasPgErrorCode(err, ["23505"]);
 }
@@ -68,6 +56,9 @@ export function isPgUniqueViolation(err: unknown): boolean {
 export function isPgConcurrencyConflict(err: unknown): boolean {
   return hasPgErrorCode(err, ["23505", "40001", "40P01"]);
 }
+
+/** The book came back. A lost loan is closed as well, but must not count as returned or read. */
+export const loanWasReturned = sql`(${loans.returnedAt} IS NOT NULL AND ${loans.lostAt} IS NULL)`;
 
 export function escapeIlikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);

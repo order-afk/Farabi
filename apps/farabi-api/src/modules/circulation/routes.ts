@@ -1,5 +1,6 @@
 import {
   checkoutRequestSchema,
+  closeLoanAsLostRequestSchema,
   loansListQuerySchema,
   renewLoanRequestSchema,
   returnRequestSchema,
@@ -14,6 +15,7 @@ import {
 } from "../student-assistant-view";
 import {
   checkoutCopy,
+  closeLoanAsLost,
   listLoans,
   renewLoan,
   returnCopy,
@@ -99,6 +101,22 @@ export async function registerCirculationRoutes(
       const params = loanIdParamSchema.parse(req.params);
       const body = renewLoanRequestSchema.parse(req.body);
       const result = await renewLoan(deps.db, auth, params.id, body);
+      return reply.code(200).send(result);
+    },
+  );
+
+  app.post(
+    "/api/v1/circulation/loans/:id/lost",
+    {
+      preHandler: [
+        deps.guards.requireAuth,
+        deps.guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const params = loanIdParamSchema.parse(req.params);
+      const body = closeLoanAsLostRequestSchema.parse(req.body);
+      const result = await closeLoanAsLost(deps.db, req.auth!, params.id, body);
       return reply.code(200).send(result);
     },
   );

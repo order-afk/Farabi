@@ -305,6 +305,7 @@ describe("reports-schemas", () => {
       "LABELS_PDF_GENERATED",
       "LOAN_CHECKOUT",
       "LOAN_RETURN",
+      "LOAN_LOST",
       "LOAN_RENEWED",
       "RESERVATION_CREATED",
       "RESERVATION_READY",

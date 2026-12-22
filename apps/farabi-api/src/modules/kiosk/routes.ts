@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   kioskSearchQuerySchema,
   parseBarcode,
@@ -26,6 +26,17 @@ import {
   parseUuidParam,
   searchMatches,
 } from "../inventory-helpers";
+
+/** PostgreSQL text cannot hold a NUL byte: a query that contains one ends in an error. */
+async function rejectNulBytes(req: FastifyRequest): Promise<void> {
+  if (req.url.includes("%00")) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "Adres geçersiz karakter içeriyor.",
+    );
+  }
+}
 
 interface RegisterKioskRoutesDeps {
   db: FarabiDatabase;
@@ -82,6 +93,7 @@ export async function registerKioskRoutes(
   app.get<{ Params: { schoolCode: string } }>(
     "/api/v1/kiosk/:schoolCode/overview",
     {
+      preValidation: rejectNulBytes,
       config: {
         rateLimit: {
           max: 120,
@@ -156,6 +168,7 @@ export async function registerKioskRoutes(
   app.get<{ Params: { schoolCode: string } }>(
     "/api/v1/kiosk/:schoolCode/search",
     {
+      preValidation: rejectNulBytes,
       config: {
         rateLimit: {
           max: 180,
@@ -316,6 +329,7 @@ export async function registerKioskRoutes(
   }>(
     "/api/v1/kiosk/:schoolCode/materials/:materialId/cover",
     {
+      preValidation: rejectNulBytes,
       config: {
         rateLimit: {
           // One search shows up to 48 covers.

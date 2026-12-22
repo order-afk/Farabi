@@ -1,6 +1,7 @@
 import {
   cancelReservationResponseSchema,
   checkoutResponseSchema,
+  closeLoanAsLostResponseSchema,
   createReservationResponseSchema,
   paginatedLoansResponseSchema,
   paginatedReservationsResponseSchema,
@@ -9,6 +10,8 @@ import {
   type CancelReservationResponse,
   type CheckoutRequestInput,
   type CheckoutResponse,
+  type CloseLoanAsLostRequestInput,
+  type CloseLoanAsLostResponse,
   type CreateReservationInput,
   type CreateReservationResponse,
   type LoanListStatus,
@@ -61,6 +64,21 @@ export function renewLoan(
     {
       method: "POST",
       body: JSON.stringify(payload ?? {}),
+    },
+  );
+}
+
+export function closeLoanAsLost(
+  loanId: string,
+  payload: CloseLoanAsLostRequestInput,
+): Promise<CloseLoanAsLostResponse> {
+  return requestJson(
+    `/api/v1/circulation/loans/${encodeURIComponent(loanId)}/lost`,
+    closeLoanAsLostResponseSchema,
+    "Ödünç kaydı kapatılamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
     },
   );
 }

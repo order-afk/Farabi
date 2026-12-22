@@ -235,6 +235,26 @@ BEGIN
   END IF;
 END $$;
 
+-- 4f. A loan marked lost but still open must fail with 23514 (check_violation)
+DO $$
+DECLARE
+  v_loan_id uuid;
+  v_caught boolean := false;
+BEGIN
+  SELECT id INTO STRICT v_loan_id FROM loans WHERE returned_at IS NULL LIMIT 1;
+
+  BEGIN
+    UPDATE loans SET lost_at = now() WHERE id = v_loan_id;
+  EXCEPTION
+    WHEN SQLSTATE '23514' THEN
+      v_caught := true;
+  END;
+
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'Lost-loan invariant failed: an open loan with lost_at did not raise 23514';
+  END IF;
+END $$;
+
 ROLLBACK;
 SQL
 echo "  -> All DB security & domain invariants verified."

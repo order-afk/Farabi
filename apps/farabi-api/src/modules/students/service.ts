@@ -40,6 +40,7 @@ import {
   users,
   type FarabiDatabase,
 } from "../../db/index";
+import { transactionWithDeadlockRetry } from "../../db/transaction";
 import { AppError } from "../../errors";
 import { generateTemporaryPassword, hashPassword } from "../auth/crypto";
 import { cancelStudentReservationsInTx } from "../circulation/service";
@@ -526,7 +527,7 @@ export async function updateStudent(
   input: UpdateStudentInput,
 ): Promise<StudentDetailDto> {
   try {
-    return await db.transaction(async (tx) => {
+    return await transactionWithDeadlockRetry(db, async (tx) => {
       const [existing] = await tx
         .select({
           id: students.id,
