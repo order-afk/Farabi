@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The loans list no longer shows every open loan instead of the search result when the first, slower answer arrives late.
 - The public kiosk answers `400` instead of `500` when its URL contains a NUL byte (`%00`).
 - When PostgreSQL ends a checkout, return, renewal, reservation, copy change, MEB import or student update to resolve a deadlock, the API repeats it up to twice instead of answering `500` at once.
 - Text on the login booklet and on the inactive step of the circulation desk now has WCAG AA contrast in all 24 theme combinations.

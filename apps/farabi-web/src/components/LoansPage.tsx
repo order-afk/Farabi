@@ -44,7 +44,12 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
+  const latestLoadRef = useRef(0);
+
   const loadLoans = useCallback(async () => {
+    // Answers can arrive out of order; only the newest request may change the list.
+    const load = ++latestLoadRef.current;
+    const isLatest = () => load === latestLoadRef.current;
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -54,12 +59,14 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
         status: statusFilter,
         q: appliedSearch || undefined,
       });
+      if (!isLatest()) return;
       setItems(response.items);
       setMeta(response.meta);
     } catch (err) {
+      if (!isLatest()) return;
       setErrorMessage(formatApiError(err, "Ödünç kayıtları yüklenemedi."));
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [appliedSearch, page, statusFilter]);
 

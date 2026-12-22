@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Locator, type Page } from "./fixtures";
 
 const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";
 const NOTE = "Öğrenci kitabı serviste unuttuğunu söyledi.";
@@ -11,7 +11,7 @@ async function login(page: Page, username: string) {
   await expect(page.getByTestId("login-submit")).toHaveCount(0);
 }
 
-/** Creates a title with one copy, lends it to SYN-0901 and shows its row on the loans page. */
+/** Creates a title with one copy, lends it to SYN-0901 and returns its row on the loans page. */
 async function lendNewCopy(page: Page, title: string, assetCode: string) {
   await page.getByTestId("nav-catalog").click();
   await page.getByTestId("new-material-button").click();
@@ -23,7 +23,7 @@ async function lendNewCopy(page: Page, title: string, assetCode: string) {
   await expect(page.getByTestId("copies-table")).toContainText(assetCode);
 
   await lend(page, assetCode);
-  await showLoan(page, assetCode);
+  return showLoan(page, assetCode);
 }
 
 async function lend(page: Page, assetCode: string) {
@@ -36,8 +36,8 @@ async function lend(page: Page, assetCode: string) {
   await expect(page.getByTestId("desk-feedback")).toContainText("Ödünç verildi");
 }
 
-async function closeAsLost(page: Page) {
-  await page.getByTestId("loan-lost-button").click();
+async function closeAsLost(page: Page, loanRow: Locator) {
+  await loanRow.getByTestId("loan-lost-button").click();
   await page.getByTestId("lost-loan-confirm").click();
   await expect(page.getByTestId("loans-feedback")).toContainText("kayıp olarak kapatıldı");
 }
@@ -55,7 +55,13 @@ async function showLoan(page: Page, assetCode: string) {
   await page.getByTestId("nav-loans").click();
   await page.getByTestId("loans-search").fill(assetCode);
   await page.getByTestId("loans-search-submit").click();
-  await expect(page.getByTestId("loans-table")).toContainText(assetCode);
+  // Until the answer arrives, other open loans are listed too: always work on this row.
+  const row = page
+    .getByTestId("loans-table")
+    .getByRole("row")
+    .filter({ hasText: assetCode });
+  await expect(row).toBeVisible();
+  return row;
 }
 
 test("librarian closes a loan as lost after confirming; the student sees it", async ({
@@ -65,11 +71,11 @@ test("librarian closes a loan as lost after confirming; the student sees it", as
   const title = `E2E Kayıp ${runId}`;
   const assetCode = `LOST-${runId}`;
   await login(page, "synthetic.librarian");
-  await lendNewCopy(page, title, assetCode);
+  const loanRow = await lendNewCopy(page, title, assetCode);
 
   const table = page.getByTestId("loans-table");
   const dialog = page.getByRole("dialog", { name: "Ödüncü Kayıp Olarak Kapat" });
-  const open = page.getByTestId("loan-lost-button");
+  const open = loanRow.getByTestId("loan-lost-button");
 
   // Changing one's mind changes nothing.
   await open.click();
@@ -78,7 +84,7 @@ test("librarian closes a loan as lost after confirming; the student sees it", as
   await expect(dialog).toContainText("SYN-0901");
   await dialog.getByRole("button", { name: "Vazgeç" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(table).toContainText("Aktif");
+  await expect(loanRow).toContainText("Aktif");
 
   // A refused note is explained inside the dialog and can be corrected.
   await open.click();
@@ -98,10 +104,9 @@ test("librarian closes a loan as lost after confirming; the student sees it", as
   await page.getByTestId("loans-filter-returned").click();
   await expect(table).not.toContainText(assetCode);
   await page.getByTestId("loans-filter-lost").click();
-  await expect(table).toContainText(assetCode);
-  await expect(table).toContainText("Kayıp:");
+  await expect(loanRow).toContainText("Kayıp:");
   await expect(open).toHaveCount(0);
-  await expect(page.getByTestId("loan-return-button")).toHaveCount(0);
+  await expect(loanRow.getByTestId("loan-return-button")).toHaveCount(0);
 
   await page.getByTestId("logout-button").click();
   await login(page, "synthetic.student");
@@ -121,15 +126,15 @@ test("a loan that somebody else closed first is reported, not closed twice", asy
   const runId = String(Date.now()).slice(-6);
   const assetCode = `LOSB-${runId}`;
   await login(page, "synthetic.librarian");
-  await lendNewCopy(page, `E2E Kayıp Yarış ${runId}`, assetCode);
-  await page.getByTestId("loan-lost-button").click();
+  const loanRow = await lendNewCopy(page, `E2E Kayıp Yarış ${runId}`, assetCode);
+  await loanRow.getByTestId("loan-lost-button").click();
 
   // The book comes back at another desk while the dialog is open.
   const colleague = await page.context().browser()!.newContext();
   const other = await colleague.newPage();
   await login(other, "synthetic.librarian");
-  await showLoan(other, assetCode);
-  await other.getByTestId("loan-return-button").click();
+  const otherLoanRow = await showLoan(other, assetCode);
+  await otherLoanRow.getByTestId("loan-return-button").click();
   await expect(other.getByTestId("loans-feedback")).toContainText("iade alındı");
   await colleague.close();
 
@@ -149,8 +154,7 @@ test("a lost book that turns up is kept for the student waiting for it", async (
   const title = `E2E Bulunan ${runId}`;
   const assetCode = `FND-${runId}`;
   await login(page, "synthetic.librarian");
-  await lendNewCopy(page, title, assetCode);
-  await closeAsLost(page);
+  await closeAsLost(page, await lendNewCopy(page, title, assetCode));
   await page.getByTestId("logout-button").click();
 
   await login(page, "synthetic.student");
@@ -194,8 +198,10 @@ test("a found book that a colleague has already lent again is left alone", async
   const runId = String(Date.now()).slice(-6);
   const assetCode = `FNB-${runId}`;
   await login(page, "synthetic.librarian");
-  await lendNewCopy(page, `E2E Bulunan Yarış ${runId}`, assetCode);
-  await closeAsLost(page);
+  await closeAsLost(
+    page,
+    await lendNewCopy(page, `E2E Bulunan Yarış ${runId}`, assetCode),
+  );
   const row = await openCopy(page, assetCode);
   await expect(row).toContainText("Kayıp");
 
@@ -215,8 +221,46 @@ test("a found book that a colleague has already lent again is left alone", async
   await expect(row).toContainText("Ödünçte");
   await expect(page.getByTestId("copy-found-button")).toHaveCount(0);
 
-  await showLoan(other, assetCode);
-  await other.getByTestId("loan-return-button").click();
+  const otherLoanRow = await showLoan(other, assetCode);
+  await otherLoanRow.getByTestId("loan-return-button").click();
   await expect(other.getByTestId("loans-feedback")).toContainText("iade alındı");
   await colleague.close();
+});
+
+test("a slow answer to an earlier list does not replace the search result", async ({
+  page,
+}) => {
+  const runId = String(Date.now()).slice(-6);
+  const assetCode = `SLOW-${runId}`;
+  await login(page, "synthetic.librarian");
+  await lendNewCopy(page, `E2E Yavaş Liste ${runId}`, assetCode);
+  await page.getByTestId("nav-catalog").click();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const isFirstList = (url: string) =>
+    url.includes("/circulation/loans?") && !url.includes("q=");
+  await page.route(
+    (url) => isFirstList(url.href),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  await page.getByTestId("nav-loans").click();
+  await page.getByTestId("loans-search").fill(`YOK-${runId}`);
+  await page.getByTestId("loans-search-submit").click();
+  const empty = page.getByText("Seçili filtreye uygun ödünç kaydı bulunamadı.");
+  await expect(empty).toBeVisible();
+
+  const late = page.waitForResponse((res) => isFirstList(res.url()));
+  release();
+  await (await late).finished();
+  // Gives the page the time to show the late list, if it would.
+  await page.waitForTimeout(300);
+  await expect(empty).toBeVisible();
+
+  const loanRow = await showLoan(page, assetCode);
+  await loanRow.getByTestId("loan-return-button").click();
+  await expect(page.getByTestId("loans-feedback")).toContainText("iade alındı");
 });
