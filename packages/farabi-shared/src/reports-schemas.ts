@@ -536,3 +536,17 @@ export type MonthlyReadersReportDto = z.infer<
   typeof monthlyReadersReportDtoSchema
 >;
 
+/**
+ * The documented backup runs on weekdays at 17:00, so Friday's is normally 72 hours old when the
+ * next one starts. The rest is slack for the backup itself.
+ */
+export const BACKUP_STALE_AFTER_HOURS = 75;
+
+export const backupStatusResponseSchema = z.object({
+  status: z.enum(["fresh", "stale", "missing"]),
+  lastBackupAt: z.string().datetime().nullable(),
+  fileName: z.string().nullable(),
+  ageHours: z.number().int().min(0).nullable(),
+});
+
+export type BackupStatusResponse = z.infer<typeof backupStatusResponseSchema>;

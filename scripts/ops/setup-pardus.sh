@@ -118,61 +118,30 @@ if [[ "${WITH_TLS}" == "true" ]]; then
 fi
 compose_cmd+=(--env-file "${ENV_FILE}")
 
-echo "==> [3/5] FARABİ LAN konteynerleri derlenip başlatılıyor..."
-"${compose_cmd[@]}" up -d --build
+# Tries a command for up to a minute.
+wait_for() {
+  for _ in $(seq 1 30); do
+    if "$@" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
 
-echo "==> [4/5] PostgreSQL veritabanı sağlığı ve şema geçişleri kontrol ediliyor..."
-for _ in $(seq 1 30); do
-  if "${compose_cmd[@]}" exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 2
-done
-
-"${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 >/dev/null <<'EOF'
-CREATE TABLE IF NOT EXISTS schema_migrations (
-  filename TEXT PRIMARY KEY,
-  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-INSERT INTO schema_migrations (filename)
-SELECT '0000_init_farabi.sql'
-WHERE EXISTS (
-  SELECT 1 FROM information_schema.tables
-  WHERE table_schema = 'public' AND table_name = 'schools'
-)
-AND NOT EXISTS (SELECT 1 FROM schema_migrations)
-ON CONFLICT (filename) DO NOTHING;
-EOF
-
-shopt -s nullglob
-mapfile -t MIGRATIONS < <(LC_ALL=C printf '%s\n' "${REPO_ROOT}"/database/migrations/*.sql | sort)
-shopt -u nullglob
-if [[ ${#MIGRATIONS[@]} -eq 0 ]]; then
-  echo "HATA: database/migrations/*.sql altında geçiş dosyası bulunamadı." >&2
+# An installed version keeps running until the new images are built. The new API starts only after
+# the schema is up to date.
+echo "==> [3/5] FARABİ LAN konteynerleri derleniyor ve veritabanı başlatılıyor..."
+"${compose_cmd[@]}" build
+"${compose_cmd[@]}" up -d postgres
+if ! wait_for "${compose_cmd[@]}" exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"; then
+  echo "HATA: PostgreSQL bir dakika içinde hazır olmadı. Yeni sürüm başlatılmadı." >&2
   exit 1
 fi
 
-APPLIED_COUNT=0
-for migration in "${MIGRATIONS[@]}"; do
-  MIGRATION_NAME="$(basename "${migration}")"
-  ESCAPED_NAME="${MIGRATION_NAME//\'/\'\'}"
-  IS_APPLIED="$("${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -At -c \
-    "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE filename = '${ESCAPED_NAME}');")"
-  if [[ "${IS_APPLIED}" == "t" ]]; then
-    continue
-  fi
-  echo "  -> Uygulanıyor: ${MIGRATION_NAME}"
-  "${compose_cmd[@]}" exec -T postgres \
-    psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 < "${migration}" >/dev/null
-  "${compose_cmd[@]}" exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 -c \
-    "INSERT INTO schema_migrations (filename) VALUES ('${ESCAPED_NAME}') ON CONFLICT (filename) DO NOTHING;" >/dev/null
-  APPLIED_COUNT=$((APPLIED_COUNT + 1))
-done
-if [[ "${APPLIED_COUNT}" -gt 0 ]]; then
-  echo "  -> ${APPLIED_COUNT} yeni veritabanı geçişi başarıyla uygulandı."
-else
-  echo "  -> Tüm veritabanı geçişleri zaten uygulanmış."
-fi
+echo "==> [4/5] Veritabanı şema geçişleri uygulanıyor ve FARABİ başlatılıyor..."
+COMPOSE_FILE="${COMPOSE_FILE}" ENV_FILE="${ENV_FILE}" bash "${SCRIPT_DIR}/migrate-db.sh"
+"${compose_cmd[@]}" up -d
 
 if [[ "${WITH_DEMO_SEED}" == "true" ]]; then
   echo "  -> Sentetik örnek veriler (--with-demo-seed) yükleniyor..."
@@ -182,12 +151,11 @@ if [[ "${WITH_DEMO_SEED}" == "true" ]]; then
 fi
 
 echo "==> [5/5] Servislerin sağlık durumu bekleniyor..."
-for _ in $(seq 1 30); do
-  if "${compose_cmd[@]}" exec -T farabi-web wget -q -O /dev/null http://127.0.0.1/healthz >/dev/null 2>&1 && \
-     "${compose_cmd[@]}" exec -T farabi-web wget -q -O /dev/null http://127.0.0.1/health >/dev/null 2>&1; then
-    break
+for endpoint in healthz health; do
+  if ! wait_for "${compose_cmd[@]}" exec -T farabi-web wget -q -O /dev/null "http://127.0.0.1/${endpoint}"; then
+    echo "HATA: FARABİ bir dakika içinde hazır olmadı (/${endpoint}). Günlükler: docker compose logs farabi-api" >&2
+    exit 1
   fi
-  sleep 2
 done
 
 DISPLAY_LAN_IP="${LAN_IP:-127.0.0.1}"

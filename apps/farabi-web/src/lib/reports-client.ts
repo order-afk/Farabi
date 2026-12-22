@@ -1,11 +1,13 @@
 import {
   auditFeedResponseSchema,
+  backupStatusResponseSchema,
   clearanceReportResponseSchema,
   monthlyReadersReportDtoSchema,
   reportsOverviewResponseSchema,
   schoolLogoResponseSchema,
   schoolPolicyResponseSchema,
   type AuditFeedResponse,
+  type BackupStatusResponse,
   type ClearanceReportQuery,
   type ClearanceReportResponse,
   type MonthlyReadersReportDto,
@@ -134,6 +136,15 @@ export function fetchAuditFeed(limit = 20): Promise<AuditFeedResponse> {
     `/api/v1/ops/audit-logs${toQueryString({ limit })}`,
     auditFeedResponseSchema,
     "Denetim kayıtları yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export function fetchBackupStatus(): Promise<BackupStatusResponse> {
+  return requestJson(
+    "/api/v1/ops/backup/status",
+    backupStatusResponseSchema,
+    "Sunucu yedeği durumu yüklenemedi.",
     { method: "GET" },
   );
 }

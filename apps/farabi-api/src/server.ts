@@ -1,10 +1,20 @@
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
 import { createDbClient } from "./db/index";
+import { findPendingMigrations } from "./db/schema-version";
 
 async function startServer(): Promise<void> {
   const config = loadConfig();
   const { db, pool } = createDbClient(config.databaseUrl);
+
+  // Docker restarts the container until the migrations are in place.
+  const pendingMigrations = await findPendingMigrations(pool);
+  if (pendingMigrations.length > 0) {
+    throw new Error(
+      `The database schema is older than this version (missing: ${pendingMigrations.join(", ")}). Run scripts/ops/setup-pardus.sh.`,
+    );
+  }
+
   const app = await buildApp({ config, db, pool });
 
   let shuttingDown = false;

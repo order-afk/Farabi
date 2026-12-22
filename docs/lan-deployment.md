@@ -44,9 +44,9 @@ bash scripts/ops/setup-pardus.sh
 What this script does:
 1. Checks that `docker`, `docker compose`, and `openssl` are installed.
 2. Creates `.env.lan` (`chmod 600`) from `.env.lan.example` with cryptographically random `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET` if it does not already exist (never overwrites an existing `.env.lan`).
-3. Builds and starts `postgres`, `farabi-api`, and `farabi-web` with `docker-compose.lan.yml`.
-4. Applies SQL migrations from `database/migrations/` if the schema has not been initialized yet.
-5. Prints the school LAN URL (`http://<LAN_IP>:8080`).
+3. Builds the images with `docker-compose.lan.yml` and starts `postgres`.
+4. Applies the pending SQL migrations from `database/migrations/` in one transaction, then starts `farabi-api` and `farabi-web`.
+5. Waits until the services answer and prints the school LAN URL (`http://<LAN_IP>:8080`). If they do not answer, it stops with an error.
 
 > For pilot testing only, pass `--with-demo-seed` to load synthetic test accounts and books. Never use `--with-demo-seed` in a live school database.
 
@@ -65,6 +65,33 @@ The command runs inside the production container and asks, in Turkish, for:
 Then sign in at `http://<LAN_IP>:8080` with that username and password. Next, open **Birimler** and add the first library unit (e.g. `Ana Kütüphane`) before adding books.
 
 The command refuses to run if the database already contains any school administrator, including a deactivated one or the demo accounts from `--with-demo-seed`. If a prompt or check fails, nothing is saved and you can run it again.
+
+### Upgrading to a New Version
+
+Update the project folder and run the same command again:
+
+```bash
+bash scripts/ops/setup-pardus.sh
+```
+
+When the new version changes the database, the script:
+1. builds the new images while the old version keeps running,
+2. stops `farabi-api`, so nobody can borrow or return books for a moment,
+3. takes a backup named `farabi-db-…-yukseltme-oncesi.dump`, and does not go on without it,
+4. applies all new migrations in one transaction, then starts the new version.
+
+If a step up to and including the migrations fails, the database stays exactly as it was and the old version is started again.
+
+Do not upgrade with `docker compose up -d --build` alone: it does not migrate the database. The new API refuses to start on an older schema and logs `The database schema is older than this version`. Run the script above to fix it.
+
+#### "Okullar arası raf bağlantısı bulundu"
+
+One migration stops with this message when a copy is linked to another school's shelf, or a shelf to another school's unit. The application never creates such links, so they can only come from manual changes to the database. List them, correct each one, then run the setup script again:
+
+```sql
+SELECT c.id, c.asset_number FROM copies c JOIN shelf_locations s ON s.id = c.shelf_location_id WHERE s.school_id <> c.school_id;
+SELECT s.id, s.code FROM shelf_locations s JOIN library_units u ON u.id = s.library_unit_id WHERE u.school_id <> s.school_id;
+```
 
 ## 3. Firewall Configuration (LAN Access Only)
 
@@ -98,7 +125,7 @@ This allows the browser to store the `HttpOnly; SameSite=Lax` refresh cookie (`f
 
 ### Logs
 
-Logs hold no student names, school numbers, search text or card tokens. Docker keeps up to 5 files of 10 MB per container. Rotation applies to containers created after this setting was added, so run `docker compose -f docker-compose.lan.yml --env-file .env.lan up -d --build` once after upgrading. Recreating the containers also removes their old log files.
+Logs hold no student names, school numbers, search text or card tokens. Docker keeps up to 5 files of 10 MB per container. Rotation applies to containers created after this setting was added, so run `bash scripts/ops/setup-pardus.sh` once after upgrading. Recreating the containers also removes their old log files.
 
 ## 5. Automated Daily Backups (14-Day Rotation)
 
@@ -112,7 +139,7 @@ Backups are saved under `./backups/` (`chmod 700`) as:
 - `farabi-db-YYYY-MM-DD_HHMMSS.dump` (`chmod 600`, PostgreSQL custom format verified with `pg_restore --list`)
 - `farabi-db-YYYY-MM-DD_HHMMSS.dump.sha256` (integrity checksum)
 
-Files older than `BACKUP_RETENTION_DAYS` (default `14`) are automatically pruned.
+Files older than `BACKUP_RETENTION_DAYS` (default `14`) are automatically pruned, including the backups taken before an upgrade or a restore. Only this command and the scheduled one prune.
 
 To schedule weekday backups at 17:00, open `crontab -e` and add this single line:
 
@@ -121,6 +148,12 @@ To schedule weekday backups at 17:00, open `crontab -e` and add this single line
 ```
 
 Replace `/path/to/Farabi` with your project folder. Add the entry to the crontab of the user who runs FARABİ (a member of the `docker` group); `root` is not needed. The log is written to `backups/farabi-backup.log` inside the project. Check it after the first scheduled run: a successful backup logs `Yedekleme tamamlandı`.
+
+### Checking That Backups Still Run
+
+School administrators see the date and age of the last backup at the top of **Ayarlar & Yedek**. When there is no recorded backup, or the last one is more than 75 hours old, a `!` also appears next to that menu item on every page. The limit allows for the weekend between Friday's and Monday's backup, so one missed weekday shows up after about three days, and holidays longer than a weekend trigger it too.
+
+The record is written after the backup file has been verified. It does not notice when backup files are deleted or the disk fails later, so keep the weekly USB copy.
 
 ### Off-Site USB Backup Copy
 
@@ -140,10 +173,16 @@ bash scripts/ops/restore-db.sh backups/farabi-db-YYYY-MM-DD_HHMMSS.dump
 
 The script:
 1. Verifies the matching `.sha256` checksum if present.
-2. Prompts for explicit Turkish confirmation (`EVET`) before overwriting data.
-3. Terminates active client connections cleanly.
-4. Runs `pg_restore --clean --if-exists --no-owner --no-privileges`.
-5. Confirms database readiness with `pg_isready`.
+2. Prompts for explicit Turkish confirmation (`EVET`).
+3. Loads the backup into a separate database and applies any migrations it is missing. FARABİ stays in use meanwhile.
+4. Stops `farabi-api` and takes a safety backup of the current database, named `farabi-db-…-geri-yukleme-oncesi.dump`.
+5. Swaps the two databases in one step, deletes the old one and starts `farabi-api` again.
+
+If anything fails before the swap, including the safety backup, the current database stays as it was. To undo a restore, restore the safety backup.
+
+During the restore the disk must hold the current database, the restored one and the safety backup. Take a new backup afterwards: the restored database only knows about backups older than itself, so **Ayarlar & Yedek** may show a warning until then.
+
+If the current database is too damaged to be backed up, add `--guvenlik-yedegi-alma`. The script then skips the safety backup and keeps the damaged database under the name it prints.
 
 For automated CI/smoke verification, pass `--yes` to skip the interactive prompt.
 

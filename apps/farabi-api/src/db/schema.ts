@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -251,9 +252,7 @@ export const shelfLocations = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "cascade" }),
-    libraryUnitId: uuid("library_unit_id")
-      .notNull()
-      .references(() => libraryUnits.id, { onDelete: "cascade" }),
+    libraryUnitId: uuid("library_unit_id").notNull(),
     code: varchar("code", { length: 24 }).notNull(),
     label: varchar("label", { length: 120 }),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -266,6 +265,12 @@ export const shelfLocations = pgTable(
       .defaultNow(),
   },
   (t) => [
+    unique("shelf_locations_school_id_id_unique").on(t.schoolId, t.id),
+    foreignKey({
+      columns: [t.schoolId, t.libraryUnitId],
+      foreignColumns: [libraryUnits.schoolId, libraryUnits.id],
+      name: "shelf_locations_school_unit_fk",
+    }).onDelete("cascade"),
     uniqueIndex("shelf_locations_school_unit_code_uidx").on(
       t.schoolId,
       t.libraryUnitId,
@@ -345,10 +350,7 @@ export const copies = pgTable(
       .references(() => schools.id, { onDelete: "restrict" }),
     schoolMaterialId: uuid("school_material_id").notNull(),
     unitId: uuid("unit_id").notNull(),
-    shelfLocationId: uuid("shelf_location_id").references(
-      () => shelfLocations.id,
-      { onDelete: "set null" },
-    ),
+    shelfLocationId: uuid("shelf_location_id"),
     assetNumber: text("asset_number").notNull(),
     loanStatus: copyLoanStatusEnum("loan_status").notNull().default("available"),
     condition: copyConditionEnum("condition").notNull().default("good"),
@@ -374,6 +376,13 @@ export const copies = pgTable(
       foreignColumns: [libraryUnits.schoolId, libraryUnits.id],
       name: "copies_school_unit_fk",
     }).onDelete("restrict"),
+    // Migration 0006 narrows this to ON DELETE SET NULL (shelf_location_id), which Drizzle cannot
+    // express. Without the column list PostgreSQL would also clear school_id.
+    foreignKey({
+      columns: [t.schoolId, t.shelfLocationId],
+      foreignColumns: [shelfLocations.schoolId, shelfLocations.id],
+      name: "copies_school_shelf_location_fk",
+    }).onDelete("set null"),
     check(
       "copies_asset_number_upper_chk",
       sql`${t.assetNumber} = upper(${t.assetNumber})`,
@@ -878,3 +887,12 @@ export const studentFollows = pgTable(
   ],
 );
 
+// backup_runs — finished pg_dump backups, written by scripts/ops/backup-db.sh. No school_id: one
+// backup holds the whole server. Rows are read by id, which stays in order when the clock is wrong.
+export const backupRuns = pgTable("backup_runs", {
+  id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+  fileName: text("file_name").notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

@@ -11,8 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - One-time `create-school-admin` ops command that creates the first school and its administrator inside the production `farabi-api` container (see `docs/lan-deployment.md`). It refuses to run once any school administrator exists.
 
+- School administrators see the date and age of the last server backup in "Ayarlar & Yedek". A `!` on that menu item warns when no backup is recorded or the last one is more than 75 hours old.
+
 ### Changed
 
+- Upgrades with `setup-pardus.sh` back up the database first, apply all new migrations in one transaction and only then start the new version. If a migration fails, nothing is changed and the old version is started again.
+- The API refuses to start on a database whose recorded migrations are older than itself.
+- `restore-db.sh` takes a safety backup first and replaces the current database only after the restored one has been loaded and migrated. Restoring an older backup no longer leaves newer tables behind.
 - **Breaking (API):** barcode lookup is now `POST /api/v1/barcode/lookup` with `{ "code": "…" }`. The old `GET ?code=` form is gone, so card tokens no longer appear in URLs.
 - Deactivating a student now does everything in one transaction: revokes the library card, closes the login and its sessions, cancels open reservations and passes any held copy to the next active student. Reactivating reopens the login, but the student needs a new card. A student record linked to a staff account cannot be deactivated (`409 STUDENT_LINKED_TO_STAFF`).
 - Returned titles skip inactive students in the reservation queue.
@@ -24,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- PostgreSQL itself now refuses to link a copy to another school's shelf, or a shelf to another school's unit.
 - **Breaking (API):** `student_assistant` may now call only checkout, return, barcode lookup and its own account endpoints; every other authenticated route returns `403`, including routes added later. Its responses leave out `donorNote`, copy notes, grade and section, and a return names neither the borrower nor the next student in the queue.
 - A logout the server does not confirm is no longer ignored. The user is warned, and the browser will not restore that session, even after a reload, until a retry succeeds or someone signs in.
 - The kiosk refuses to open while a previous session cannot be closed.
