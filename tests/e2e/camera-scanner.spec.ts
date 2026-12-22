@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const SYNTHETIC_LIBRARIAN_USERNAME = "synthetic.librarian";
 const SYNTHETIC_STUDENT_CARD_ALFA = "frb_card_synthetic_pilot_card_0001_alfa";

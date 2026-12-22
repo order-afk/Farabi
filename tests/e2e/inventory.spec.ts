@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const SYNTHETIC_LIBRARIAN_USERNAME = "synthetic.librarian";
 const SYNTHETIC_STUDENT_USERNAME = "synthetic.student";

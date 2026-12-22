@@ -85,12 +85,16 @@ echo "==> [3/6] Sentetik seed uygulanıyor..."
 echo "  -> Sentetik test verileri yüklendi."
 
 echo "==> [4/6] Nginx reverse-proxy, giriş (cookie), katalog ve Türkçe PDF etiket doğrulaması..."
-INDEX_STATUS="$(curl -sS -o "${TMP_DIR}/index.html" -w "%{http_code}" "${BASE_URL}/")"
+INDEX_STATUS="$(curl -sS -D "${TMP_DIR}/index_headers.txt" -o "${TMP_DIR}/index.html" -w "%{http_code}" "${BASE_URL}/")"
 if [[ "${INDEX_STATUS}" != "200" ]]; then
   echo "HATA: GET / HTTP ${INDEX_STATUS} döndü." >&2
   exit 1
 fi
 grep -qi "<html" "${TMP_DIR}/index.html"
+if ! grep -qi "^content-security-policy: default-src 'none'" "${TMP_DIR}/index_headers.txt"; then
+  echo "HATA: GET / yanıtında Content-Security-Policy başlığı bulunamadı." >&2
+  exit 1
+fi
 
 HEALTHZ_STATUS="$(curl -sS -o /dev/null -w "%{http_code}" "${BASE_URL}/healthz")"
 if [[ "${HEALTHZ_STATUS}" != "200" ]]; then

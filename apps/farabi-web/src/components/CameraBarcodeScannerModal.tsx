@@ -7,6 +7,7 @@ import {
   type BarcodeFrameDecoder,
   type CameraEngineMode,
 } from "../lib/camera-barcode-engine";
+import { ModalDialog } from "./ModalDialog";
 
 export interface CameraBarcodeScannerModalProps {
   open: boolean;
@@ -119,22 +120,6 @@ export default function CameraBarcodeScannerModal({
     cleanupHardware();
     onCloseRef.current();
   }, [cleanupHardware]);
-
-  // Escape key closes the modal cleanly
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        handleClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, handleClose]);
 
   // Stop camera immediately if the tab/app moves to background
   useEffect(() => {
@@ -321,145 +306,105 @@ export default function CameraBarcodeScannerModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: "rgba(0, 0, 0, 0.72)" }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="camera-scanner-title"
-      data-testid="camera-scanner-modal"
+    <ModalDialog
+      labelledBy="camera-scanner-title"
+      onClose={handleClose}
+      testId="camera-scanner-modal"
+      className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded border p-4 space-y-3"
     >
-      <div
-        className="w-full max-w-md rounded border p-4 space-y-3"
-        style={{
-          backgroundColor: "var(--surface-card)",
-          borderColor: "var(--border-default)",
-          color: "var(--text-primary)",
-        }}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 id="camera-scanner-title" className="text-base font-bold">
-              {title}
-            </h2>
-            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-              {hint}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            data-testid="camera-scanner-close"
-            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
-          >
-            Kapat
-          </button>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 id="camera-scanner-title" className="text-base font-bold">
+            {title}
+          </h2>
+          <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+            {hint}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={handleClose}
+          data-testid="camera-scanner-close"
+          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+          style={{
+            backgroundColor: "var(--surface-subtle)",
+            borderColor: "var(--border-default)",
+            color: "var(--text-primary)",
+          }}
+        >
+          Kapat
+        </button>
+      </div>
 
-        {status === "error" && errorState ? (
+      {status === "error" && errorState ? (
+        <div
+          role="alert"
+          data-testid="camera-scanner-error"
+          className="rounded border p-3.5 space-y-2 text-sm"
+          style={{
+            backgroundColor: "var(--alert-bg)",
+            borderColor: "var(--alert-border)",
+            color: "var(--alert-fg)",
+          }}
+        >
+          <p className="font-bold">{errorState.title}</p>
+          <p className="text-xs leading-relaxed">{errorState.message}</p>
+        </div>
+      ) : (
+        <div
+          className="relative w-full overflow-hidden rounded border"
+          style={{
+            backgroundColor: "#111827",
+            borderColor: "var(--border-default)",
+            aspectRatio: "4 / 3",
+          }}
+        >
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            autoPlay
+            data-testid="camera-scanner-video"
+            className="w-full h-full object-cover"
+          />
+          {/* Static aiming frame — zero animations or blur filters for legacy PCs */}
           <div
-            role="alert"
-            data-testid="camera-scanner-error"
-            className="rounded border p-3.5 space-y-2 text-sm"
-            style={{
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
-            }}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
           >
-            <p className="font-bold">{errorState.title}</p>
-            <p className="text-xs leading-relaxed">{errorState.message}</p>
-          </div>
-        ) : (
-          <div
-            className="relative w-full overflow-hidden rounded border"
-            style={{
-              backgroundColor: "#111827",
-              borderColor: "var(--border-default)",
-              aspectRatio: "4 / 3",
-            }}
-          >
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              autoPlay
-              data-testid="camera-scanner-video"
-              className="w-full h-full object-cover"
-            />
-            {/* Static aiming frame — zero animations or blur filters for legacy PCs */}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
+              className="w-full h-24 rounded border-2"
+              style={{
+                borderColor: "#22c55e",
+                boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.28)",
+              }}
+            />
+          </div>
+          {status === "starting" && (
+            <div
+              className="absolute inset-x-0 bottom-2 text-center text-xs font-semibold px-2"
+              style={{ color: "#ffffff" }}
             >
-              <div
-                className="w-full h-24 rounded border-2"
-                style={{
-                  borderColor: "#22c55e",
-                  boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.28)",
-                }}
-              />
+              Kamera başlatılıyor...
             </div>
-            {status === "starting" && (
-              <div
-                className="absolute inset-x-0 bottom-2 text-center text-xs font-semibold px-2"
-                style={{ color: "#ffffff" }}
-              >
-                Kamera başlatılıyor...
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
+      )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            {status === "scanning" && engineMode
-              ? engineMode === "native"
-                ? "Tarama aktif (Yerleşik motor)"
-                : "Tarama aktif (Çevrimdışı ZXing)"
-              : "100% çevrimdışı tarama"}
-          </div>
-          <div className="flex items-center gap-2">
-            {videoDevices.length > 1 && status !== "error" && (
-              <button
-                type="button"
-                onClick={handleSwitchCamera}
-                data-testid="camera-scanner-switch"
-                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: "var(--surface-subtle)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Kamerayı Değiştir
-              </button>
-            )}
-            {status === "error" &&
-              errorState?.kind !== "insecure" &&
-              errorState?.kind !== "unsupported" && (
-                <button
-                  type="button"
-                  onClick={handleRetry}
-                  data-testid="camera-scanner-retry"
-                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--brand-bg)",
-                    borderColor: "var(--brand-bg)",
-                    color: "var(--brand-fg)",
-                  }}
-                >
-                  Tekrar Dene
-                </button>
-              )}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          {status === "scanning" && engineMode
+            ? engineMode === "native"
+              ? "Tarama aktif (Yerleşik motor)"
+              : "Tarama aktif (Çevrimdışı ZXing)"
+            : "100% çevrimdışı tarama"}
+        </div>
+        <div className="flex items-center gap-2">
+          {videoDevices.length > 1 && status !== "error" && (
             <button
               type="button"
-              onClick={handleClose}
+              onClick={handleSwitchCamera}
+              data-testid="camera-scanner-switch"
               className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
               style={{
                 backgroundColor: "var(--surface-subtle)",
@@ -467,11 +412,40 @@ export default function CameraBarcodeScannerModal({
                 color: "var(--text-primary)",
               }}
             >
-              Vazgeç
+              Kamerayı Değiştir
             </button>
-          </div>
+          )}
+          {status === "error" &&
+            errorState?.kind !== "insecure" &&
+            errorState?.kind !== "unsupported" && (
+              <button
+                type="button"
+                onClick={handleRetry}
+                data-testid="camera-scanner-retry"
+                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: "var(--brand-bg)",
+                  borderColor: "var(--brand-bg)",
+                  color: "var(--brand-fg)",
+                }}
+              >
+                Tekrar Dene
+              </button>
+            )}
+          <button
+            type="button"
+            onClick={handleClose}
+            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--surface-subtle)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }}
+          >
+            Vazgeç
+          </button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

@@ -37,6 +37,7 @@ import {
   UserIcon,
   type IconProps,
 } from "./Icons";
+import { ModalDialog } from "./ModalDialog";
 import { ThemeToggle } from "./ThemeToggle";
 import { PasswordChangeForm } from "./PasswordChangeForm";
 import { StudentSummaryStrip } from "./StudentSummaryStrip";
@@ -265,6 +266,7 @@ export function AppShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountMenuButtonRef = useRef<HTMLButtonElement>(null);
 
   // Self-service change password modal state
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -290,31 +292,16 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    if (!showChangePassword) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !changingPassword) {
-        closeChangePasswordModal();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showChangePassword, changingPassword, closeChangePasswordModal]);
-
-  useEffect(() => {
-    if (!mobileNavOpen && !accountMenuOpen) {
+    if (!accountMenuOpen) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMobileNavOpen(false);
         setAccountMenuOpen(false);
       }
     };
     const onPointerDown = (event: MouseEvent) => {
       if (
-        accountMenuOpen &&
         accountMenuRef.current &&
         !accountMenuRef.current.contains(event.target as Node)
       ) {
@@ -327,7 +314,7 @@ export function AppShell({
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mousedown", onPointerDown);
     };
-  }, [mobileNavOpen, accountMenuOpen]);
+  }, [accountMenuOpen]);
 
   const handleLogoutClick = async () => {
     setAccountMenuOpen(false);
@@ -659,42 +646,34 @@ export function AppShell({
 
       {/* Mobile staff drawer (solid surface, zero blur, zero keyframes) */}
       {!isDesktop && isLibrarianMode && mobileNavOpen && (
-        <div
-          className="fixed inset-0 z-50 flex"
-          style={{ backgroundColor: "rgba(19, 21, 26, 0.55)" }}
-          onClick={() => setMobileNavOpen(false)}
+        <ModalDialog
+          label="Gezinme Menüsü"
+          onClose={() => setMobileNavOpen(false)}
+          closeOnBackdropClick
+          testId="mobile-nav-drawer"
+          backdropClassName=""
+          className="w-64 max-w-[85vw] h-full border-r flex flex-col"
+          style={{ backgroundColor: "var(--farabi-surface-subtle)" }}
         >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="Gezinme Menüsü"
-            className="w-64 max-w-[85vw] h-full border-r flex flex-col"
-            style={{
-              backgroundColor: "var(--farabi-surface-subtle)",
-              borderColor: "var(--farabi-border-strong)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-end px-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Menüyü kapat"
-                className="rounded border p-1.5 cursor-pointer"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
-              >
-                <CloseIcon width={16} height={16} />
-              </button>
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
-              {renderSidebarNav()}
-            </div>
-          </aside>
-        </div>
+          <div className="flex justify-end px-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Menüyü kapat"
+              className="rounded border p-1.5 cursor-pointer"
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              <CloseIcon width={16} height={16} />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            {renderSidebarNav()}
+          </div>
+        </ModalDialog>
       )}
 
       {/* Main workspace column */}
@@ -829,6 +808,7 @@ export function AppShell({
 
               <div className="relative shrink-0" ref={accountMenuRef}>
                 <button
+                  ref={accountMenuButtonRef}
                   type="button"
                   onClick={() => setAccountMenuOpen((open) => !open)}
                   aria-haspopup="menu"
@@ -1025,51 +1005,41 @@ export function AppShell({
 
       {/* Self-service change password modal */}
       {showChangePassword && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
+        <ModalDialog
+          labelledBy="change-password-modal-title"
+          onClose={closeChangePasswordModal}
+          busy={changingPassword}
+          returnFocusRef={accountMenuButtonRef}
+          testId="change-password-modal"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="change-password-modal-title"
-            data-testid="change-password-modal"
-            className="w-full max-w-md rounded-lg border p-5 space-y-4"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h2
-                id="change-password-modal-title"
-                className="text-base font-bold"
-              >
-                Parola Değiştir
-              </h2>
-              <button
-                type="button"
-                onClick={closeChangePasswordModal}
-                disabled={changingPassword}
-                data-testid="change-password-modal-close"
-                className="rounded border px-2.5 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                style={{
-                  backgroundColor: "var(--farabi-surface-subtle)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
-              >
-                Kapat
-              </button>
-            </div>
-
-            <PasswordChangeForm
-              onBusyChange={setChangingPassword}
-              onCancel={closeChangePasswordModal}
-            />
+          <div className="flex items-start justify-between gap-3">
+            <h2
+              id="change-password-modal-title"
+              className="text-base font-bold"
+            >
+              Parola Değiştir
+            </h2>
+            <button
+              type="button"
+              onClick={closeChangePasswordModal}
+              disabled={changingPassword}
+              data-testid="change-password-modal-close"
+              className="rounded border px-2.5 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              Kapat
+            </button>
           </div>
-        </div>
+
+          <PasswordChangeForm
+            onBusyChange={setChangingPassword}
+            onCancel={closeChangePasswordModal}
+          />
+        </ModalDialog>
       )}
     </div>
   );

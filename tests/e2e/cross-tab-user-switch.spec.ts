@@ -3,7 +3,7 @@ import {
   test,
   type BrowserContext,
   type Page,
-} from "@playwright/test";
+} from "./fixtures";
 
 const SYNTHETIC_DEV_PASSWORD =
   process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";

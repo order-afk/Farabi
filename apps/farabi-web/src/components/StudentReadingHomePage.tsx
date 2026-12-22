@@ -26,6 +26,7 @@ import {
   StarIcon,
   TargetIcon,
 } from "./Icons";
+import { ModalDialog } from "./ModalDialog";
 import StudentSocialPanel from "./StudentSocialPanel";
 
 interface StudentReadingHomePageProps {
@@ -776,310 +777,308 @@ export default function StudentReadingHomePage({
 
       {/* Progress Update Modal */}
       {progressEntry && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
+        <ModalDialog
+          label="İlerleme Güncelle"
+          onClose={() => setProgressEntry(null)}
+          busy={savingProgress}
+          testId="progress-update-modal"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="İlerleme Güncelle"
-            data-testid="progress-update-modal"
-            className="w-full max-w-md rounded-lg border p-5 space-y-4"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-base font-bold">İlerleme Güncelle</h3>
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--farabi-text-muted)" }}
-                >
-                  {progressEntry.title}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setProgressEntry(null)}
-                aria-label="Kapat"
-                className="rounded border p-1 cursor-pointer"
-                style={{
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold">İlerleme Güncelle</h3>
+              <p
+                className="text-xs truncate"
+                style={{ color: "var(--farabi-text-muted)" }}
               >
-                <CloseIcon width={16} height={16} />
-              </button>
+                {progressEntry.title}
+              </p>
             </div>
-
-            <form
-              onSubmit={(e) => void handleSaveProgress(e)}
-              className="space-y-3"
+            <button
+              type="button"
+              onClick={() => setProgressEntry(null)}
+              aria-label="Kapat"
+              className="rounded border p-1 cursor-pointer"
+              style={{
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
             >
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Mevcut Sayfa
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={20000}
-                    required
-                    value={progressPageInput}
-                    onChange={(e) => setProgressPageInput(e.target.value)}
-                    data-testid="progress-current-page-input"
-                    className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Toplam Sayfa
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20000}
-                    value={progressTotalInput}
-                    onChange={(e) => setProgressTotalInput(e.target.value)}
-                    placeholder="İsteğe bağlı"
-                    data-testid="progress-total-pages-input"
-                    className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
-                  />
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={markAsRead}
-                  onChange={(e) => setMarkAsRead(e.target.checked)}
-                  data-testid="progress-mark-read-checkbox"
-                />
-                <span>Bitirdim olarak işaretle</span>
-              </label>
-
-              {markAsRead && (
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold">Puanın (İsteğe bağlı)</p>
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setProgressRating(star)}
-                        data-testid={`progress-star-${star}`}
-                        aria-label={`${star} yıldız`}
-                        className="p-1 cursor-pointer"
-                        style={{
-                          color:
-                            progressRating !== null && star <= progressRating
-                              ? "var(--farabi-gold)"
-                              : "var(--farabi-text-muted)",
-                        }}
-                      >
-                        <StarIcon
-                          width={22}
-                          height={22}
-                          filled={
-                            progressRating !== null && star <= progressRating
-                          }
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setProgressEntry(null)}
-                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  style={{
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                >
-                  Vazgeç
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProgress}
-                  data-testid="progress-save-btn"
-                  className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
-                >
-                  {savingProgress ? "Kaydediliyor..." : "Kaydet"}
-                </button>
-              </div>
-            </form>
+              <CloseIcon width={16} height={16} />
+            </button>
           </div>
-        </div>
-      )}
 
-      {/* Journal Note Modal */}
-      {journalEntry && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Günlük Notu Ekle"
-            data-testid="journal-note-modal"
-            className="w-full max-w-md rounded-lg border p-5 space-y-4"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
+          <form
+            onSubmit={(e) => void handleSaveProgress(e)}
+            className="space-y-3"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-base font-bold">Günlük Notu Ekle</h3>
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--farabi-text-muted)" }}
-                >
-                  {journalEntry.title} · Yalnızca sana özel
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setJournalEntry(null)}
-                aria-label="Kapat"
-                className="rounded border p-1 cursor-pointer"
-                style={{
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
-              >
-                <CloseIcon width={16} height={16} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleSaveJournal(e)}
-              className="space-y-3"
-            >
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Tür
-                  </label>
-                  <select
-                    value={journalType}
-                    onChange={(e) =>
-                      setJournalType(e.target.value as ReadingJournalType)
-                    }
-                    data-testid="journal-type-select"
-                    className="w-full rounded border px-2.5 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
-                  >
-                    <option value="note">Not</option>
-                    <option value="quote">Alıntı</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Sayfa No
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20000}
-                    value={journalPageInput}
-                    onChange={(e) => setJournalPageInput(e.target.value)}
-                    placeholder="İsteğe bağlı"
-                    data-testid="journal-page-input"
-                    className="w-full rounded border px-2.5 py-1.5 text-sm tabular-nums"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
-                  />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Not / Alıntı *
+                <label
+                  htmlFor="progress-current-page-input"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Mevcut Sayfa
                 </label>
-                <textarea
+                <input
+                  type="number"
+                  min={0}
+                  max={20000}
                   required
-                  rows={4}
-                  maxLength={1500}
-                  value={journalContent}
-                  onChange={(e) => setJournalContent(e.target.value)}
-                  placeholder="Düşüncelerini veya sevdiğin bir alıntıyı yaz..."
-                  data-testid="journal-content-input"
-                  className="w-full rounded border px-3 py-2 text-sm"
+                  value={progressPageInput}
+                  onChange={(e) => setProgressPageInput(e.target.value)}
+                  id="progress-current-page-input"
+                  data-testid="progress-current-page-input"
+                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
                   style={{
                     backgroundColor: "var(--farabi-bg)",
                     borderColor: "var(--farabi-border)",
                     color: "var(--farabi-text)",
                   }}
                 />
-                <p
-                  className="text-[11px] mt-1"
-                  style={{ color: "var(--farabi-text-muted)" }}
-                >
-                  Bu notlar gizlidir; kütüphaneci dahil başka hiç kimse göremez.
-                </p>
               </div>
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setJournalEntry(null)}
-                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              <div>
+                <label
+                  htmlFor="progress-total-pages-input"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Toplam Sayfa
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20000}
+                  value={progressTotalInput}
+                  onChange={(e) => setProgressTotalInput(e.target.value)}
+                  placeholder="İsteğe bağlı"
+                  id="progress-total-pages-input"
+                  data-testid="progress-total-pages-input"
+                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
                   style={{
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={markAsRead}
+                onChange={(e) => setMarkAsRead(e.target.checked)}
+                data-testid="progress-mark-read-checkbox"
+              />
+              <span>Bitirdim olarak işaretle</span>
+            </label>
+
+            {markAsRead && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold">Puanın (İsteğe bağlı)</p>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setProgressRating(star)}
+                      data-testid={`progress-star-${star}`}
+                      aria-label={`${star} yıldız`}
+                      className="p-1 cursor-pointer"
+                      style={{
+                        color:
+                          progressRating !== null && star <= progressRating
+                            ? "var(--farabi-gold)"
+                            : "var(--farabi-text-muted)",
+                      }}
+                    >
+                      <StarIcon
+                        width={22}
+                        height={22}
+                        filled={
+                          progressRating !== null && star <= progressRating
+                        }
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setProgressEntry(null)}
+                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                style={{
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                Vazgeç
+              </button>
+              <button
+                type="submit"
+                disabled={savingProgress}
+                data-testid="progress-save-btn"
+                className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--farabi-primary)",
+                  color: "var(--farabi-on-primary)",
+                }}
+              >
+                {savingProgress ? "Kaydediliyor..." : "Kaydet"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Journal Note Modal */}
+      {journalEntry && (
+        <ModalDialog
+          label="Günlük Notu Ekle"
+          onClose={() => setJournalEntry(null)}
+          busy={savingJournal}
+          testId="journal-note-modal"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold">Günlük Notu Ekle</h3>
+              <p
+                className="text-xs truncate"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                {journalEntry.title} · Yalnızca sana özel
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setJournalEntry(null)}
+              aria-label="Kapat"
+              className="rounded border p-1 cursor-pointer"
+              style={{
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              <CloseIcon width={16} height={16} />
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => void handleSaveJournal(e)}
+            className="space-y-3"
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="journal-type-select"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Tür
+                </label>
+                <select
+                  value={journalType}
+                  onChange={(e) =>
+                    setJournalType(e.target.value as ReadingJournalType)
+                  }
+                  id="journal-type-select"
+                  data-testid="journal-type-select"
+                  className="w-full rounded border px-2.5 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--farabi-bg)",
                     borderColor: "var(--farabi-border)",
                     color: "var(--farabi-text)",
                   }}
                 >
-                  Vazgeç
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingJournal}
-                  data-testid="journal-save-btn"
-                  className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
-                >
-                  {savingJournal ? "Kaydediliyor..." : "Kaydet"}
-                </button>
+                  <option value="note">Not</option>
+                  <option value="quote">Alıntı</option>
+                </select>
               </div>
-            </form>
-          </div>
-        </div>
+              <div>
+                <label
+                  htmlFor="journal-page-input"
+                  className="block text-xs font-semibold mb-1"
+                >
+                  Sayfa No
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20000}
+                  value={journalPageInput}
+                  onChange={(e) => setJournalPageInput(e.target.value)}
+                  placeholder="İsteğe bağlı"
+                  id="journal-page-input"
+                  data-testid="journal-page-input"
+                  className="w-full rounded border px-2.5 py-1.5 text-sm tabular-nums"
+                  style={{
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="journal-content-input"
+                className="block text-xs font-semibold mb-1"
+              >
+                Not / Alıntı *
+              </label>
+              <textarea
+                required
+                rows={4}
+                maxLength={1500}
+                value={journalContent}
+                onChange={(e) => setJournalContent(e.target.value)}
+                placeholder="Düşüncelerini veya sevdiğin bir alıntıyı yaz..."
+                id="journal-content-input"
+                data-testid="journal-content-input"
+                className="w-full rounded border px-3 py-2 text-sm"
+                style={{
+                  backgroundColor: "var(--farabi-bg)",
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
+                }}
+              />
+              <p
+                className="text-[11px] mt-1"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                Bu notlar gizlidir; kütüphaneci dahil başka hiç kimse göremez.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setJournalEntry(null)}
+                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                style={{
+                  borderColor: "var(--farabi-border)",
+                  color: "var(--farabi-text)",
+                }}
+              >
+                Vazgeç
+              </button>
+              <button
+                type="submit"
+                disabled={savingJournal}
+                data-testid="journal-save-btn"
+                className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--farabi-primary)",
+                  color: "var(--farabi-on-primary)",
+                }}
+              >
+                {savingJournal ? "Kaydediliyor..." : "Kaydet"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
       )}
 
       {/* Add Personal Book Modal (with offline ISBN camera scan & catalog lookup) */}

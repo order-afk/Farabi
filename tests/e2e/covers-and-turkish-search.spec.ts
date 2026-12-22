@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "./fixtures";
 
 const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";
 const SCHOOL_CODE = "DZC-FARABI-AL";

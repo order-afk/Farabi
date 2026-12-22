@@ -36,3 +36,6 @@ The pilot library client PC runs an Intel Core 2 Duo E8400 with **2.96 GB usable
 - **Language & Formatting:** All end-user UI text, validation messages, and labels must be in **Turkish (`tr-TR`)** using `DD.MM.YYYY` date format.
 - **Theming:** Support Light and Dark mode with **WCAG AA** contrast ratios (high contrast for both CRT/TN legacy monitors and mobile screens).
 - **Semantics & Testability:** Every interactive control, input, and status badge must have semantic HTML, Turkish `aria-label` attributes where needed, and stable `data-testid` attributes for Playwright E2E tests.
+- **Dialogs:** Build every modal on `ModalDialog` (`apps/farabi-web/src/components/ModalDialog.tsx`); it owns focus, Tab, `Esc` and focus return. Pass `busy` while saving and `returnFocusRef` when the opener disappears (e.g. a menu item). Add new dialogs to `tests/e2e/modal-dialogs.spec.ts`.
+- **Contrast:** Never dim text with `opacity` or translucent colors; use the theme's text tokens. `tests/e2e/color-contrast.spec.ts` checks the login and desk screens with axe.
+- **Content-Security-Policy:** No inline `<script>`/`<style>`, no `eval`, no other hosts. The policy lives in `docker/nginx/security-headers.conf` and `vite preview` reads the same file.

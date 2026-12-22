@@ -25,6 +25,7 @@ import AddPersonalBookModal from "./AddPersonalBookModal";
 import EditPersonalBookModal from "./EditPersonalBookModal";
 import { BookCover } from "./BookCover";
 import { CloseIcon, JournalIcon, PlusIcon, StarIcon } from "./Icons";
+import { ModalDialog } from "./ModalDialog";
 
 export default function StudentLibraryPage() {
   const [activeShelf, setActiveShelf] =
@@ -77,6 +78,8 @@ export default function StudentLibraryPage() {
   }, []);
 
   useEffect(() => {
+    // Another shelf starts empty. A reload of the same shelf keeps its rows and the focus in them.
+    setEntries([]);
     void loadData(activeShelf);
   }, [activeShelf, loadData]);
 
@@ -369,7 +372,7 @@ export default function StudentLibraryPage() {
       </div>
 
       {/* Books List */}
-      {loading ? (
+      {loading && entries.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--farabi-text-muted)" }}>
           Raflar yükleniyor...
         </p>
@@ -552,174 +555,167 @@ export default function StudentLibraryPage() {
 
       {/* Private Journals Modal */}
       {journalTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
+        <ModalDialog
+          label="Okuma Günlüğüm"
+          onClose={() => setJournalTarget(null)}
+          busy={savingJournal}
+          testId="library-journals-modal"
+          className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border p-5 space-y-4"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Okuma Günlüğüm"
-            data-testid="library-journals-modal"
-            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border p-5 space-y-4"
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold">Okuma Günlüğüm</h3>
+              <p
+                className="text-xs truncate"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                {journalTarget.title} · Yalnızca sana özel
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setJournalTarget(null)}
+              aria-label="Kapat"
+              className="rounded border p-1 cursor-pointer"
+              style={{
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            >
+              <CloseIcon width={16} height={16} />
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => void handleAddJournal(e)}
+            className="space-y-2.5 rounded border p-3"
             style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
+              backgroundColor: "var(--farabi-surface-subtle)",
+              borderColor: "var(--farabi-border)",
             }}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-base font-bold">Okuma Günlüğüm</h3>
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--farabi-text-muted)" }}
-                >
-                  {journalTarget.title} · Yalnızca sana özel
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setJournalTarget(null)}
-                aria-label="Kapat"
-                className="rounded border p-1 cursor-pointer"
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newJournalType}
+                onChange={(e) =>
+                  setNewJournalType(e.target.value as ReadingJournalType)
+                }
+                aria-label="Tür"
+                className="rounded border px-2 py-1 text-xs"
                 style={{
+                  backgroundColor: "var(--farabi-surface)",
                   borderColor: "var(--farabi-border)",
                   color: "var(--farabi-text)",
                 }}
               >
-                <CloseIcon width={16} height={16} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleAddJournal(e)}
-              className="space-y-2.5 rounded border p-3"
-              style={{
-                backgroundColor: "var(--farabi-surface-subtle)",
-                borderColor: "var(--farabi-border)",
-              }}
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newJournalType}
-                  onChange={(e) =>
-                    setNewJournalType(e.target.value as ReadingJournalType)
-                  }
-                  className="rounded border px-2 py-1 text-xs"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                >
-                  <option value="note">Not</option>
-                  <option value="quote">Alıntı</option>
-                </select>
-                <input
-                  type="number"
-                  min={1}
-                  max={20000}
-                  value={newJournalPage}
-                  onChange={(e) => setNewJournalPage(e.target.value)}
-                  placeholder="Sayfa No"
-                  className="rounded border px-2 py-1 text-xs tabular-nums"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                />
-              </div>
-              <textarea
-                required
-                rows={3}
-                maxLength={1500}
-                value={newJournalContent}
-                onChange={(e) => setNewJournalContent(e.target.value)}
-                placeholder="Not veya alıntı ekle..."
-                className="w-full rounded border px-2.5 py-1.5 text-sm"
+                <option value="note">Not</option>
+                <option value="quote">Alıntı</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={20000}
+                value={newJournalPage}
+                onChange={(e) => setNewJournalPage(e.target.value)}
+                placeholder="Sayfa No"
+                aria-label="Sayfa No"
+                className="rounded border px-2 py-1 text-xs tabular-nums"
                 style={{
                   backgroundColor: "var(--farabi-surface)",
                   borderColor: "var(--farabi-border)",
                   color: "var(--farabi-text)",
                 }}
               />
-              <button
-                type="submit"
-                disabled={savingJournal}
-                className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
-              >
-                {savingJournal ? "Kaydediliyor..." : "Not Ekle"}
-              </button>
-            </form>
+            </div>
+            <textarea
+              required
+              rows={3}
+              maxLength={1500}
+              value={newJournalContent}
+              onChange={(e) => setNewJournalContent(e.target.value)}
+              placeholder="Not veya alıntı ekle..."
+              aria-label="Not veya alıntı"
+              className="w-full rounded border px-2.5 py-1.5 text-sm"
+              style={{
+                backgroundColor: "var(--farabi-surface)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text)",
+              }}
+            />
+            <button
+              type="submit"
+              disabled={savingJournal}
+              className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--farabi-primary)",
+                color: "var(--farabi-on-primary)",
+              }}
+            >
+              {savingJournal ? "Kaydediliyor..." : "Not Ekle"}
+            </button>
+          </form>
 
-            {loadingJournals ? (
-              <p
-                className="text-xs"
-                style={{ color: "var(--farabi-text-muted)" }}
-              >
-                Notlar yükleniyor...
-              </p>
-            ) : journals.length === 0 ? (
-              <p
-                className="text-xs"
-                style={{ color: "var(--farabi-text-muted)" }}
-              >
-                Bu kitap için henüz özel bir not veya alıntı eklemedin.
-              </p>
-            ) : (
-              <ul className="space-y-2.5">
-                {journals.map((j) => (
-                  <li
-                    key={j.id}
-                    className="rounded border p-3 space-y-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-bold">
-                        {READING_JOURNAL_TYPE_LABELS_TR[j.entryType]}
-                        {j.pageNumber ? ` · s. ${j.pageNumber}` : ""}
+          {loadingJournals ? (
+            <p
+              className="text-xs"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Notlar yükleniyor...
+            </p>
+          ) : journals.length === 0 ? (
+            <p
+              className="text-xs"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Bu kitap için henüz özel bir not veya alıntı eklemedin.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {journals.map((j) => (
+                <li
+                  key={j.id}
+                  className="rounded border p-3 space-y-1.5 text-sm"
+                  style={{
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold">
+                      {READING_JOURNAL_TYPE_LABELS_TR[j.entryType]}
+                      {j.pageNumber ? ` · s. ${j.pageNumber}` : ""}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="tabular-nums"
+                        style={{ color: "var(--farabi-text-muted)" }}
+                      >
+                        {formatDateTr(j.createdAt)}
                       </span>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="tabular-nums"
-                          style={{ color: "var(--farabi-text-muted)" }}
-                        >
-                          {formatDateTr(j.createdAt)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteJournal(j.id)}
-                          className="font-semibold cursor-pointer"
-                          style={{ color: "var(--farabi-danger-text)" }}
-                        >
-                          Sil
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteJournal(j.id)}
+                        className="font-semibold cursor-pointer"
+                        style={{ color: "var(--farabi-danger-text)" }}
+                      >
+                        Sil
+                      </button>
                     </div>
-                    <p
-                      className={
-                        j.entryType === "quote"
-                          ? "italic whitespace-pre-wrap break-words"
-                          : "whitespace-pre-wrap break-words"
-                      }
-                    >
-                      {j.entryType === "quote" ? `“${j.content}”` : j.content}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+                  </div>
+                  <p
+                    className={
+                      j.entryType === "quote"
+                        ? "italic whitespace-pre-wrap break-words"
+                        : "whitespace-pre-wrap break-words"
+                    }
+                  >
+                    {j.entryType === "quote" ? `“${j.content}”` : j.content}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ModalDialog>
       )}
 
       {/* Add Personal Book Modal (with offline ISBN camera scan & catalog lookup) */}

@@ -432,7 +432,7 @@ export function FarabiWelcomeBook() {
             <div className="flex items-center justify-between gap-2">
               <span
                 className="text-[10px] font-bold uppercase tracking-[0.2em]"
-                style={{ color: "rgba(255, 255, 255, 0.85)" }}
+                style={{ color: "var(--farabi-on-primary)" }}
               >
                 Tanıtım Kitapçığı
               </span>
@@ -463,7 +463,7 @@ export function FarabiWelcomeBook() {
                 </h2>
                 <p
                   className="text-xs sm:text-sm font-medium tracking-wide"
-                  style={{ color: "rgba(255, 255, 255, 0.9)" }}
+                  style={{ color: "var(--farabi-on-primary)" }}
                 >
                   Bilgiyle Geleceğe
                 </p>
@@ -477,14 +477,14 @@ export function FarabiWelcomeBook() {
 
               <p
                 className="text-xs leading-relaxed max-w-xs mx-auto"
-                style={{ color: "rgba(255, 255, 255, 0.88)" }}
+                style={{ color: "var(--farabi-on-primary)" }}
               >
                 Okul Kütüphanesi Yönetim ve Öğrenci Okuma Platformu
               </p>
 
               <p
                 className="font-editorial italic text-xs leading-relaxed pt-2 max-w-xs mx-auto"
-                style={{ color: "rgba(255, 255, 255, 0.82)" }}
+                style={{ color: "var(--farabi-on-primary)" }}
               >
                 “{dailyQuote.text}” — {dailyQuote.author}
               </p>
@@ -508,7 +508,7 @@ export function FarabiWelcomeBook() {
               </button>
               <span
                 className="text-[11px]"
-                style={{ color: "rgba(255, 255, 255, 0.78)" }}
+                style={{ color: "var(--farabi-on-primary)" }}
               >
                 4 bölüm · Farabi Anadolu Lisesi, Düzce
               </span>
@@ -650,7 +650,7 @@ export function FarabiWelcomeBook() {
                             : outgoingSpread.kicker}
                         </p>
                         <p
-                          className="font-editorial text-sm italic opacity-75"
+                          className="font-editorial text-sm italic"
                           style={{ color: "var(--farabi-text-muted)" }}
                         >
                           {turnDir === "next"

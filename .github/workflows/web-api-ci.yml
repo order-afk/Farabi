@@ -12,6 +12,8 @@ on:
       - "tsconfig.e2e.json"
       - "skills/**"
       - "scripts/**"
+      - "docker/**"
+      - "docker-compose.lan*.yml"
       - "eslint.config.mjs"
       - "tsconfig.base.json"
       - "package.json"

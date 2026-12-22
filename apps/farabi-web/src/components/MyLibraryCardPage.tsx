@@ -8,6 +8,7 @@ import { formatDateTr } from "../lib/date-format";
 import { getMyLibraryCard } from "../lib/students-client";
 import { Code128Barcode } from "./Code128Barcode";
 import { CardIcon, FarabiMarkIcon } from "./Icons";
+import { ModalDialog } from "./ModalDialog";
 import { SchoolLogoBadge } from "./SchoolLogoBadge";
 
 interface MyLibraryCardPageProps {
@@ -69,20 +70,6 @@ export default function MyLibraryCardPage({
   useEffect(() => {
     void loadCard(false);
   }, [loadCard]);
-
-  // Close full-viewport scan overlay with Escape key
-  useEffect(() => {
-    if (!scanFocusOpen) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setScanFocusOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [scanFocusOpen]);
 
   return (
     <section
@@ -315,12 +302,12 @@ export default function MyLibraryCardPage({
           </button>
 
           {scanFocusOpen && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Okutma Modu - Büyütülmüş Barkod"
-              data-testid="card-scan-focus-overlay"
-              className="barcode-light-lock fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-8"
+            <ModalDialog
+              label="Okutma Modu - Büyütülmüş Barkod"
+              onClose={() => setScanFocusOpen(false)}
+              testId="card-scan-focus-overlay"
+              backdropClassName=""
+              className="barcode-light-lock w-full h-full overflow-y-auto flex flex-col items-center justify-center-safe p-4 sm:p-8"
               style={{
                 backgroundColor: "#ffffff",
                 color: "#000000",
@@ -365,7 +352,7 @@ export default function MyLibraryCardPage({
                   Kapat
                 </button>
               </div>
-            </div>
+            </ModalDialog>
           )}
         </div>
       )}

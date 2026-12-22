@@ -114,9 +114,13 @@ TRUST_PROXY=true
 COOKIE_SECURE=false
 ```
 
-This allows the browser to store the `HttpOnly; SameSite=Lax` refresh cookie (`farabi_refresh_token`) over `http://<LAN_IP>:8080`. If you ever place an HTTPS reverse proxy (e.g., Caddy, Nginx TLS, or Cloudflare Tunnel) in front of FARABİ, change `COOKIE_SECURE=true` in `.env.lan` and recreate the `farabi-api` container.
+This allows the browser to store the `HttpOnly; SameSite=Lax` refresh cookie (`farabi_refresh_token`) over `http://<LAN_IP>:8080`. The built-in HTTPS profile (section 8) switches `COOKIE_SECURE=true` by itself. If you place another HTTPS reverse proxy (e.g., Caddy or Cloudflare Tunnel) in front of FARABİ, change it in `.env.lan` yourself and recreate the `farabi-api` container.
 
 `TRUST_PROXY=true` trusts only the bundled nginx container, which replaces any `X-Forwarded-For` header sent by the client. If you add another proxy in front of FARABİ, nginx sees that proxy as the only client, so the whole school shares one login rate limit. Restore the real address in nginx first with `set_real_ip_from <proxy IP>` and `real_ip_header X-Forwarded-For`.
+
+### Content-Security-Policy
+
+nginx sends the policy in `docker/nginx/security-headers.conf` with every page. It allows FARABİ's own files only, so scripts, fonts or images from other sites and inline scripts do not run. After changing it, run `bash scripts/ops/setup-pardus.sh` (with `--with-tls` if you use HTTPS) to rebuild the web image.
 
 ### Login Limits
 
@@ -196,13 +200,24 @@ bash scripts/ops/verify-lan-stack.sh
 
 ## 8. İsteğe Bağlı Yerel Ağ HTTPS/TLS Kurulumu (`--with-tls` — Kamera Barkod Okuma)
 
-Mobil cihazlar ve okul ağı (LAN) tarayıcıları, kamera erişimini (`getUserMedia`) güvenlik nedeniyle yalnızca **HTTPS** veya `localhost` üzerinde açar. Masaüstü bilgisayarlar `http://<LAN_IP>:8080` üzerinden çalışmaya devam ederken, kamera ile barkod okumak için isteğe bağlı yerel HTTPS profilini (`8443`) etkinleştirebilirsiniz:
+Mobil cihazlar ve okul ağı (LAN) tarayıcıları, kamera erişimini (`getUserMedia`) güvenlik nedeniyle yalnızca **HTTPS** veya `localhost` üzerinde açar. Kamera ile barkod okumak için isteğe bağlı yerel HTTPS profilini (`8443`) etkinleştirebilirsiniz:
 
 ```bash
 bash scripts/ops/setup-pardus.sh --with-tls
 ```
 
-Alternatif olarak yalnızca sertifikaları üretip/yenilemek için:
+Bundan sonraki güncellemelerde de betiği `--with-tls` ile çalıştırın; aksi hâlde HTTPS adresi kapanır.
+
+### HTTPS Açılınca Neler Değişir?
+
+- `.env.lan` içinde `COOKIE_SECURE=true` yapılır: tarayıcı oturum çerezini yalnızca HTTPS üzerinden saklar ve gönderir.
+- `http://<LAN_IP>:8080` adresini açan bilgisayarlar otomatik olarak `https://<LAN_IP>:8443` adresine yönlendirilir. **FARABİ kullanılan bütün bilgisayarlara aşağıdaki kök sertifikayı kurun**; kurulmayan bilgisayarda tarayıcı güvenlik uyarısı gösterir.
+- Kiosk bağlantıları (`/?kiosk=…`) ve basılı raf QR kodları HTTP üzerinden, sertifikasız çalışmaya devam eder. FARABİ'yi daha önce HTTPS ile açmış bir tarayıcıda ise kiosk da HTTPS ile açılır; böylece açık kalmış personel oturumu kioska geçerken kapatılabilir.
+- Sunucu bilgisayarındaki `http://127.0.0.1:8080` adresi yönlendirilmez.
+
+HTTPS'ten vazgeçmek için `.env.lan` içinde `COOKIE_SECURE=false` yapın ve `bash scripts/ops/setup-pardus.sh` komutunu `--with-tls` olmadan çalıştırın.
+
+Alternatif olarak yalnızca sertifikaları üretip/yenilemek için (`COOKIE_SECURE=true` ayarını da yapar; ardından yukarıdaki komutu çalıştırın):
 
 ```bash
 bash scripts/ops/setup-lan-tls.sh
