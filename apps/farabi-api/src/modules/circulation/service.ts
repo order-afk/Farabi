@@ -509,6 +509,92 @@ async function promoteNextWaitingOrReleaseCopyInTx(
 }
 
 /**
+ * Locks titles FOR UPDATE, in id order. Whoever puts copies of a title on the shelf must hold this
+ * lock before inserting them: an insert takes a weaker lock on the title, and raising that one later
+ * deadlocks when two requests do it at once.
+ */
+export async function lockSchoolMaterialsInTx(
+  tx: DbTransaction,
+  schoolId: string,
+  schoolMaterialIds: string[],
+) {
+  if (schoolMaterialIds.length === 0) {
+    return [];
+  }
+  return tx
+    .select({
+      id: schoolMaterials.id,
+      isLoanable: schoolMaterials.isLoanable,
+      deletedAt: schoolMaterials.deletedAt,
+    })
+    .from(schoolMaterials)
+    .where(
+      and(
+        eq(schoolMaterials.schoolId, schoolId),
+        inArray(schoolMaterials.id, schoolMaterialIds),
+      ),
+    )
+    .orderBy(asc(schoolMaterials.id))
+    .for("update");
+}
+
+/**
+ * Offers copies that have just become available (added, restored or imported) to the reservation
+ * queues of their titles, in the given order. Copies nobody waits for stay on the shelf.
+ * The caller must hold the locks of `lockSchoolMaterialsInTx` on the titles, and on any copy that
+ * other transactions can already see.
+ */
+export async function offerAvailableCopiesToQueueInTx(
+  tx: DbTransaction,
+  params: {
+    schoolId: string;
+    actorUserId: string;
+    lockedMaterials: Awaited<ReturnType<typeof lockSchoolMaterialsInTx>>;
+    copies: readonly (typeof copies.$inferSelect)[];
+    trigger: string;
+  },
+): Promise<void> {
+  const loanableMaterialIds = params.lockedMaterials
+    .filter((material) => material.isLoanable && material.deletedAt === null)
+    .map((material) => material.id);
+  if (loanableMaterialIds.length === 0 || params.copies.length === 0) {
+    return;
+  }
+
+  // No reservation can be added while the titles are locked, so an empty queue stays empty.
+  const queuedRows = await tx
+    .selectDistinct({ schoolMaterialId: reservations.schoolMaterialId })
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.schoolId, params.schoolId),
+        inArray(reservations.schoolMaterialId, loanableMaterialIds),
+        eq(reservations.status, "waiting"),
+      ),
+    );
+  if (queuedRows.length === 0) {
+    return;
+  }
+  const queuedMaterialIds = new Set(queuedRows.map((r) => r.schoolMaterialId));
+
+  const now = await getDbNow(tx);
+  const policy = await resolveSchoolPolicy(tx, params.schoolId);
+  for (const copy of params.copies) {
+    if (queuedMaterialIds.has(copy.schoolMaterialId)) {
+      await promoteNextWaitingOrReleaseCopyInTx(tx, {
+        schoolId: params.schoolId,
+        actorUserId: params.actorUserId,
+        copy,
+        isMaterialLoanable: true,
+        now,
+        policy,
+        trigger: params.trigger,
+      });
+    }
+  }
+}
+
+/**
  * Lazily expires any 'ready' reservations whose hold window (`expires_at < NOW()`) has elapsed
  * inside an active database transaction. For each expired hold, either promotes the next FIFO
  * 'waiting' reservation or releases the copy back to 'available'.
@@ -839,14 +925,50 @@ export async function checkoutCopy(
         copyConditions.push(eq(copies.assetNumber, input.assetNumber));
       }
 
-      const lockedCopies = await tx
-        .select()
+      const [target] = await tx
+        .select({ id: copies.id, schoolMaterialId: copies.schoolMaterialId })
         .from(copies)
         .where(and(...copyConditions))
-        .limit(1)
-        .for("update");
+        .limit(1);
 
-      let copy = lockedCopies[0];
+      // The student may take another copy than the one held for them, which is then released below.
+      // Both are locked here, in id order, because copies are locked before their title.
+      const [ownHold] = target
+        ? await tx
+            .select({ copyId: reservations.assignedCopyId })
+            .from(reservations)
+            .where(
+              and(
+                eq(reservations.schoolId, actor.schoolId),
+                eq(reservations.schoolMaterialId, target.schoolMaterialId),
+                eq(reservations.studentId, student.id),
+                eq(reservations.status, "ready"),
+              ),
+            )
+            .limit(1)
+        : [];
+
+      const lockCopies = (copyIds: string[]) =>
+        tx
+          .select()
+          .from(copies)
+          .where(
+            and(
+              eq(copies.schoolId, actor.schoolId),
+              inArray(copies.id, copyIds),
+              isNull(copies.deletedAt),
+            ),
+          )
+          .orderBy(asc(copies.id))
+          .for("update");
+      const lockedCopies = target
+        ? await lockCopies([
+            target.id,
+            ...(ownHold?.copyId ? [ownHold.copyId] : []),
+          ])
+        : [];
+
+      let copy = lockedCopies.find((row) => row.id === target?.id);
       if (!copy) {
         throw new AppError(404, "COPY_NOT_FOUND", "Kitap nüshası bulunamadı.");
       }
@@ -1046,10 +1168,16 @@ export async function checkoutCopy(
           and(eq(copies.schoolId, actor.schoolId), eq(copies.id, copy.id)),
         );
 
+      let releasedCopyId: string | null = null;
+
       if (matchingReadyReservationId === null) {
         // Also fulfill if student had a waiting reservation for this material when a new copy became available
         const ownActiveRes = await tx
-          .select({ id: reservations.id })
+          .select({
+            id: reservations.id,
+            status: reservations.status,
+            assignedCopyId: reservations.assignedCopyId,
+          })
           .from(reservations)
           .where(
             and(
@@ -1063,6 +1191,12 @@ export async function checkoutCopy(
           .for("update");
         if (ownActiveRes[0]) {
           matchingReadyReservationId = ownActiveRes[0].id;
+          if (
+            ownActiveRes[0].status === "ready" &&
+            ownActiveRes[0].assignedCopyId !== copy.id
+          ) {
+            releasedCopyId = ownActiveRes[0].assignedCopyId;
+          }
         }
       }
 
@@ -1081,6 +1215,24 @@ export async function checkoutCopy(
           );
       }
 
+      if (releasedCopyId !== null) {
+        const releasedCopy =
+          lockedCopies.find((row) => row.id === releasedCopyId) ??
+          // Only if a return assigned it while this request waited for the title.
+          (await lockCopies([releasedCopyId]))[0];
+        if (releasedCopy?.loanStatus === "reserved") {
+          await promoteNextWaitingOrReleaseCopyInTx(tx, {
+            schoolId: actor.schoolId,
+            actorUserId: actor.userId,
+            copy: releasedCopy,
+            isMaterialLoanable: material.isLoanable,
+            now,
+            policy,
+            trigger: "other_copy_checked_out",
+          });
+        }
+      }
+
       await tx.insert(auditLogs).values({
         schoolId: actor.schoolId,
         actorUserId: actor.userId,
@@ -1094,6 +1246,7 @@ export async function checkoutCopy(
           studentId: student.id,
           dueAt: dueAt.toISOString(),
           fulfilledReservationId: matchingReadyReservationId,
+          ...(releasedCopyId !== null ? { releasedCopyId } : {}),
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
       });
