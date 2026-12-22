@@ -470,8 +470,9 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
     issuedRawTokens.push(card1.cardToken);
 
     const lookup1Res = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${encodeURIComponent(card1.cardToken)}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: card1.cardToken },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(lookup1Res.statusCode).toBe(200);
@@ -490,8 +491,9 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
 
     // Card #1 must immediately fail with 403 CARD_REVOKED
     const lookup1RevokedRes = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${encodeURIComponent(card1.cardToken)}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: card1.cardToken },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(lookup1RevokedRes.statusCode).toBe(403);
@@ -501,8 +503,9 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
 
     // Card #2 succeeds
     const lookup2Res = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${encodeURIComponent(card2.cardToken)}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: card2.cardToken },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(lookup2Res.statusCode).toBe(200);
@@ -556,8 +559,9 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
     expect(revokeRes.statusCode).toBe(200);
 
     const lookupRevokedRes = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${encodeURIComponent(winningCard.cardToken)}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: winningCard.cardToken },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(lookupRevokedRes.statusCode).toBe(403);
@@ -618,7 +622,7 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
     }
   });
 
-  it("auto-revokes active cards on student deactivation and blocks active cardToken in GET /api/v1/me/library-card", async () => {
+  it("auto-revokes active cards on student deactivation and ends access to GET /api/v1/me/library-card", async () => {
     const regUsername = `synthetic.deact.stu.${suffix}`;
     const passwordHash = await hashPassword(SEED_PASSWORD);
     const [regUser] = await db
@@ -679,8 +683,9 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
 
       // Previous card must immediately fail /api/v1/barcode/lookup with 403 CARD_REVOKED
       const lookupRes = await app.inject({
-        method: "GET",
-        url: `/api/v1/barcode/lookup?code=${encodeURIComponent(issued.cardToken)}`,
+        method: "POST",
+        url: "/api/v1/barcode/lookup",
+        payload: { code: issued.cardToken },
         headers: { authorization: `Bearer ${librarianTokenA}` },
       });
       expect(lookupRes.statusCode).toBe(403);
@@ -688,16 +693,14 @@ describe("Student Registry, Library Card Lifecycle, Self-Card & Card PDF Integra
         "CARD_REVOKED",
       );
 
-      // GET /api/v1/me/library-card must NOT return status "active" or any cardToken
+      // The student's own session ends with the deactivation, so the card is unreachable too.
       const selfCardRes = await app.inject({
         method: "GET",
         url: "/api/v1/me/library-card",
         headers: { authorization: `Bearer ${regStudentToken}` },
       });
-      expect(selfCardRes.statusCode).toBe(200);
-      const selfCard = selfCardRes.json<MyLibraryCardResponse>();
-      expect(selfCard.status).not.toBe("active");
-      expect("cardToken" in selfCard).toBe(false);
+      expect(selfCardRes.statusCode).toBe(401);
+      expect(selfCardRes.body).not.toContain(issued.cardToken);
     } finally {
       if (regStudentId) {
         await db

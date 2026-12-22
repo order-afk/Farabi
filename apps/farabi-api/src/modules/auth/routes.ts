@@ -28,6 +28,7 @@ import {
   signAccessToken,
   verifyPasswordTimingSafe,
 } from "./crypto";
+import { LoginThrottle } from "./login-throttle";
 
 export const REFRESH_COOKIE_NAME = "farabi_refresh_token";
 export const REFRESH_COOKIE_PATH = "/api/v1/auth";
@@ -89,6 +90,7 @@ export async function registerAuthRoutes(
     max: deps.config.authRateLimitMax,
     timeWindow: deps.config.authRateLimitWindowMs,
   };
+  const loginThrottle = new LoginThrottle();
 
   app.post(
     "/api/v1/auth/login",
@@ -105,25 +107,41 @@ export async function registerAuthRoutes(
 
       const { username, password, schoolCode } = parsedBody.data;
 
-      const userRows = await deps.db
-        .select({
-          id: users.id,
-          username: users.username,
-          passwordHash: users.passwordHash,
-          fullName: users.fullName,
-          isActive: users.isActive,
-        })
-        .from(users)
-        .where(eq(users.username, username))
-        .limit(1);
+      const attempt = loginThrottle.begin(username);
+      if (!attempt.allowed) {
+        const retryAfterSeconds = Math.ceil(attempt.retryAfterMs / 1000);
+        reply.header("Retry-After", String(retryAfterSeconds));
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          `Bu kullanıcı adı için çok fazla başarısız giriş denemesi yapıldı. Lütfen ${retryAfterSeconds} saniye sonra tekrar deneyin.`,
+        );
+      }
 
-      const userRow = userRows[0];
+      let userRow;
+      let passwordValid: boolean;
+      try {
+        [userRow] = await deps.db
+          .select({
+            id: users.id,
+            username: users.username,
+            passwordHash: users.passwordHash,
+            fullName: users.fullName,
+            isActive: users.isActive,
+          })
+          .from(users)
+          .where(eq(users.username, username))
+          .limit(1);
 
-      // Always execute Argon2id verification to mitigate timing-based username enumeration.
-      const passwordValid = await verifyPasswordTimingSafe(
-        userRow?.passwordHash,
-        password,
-      );
+        // Always execute Argon2id verification to mitigate timing-based username enumeration.
+        passwordValid = await verifyPasswordTimingSafe(
+          userRow?.passwordHash,
+          password,
+        );
+      } catch (err) {
+        attempt.release();
+        throw err;
+      }
 
       if (!userRow || !userRow.isActive || !passwordValid) {
         throw new AppError(
@@ -132,6 +150,8 @@ export async function registerAuthRoutes(
           "Kullanıcı adı veya şifre hatalı.",
         );
       }
+
+      attempt.succeed();
 
       const activeMemberships = await deps.db
         .select({

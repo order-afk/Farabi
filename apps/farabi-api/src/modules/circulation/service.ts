@@ -380,7 +380,7 @@ async function findCallerStudentRecord(
 }
 
 /**
- * Promotes the oldest 'waiting' FIFO reservation for a school material onto the given physical copy,
+ * Promotes the oldest 'waiting' FIFO reservation of an active student onto the given physical copy,
  * or marks the copy 'available' if no waiting reservation exists or the copy/material is not loanable.
  * Assumes the caller holds FOR UPDATE locks on both `copies` and `school_materials` inside `tx`.
  */
@@ -407,13 +407,21 @@ async function promoteNextWaitingOrReleaseCopyInTx(
 }> {
   if (params.copy.condition === "good" && params.isMaterialLoanable) {
     const waitingRows = await tx
-      .select()
+      .select({ id: reservations.id, studentId: reservations.studentId })
       .from(reservations)
+      .innerJoin(
+        students,
+        and(
+          eq(students.schoolId, reservations.schoolId),
+          eq(students.id, reservations.studentId),
+        ),
+      )
       .where(
         and(
           eq(reservations.schoolId, params.schoolId),
           eq(reservations.schoolMaterialId, params.copy.schoolMaterialId),
           eq(reservations.status, "waiting"),
+          eq(students.isActive, true),
         ),
       )
       .orderBy(
@@ -422,7 +430,8 @@ async function promoteNextWaitingOrReleaseCopyInTx(
         asc(reservations.id),
       )
       .limit(1)
-      .for("update");
+      // Students are locked before copies elsewhere, so locking them here could deadlock.
+      .for("update", { of: reservations });
 
     const nextWaiting = waitingRows[0];
     if (nextWaiting) {
@@ -1485,11 +1494,19 @@ export async function renewLoan(
     const waitingReservations = await tx
       .select({ id: reservations.id })
       .from(reservations)
+      .innerJoin(
+        students,
+        and(
+          eq(students.schoolId, reservations.schoolId),
+          eq(students.id, reservations.studentId),
+        ),
+      )
       .where(
         and(
           eq(reservations.schoolId, actor.schoolId),
           eq(reservations.schoolMaterialId, copy.schoolMaterialId),
           eq(reservations.status, "waiting"),
+          eq(students.isActive, true),
         ),
       )
       .limit(1);
@@ -2218,6 +2235,147 @@ export async function cancelReservation(
       promotedReservation,
     };
   });
+}
+
+/**
+ * Cancels every waiting or ready reservation of a student and passes any copy held for them to
+ * the next active student, or back to the shelf. The caller must hold a FOR UPDATE lock on the
+ * `students` row, which keeps new reservations from appearing meanwhile.
+ */
+export async function cancelStudentReservationsInTx(
+  tx: DbTransaction,
+  params: { schoolId: string; actorUserId: string; studentId: string },
+): Promise<number> {
+  const openReservationsOfStudent = and(
+    eq(reservations.schoolId, params.schoolId),
+    eq(reservations.studentId, params.studentId),
+    inArray(reservations.status, ["waiting", "ready"]),
+  );
+
+  const candidates = await tx
+    .select({
+      schoolMaterialId: reservations.schoolMaterialId,
+      assignedCopyId: reservations.assignedCopyId,
+    })
+    .from(reservations)
+    .where(openReservationsOfStudent);
+
+  if (candidates.length === 0) {
+    return 0;
+  }
+
+  const lockCopies = (copyIds: string[]) =>
+    tx
+      .select({
+        id: copies.id,
+        assetNumber: copies.assetNumber,
+        schoolMaterialId: copies.schoolMaterialId,
+        loanStatus: copies.loanStatus,
+        condition: copies.condition,
+        deletedAt: copies.deletedAt,
+      })
+      .from(copies)
+      .where(
+        and(eq(copies.schoolId, params.schoolId), inArray(copies.id, copyIds)),
+      )
+      .orderBy(asc(copies.id))
+      .for("update");
+  const getCopyIds = (rows: readonly { assignedCopyId: string | null }[]) =>
+    rows.flatMap((row) => (row.assignedCopyId ? [row.assignedCopyId] : []));
+
+  // Lock in canonical hierarchy: copies -> school_materials -> reservations, each in id order.
+  const lockedCopies = new Map(
+    (await lockCopies(getCopyIds(candidates))).map((copy) => [copy.id, copy]),
+  );
+
+  const lockedMaterials = await tx
+    .select({
+      id: schoolMaterials.id,
+      isLoanable: schoolMaterials.isLoanable,
+      deletedAt: schoolMaterials.deletedAt,
+    })
+    .from(schoolMaterials)
+    .where(
+      and(
+        eq(schoolMaterials.schoolId, params.schoolId),
+        inArray(
+          schoolMaterials.id,
+          candidates.map((row) => row.schoolMaterialId),
+        ),
+      ),
+    )
+    .orderBy(asc(schoolMaterials.id))
+    .for("update");
+  const loanableMaterialIds = new Set(
+    lockedMaterials
+      .filter((material) => material.isLoanable && material.deletedAt === null)
+      .map((material) => material.id),
+  );
+
+  const lockedReservations = await tx
+    .select()
+    .from(reservations)
+    .where(openReservationsOfStudent)
+    .orderBy(asc(reservations.id))
+    .for("update");
+
+  // A return that finished while we waited for the locks may have assigned another copy.
+  const lateCopyIds = getCopyIds(lockedReservations).filter(
+    (copyId) => !lockedCopies.has(copyId),
+  );
+  for (const copy of await lockCopies(lateCopyIds)) {
+    lockedCopies.set(copy.id, copy);
+  }
+
+  await tx
+    .update(reservations)
+    .set({ status: "cancelled" })
+    .where(openReservationsOfStudent);
+
+  const now = await getDbNow(tx);
+  const policy = await resolveSchoolPolicy(tx, params.schoolId);
+
+  for (const reservation of lockedReservations) {
+    const heldCopy =
+      reservation.status === "ready" && reservation.assignedCopyId
+        ? lockedCopies.get(reservation.assignedCopyId)
+        : undefined;
+
+    let promotedReservationId: string | null = null;
+    if (
+      heldCopy &&
+      heldCopy.deletedAt === null &&
+      heldCopy.loanStatus === "reserved"
+    ) {
+      const promotion = await promoteNextWaitingOrReleaseCopyInTx(tx, {
+        schoolId: params.schoolId,
+        actorUserId: params.actorUserId,
+        copy: heldCopy,
+        isMaterialLoanable: loanableMaterialIds.has(heldCopy.schoolMaterialId),
+        now,
+        policy,
+        trigger: "student_deactivated",
+      });
+      promotedReservationId = promotion.promotedReservationId;
+    }
+
+    await tx.insert(auditLogs).values({
+      schoolId: params.schoolId,
+      actorUserId: params.actorUserId,
+      action: "RESERVATION_CANCELLED",
+      entityType: "reservation",
+      entityId: reservation.id,
+      metadataJson: {
+        schoolMaterialId: reservation.schoolMaterialId,
+        studentId: reservation.studentId,
+        previousStatus: reservation.status,
+        promotedReservationId,
+        trigger: "student_deactivated",
+      },
+    });
+  }
+
+  return lockedReservations.length;
 }
 
 export async function listReservations(

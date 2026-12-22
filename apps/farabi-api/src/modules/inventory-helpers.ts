@@ -35,23 +35,27 @@ export function parseUuidParam(raw: string, entityLabelTr: string): string {
   return parsed.data;
 }
 
-export function isPgUniqueViolation(err: unknown): boolean {
+function hasPgErrorCode(err: unknown, codes: readonly string[]): boolean {
   if (typeof err !== "object" || err === null) {
     return false;
   }
-  if ("code" in err && err.code === "23505") {
-    return true;
-  }
   if (
-    "cause" in err &&
-    typeof err.cause === "object" &&
-    err.cause !== null &&
-    "code" in err.cause &&
-    err.cause.code === "23505"
+    "code" in err &&
+    typeof err.code === "string" &&
+    codes.includes(err.code)
   ) {
     return true;
   }
-  return false;
+  return "cause" in err && hasPgErrorCode(err.cause, codes);
+}
+
+export function isPgUniqueViolation(err: unknown): boolean {
+  return hasPgErrorCode(err, ["23505"]);
+}
+
+/** True when another transaction got in the way: unique violation, serialization failure or deadlock. */
+export function isPgConcurrencyConflict(err: unknown): boolean {
+  return hasPgErrorCode(err, ["23505", "40001", "40P01"]);
 }
 
 export function escapeIlikePattern(raw: string): string {

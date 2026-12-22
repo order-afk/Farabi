@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
-  barcodeLookupQuerySchema,
+  barcodeLookupRequestSchema,
   parseBarcode,
   type BarcodeLookupResponse,
 } from "@farabi/shared";
@@ -62,7 +62,8 @@ export async function registerBarcodeRoutes(
 ): Promise<void> {
   const { db, guards } = deps;
 
-  app.get(
+  // POST so that student card tokens never appear in a URL, browser history or access log.
+  app.post(
     "/api/v1/barcode/lookup",
     {
       preHandler: [
@@ -71,9 +72,9 @@ export async function registerBarcodeRoutes(
       ],
     },
     async (req, reply) => {
-      const query = barcodeLookupQuerySchema.parse(req.query);
+      const body = barcodeLookupRequestSchema.parse(req.body);
       const schoolId = req.auth!.schoolId;
-      const parsed = parseBarcode(query.code);
+      const parsed = parseBarcode(body.code);
 
       if (parsed.kind === "ISBN_13") {
         const materialRows = await db
@@ -110,7 +111,7 @@ export async function registerBarcodeRoutes(
 
       if (
         parsed.kind === "ASSET_CODE" &&
-        !isSensitiveUnknownCode(query.code)
+        !isSensitiveUnknownCode(body.code)
       ) {
         const [copyRow] = await db
           .select(COPY_DETAIL_SELECT_FIELDS)
@@ -222,7 +223,7 @@ export async function registerBarcodeRoutes(
 
       const response: BarcodeLookupResponse = {
         kind: "UNKNOWN",
-        rawCode: sanitizeUnknownRawCode(query.code),
+        rawCode: sanitizeUnknownRawCode(body.code),
         message: unknownReason,
       };
       return reply.code(200).send(response);

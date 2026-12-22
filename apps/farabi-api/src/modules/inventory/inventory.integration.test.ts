@@ -261,8 +261,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
 
     // Verify ISBN lookup returns both editions and mat1 has 2/2 copies
     const isbnLookup = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${sharedIsbn}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: sharedIsbn },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(isbnLookup.statusCode).toBe(200);
@@ -457,8 +458,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
 
     // School B barcode lookup of School A asset code returns copy: null
     const bLookupAsset = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${assetCodeA}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: assetCodeA },
       headers: { authorization: `Bearer ${librarianTokenB}` },
     });
     expect(bLookupAsset.statusCode).toBe(200);
@@ -466,8 +468,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
 
     // School B barcode lookup of School A student card returns 404 CARD_NOT_FOUND
     const bLookupCard = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${activeCardTokenA}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: activeCardTokenA },
       headers: { authorization: `Bearer ${librarianTokenB}` },
     });
     expect(bLookupCard.statusCode).toBe(404);
@@ -478,8 +481,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
 
   it("handles active card, revoked card (403 CARD_REVOKED), and unknown barcodes cleanly", async () => {
     const activeRes = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${activeCardTokenA}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: activeCardTokenA },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(activeRes.statusCode).toBe(200);
@@ -489,8 +493,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
     expect(JSON.stringify(activeBody)).not.toContain(activeCardTokenA);
 
     const revokedRes = await app.inject({
-      method: "GET",
-      url: `/api/v1/barcode/lookup?code=${revokedCardTokenA}`,
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: revokedCardTokenA },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(revokedRes.statusCode).toBe(403);
@@ -499,8 +504,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
     );
 
     const badIsbnRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/barcode/lookup?code=9780306406158",
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: "9780306406158" },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(badIsbnRes.statusCode).toBe(200);
@@ -533,8 +539,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
 
     // Student gets 403 on barcode lookup and mutations
     const studentBarcode = await app.inject({
-      method: "GET",
-      url: "/api/v1/barcode/lookup?code=FRB-000001",
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: "FRB-000001" },
       headers: { authorization: `Bearer ${studentTokenA}` },
     });
     expect(studentBarcode.statusCode).toBe(403);
@@ -567,8 +574,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
     expect(assistantCopies.statusCode).toBe(200);
 
     const assistantBarcode = await app.inject({
-      method: "GET",
-      url: "/api/v1/barcode/lookup?code=FRB-000001",
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: "FRB-000001" },
       headers: { authorization: `Bearer ${assistantTokenA}` },
     });
     expect(assistantBarcode.statusCode).toBe(200);
@@ -725,8 +733,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
 
   it("redacts rawCode to [GİZLENDİ] on 11-digit numeric strings and malformed card token prefixes", async () => {
     const elevenDigitRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/barcode/lookup?code=12345678901",
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: "12345678901" },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(elevenDigitRes.statusCode).toBe(200);
@@ -735,8 +744,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
     expect(elevenDigitBody.rawCode).toBe("[GİZLENDİ]");
 
     const malformedFrbRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/barcode/lookup?code=frb_card_short",
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: "frb_card_short" },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(malformedFrbRes.statusCode).toBe(200);
@@ -748,8 +758,9 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
     expect(malformedFrbBody.rawCode).toBe("[GİZLENDİ]");
 
     const malformedFcRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/barcode/lookup?code=fc-abc123",
+      method: "POST",
+      url: "/api/v1/barcode/lookup",
+      payload: { code: "fc-abc123" },
       headers: { authorization: `Bearer ${librarianTokenA}` },
     });
     expect(malformedFcRes.statusCode).toBe(200);

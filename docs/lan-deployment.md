@@ -89,6 +89,17 @@ COOKIE_SECURE=false
 
 This allows the browser to store the `HttpOnly; SameSite=Lax` refresh cookie (`farabi_refresh_token`) over `http://<LAN_IP>:8080`. If you ever place an HTTPS reverse proxy (e.g., Caddy, Nginx TLS, or Cloudflare Tunnel) in front of FARABİ, change `COOKIE_SECURE=true` in `.env.lan` and recreate the `farabi-api` container.
 
+`TRUST_PROXY=true` trusts only the bundled nginx container, which replaces any `X-Forwarded-For` header sent by the client. If you add another proxy in front of FARABİ, nginx sees that proxy as the only client, so the whole school shares one login rate limit. Restore the real address in nginx first with `set_real_ip_from <proxy IP>` and `real_ip_header X-Forwarded-For`.
+
+### Login Limits
+
+- **Per device (IP):** `AUTH_RATE_LIMIT_MAX` attempts per `AUTH_RATE_LIMIT_WINDOW_MS`.
+- **Per username:** after 5 failed logins in a row, that username must wait 30 seconds. The wait doubles with each further failure, up to 5 minutes, and applies even to the correct password. A successful login clears it, and so does restarting the `farabi-api` container.
+
+### Logs
+
+Logs hold no student names, school numbers, search text or card tokens. Docker keeps up to 5 files of 10 MB per container. Rotation applies to containers created after this setting was added, so run `docker compose -f docker-compose.lan.yml --env-file .env.lan up -d --build` once after upgrading. Recreating the containers also removes their old log files.
+
 ## 5. Automated Daily Backups (14-Day Rotation)
 
 Run a manual backup at any time:

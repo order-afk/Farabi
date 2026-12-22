@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  barcodeLookupQuerySchema,
+  barcodeLookupRequestSchema,
   barcodeLookupResponseSchema,
   catalogSearchQuerySchema,
   copiesListQuerySchema,
@@ -153,8 +153,8 @@ describe("inventory-schemas", () => {
   });
 
   describe("barcodeLookup schemas & paginatedMetaSchema", () => {
-    it("validates lookup query and all discriminated union branches", () => {
-      expect(barcodeLookupQuerySchema.parse({ code: "  FRB-000001 " })).toEqual({
+    it("validates lookup request and all discriminated union branches", () => {
+      expect(barcodeLookupRequestSchema.parse({ code: "  FRB-000001 " })).toEqual({
         code: "FRB-000001",
       });
 
