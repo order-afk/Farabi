@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import {
   COPY_CONDITIONS,
   COPY_CONDITION_LABELS_TR,
+  isBookBarcode,
   parseBarcode,
   type CopyCondition,
   type ReservationDto,
@@ -43,6 +44,18 @@ interface SessionLogEntry {
 }
 
 const MAX_SESSION_LOG = 10;
+const MAX_MISSED_SCANS = 10;
+
+const BOOK_IN_STUDENT_FIELD_MESSAGE =
+  "Bu bir kitap barkodu, okul numarası değil. Önce öğrencinin okul numarasını girin veya kartını okutun.";
+
+/** How a scan is named on screen; card tokens are never shown. */
+function describeScan(rawCode: string): string {
+  const { normalized } = parseBarcode(rawCode);
+  return /^frb_card_/i.test(normalized)
+    ? "Öğrenci kartı"
+    : (normalized || rawCode.trim()).slice(0, 40);
+}
 
 function formatCurrentTimeTr(): string {
   return new Intl.DateTimeFormat("tr-TR", {
@@ -78,7 +91,33 @@ export default function CirculationDeskPage({
     activeCount: number;
     overdueCount: number;
   } | null>(null);
+  /** Scans that arrived while a request was running. They were not saved and must be repeated. */
+  const [missedScans, setMissedScans] = useState<string[]>([]);
   const inFlightRef = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const studentInputRef = useRef<HTMLInputElement>(null);
+  const copyInputRef = useRef<HTMLInputElement>(null);
+  const conditionByKeyboardRef = useRef(false);
+
+  /** One request at a time: a scan during a request is refused, and stays listed until it is repeated. */
+  const refuseWhileBusy = (rawCode: string): boolean => {
+    if (!inFlightRef.current) {
+      return false;
+    }
+    const label = describeScan(rawCode);
+    setMissedScans((prev) =>
+      [label, ...prev.filter((item) => item !== label)].slice(
+        0,
+        MAX_MISSED_SCANS,
+      ),
+    );
+    return true;
+  };
+
+  const clearMissedScan = useCallback((rawCode: string) => {
+    const label = describeScan(rawCode);
+    setMissedScans((prev) => prev.filter((item) => item !== label));
+  }, []);
 
   const refreshSelectedStudentStats = useCallback(
     async (student: SelectedStudent | null) => {
@@ -130,6 +169,27 @@ export default function CirculationDeskPage({
     setSelectedStudent(null);
     setStudentInput("");
     setFeedback(null);
+    studentInputRef.current?.focus();
+  }, []);
+
+  const selectSchoolNumber = useCallback(
+    (schoolNumber: string) => {
+      setSelectedStudent({ kind: "schoolNumber", schoolNumber });
+      clearMissedScan(schoolNumber);
+      setFeedback({
+        tone: "success",
+        message: `Okul numarası seçildi: ${schoolNumber}. Şimdi kitabın demirbaş barkodunu girin veya okutun.`,
+      });
+    },
+    [clearMissedScan],
+  );
+
+  /** After a request: moves on to the book field, unless another scan is already being typed. */
+  const leaveEmptyStudentField = useCallback(() => {
+    const field = studentInputRef.current;
+    if (field && document.activeElement === field && field.value === "") {
+      copyInputRef.current?.focus();
+    }
   }, []);
 
   const resolveStudentFromCard = useCallback(async (cardToken: string) => {
@@ -172,6 +232,8 @@ export default function CirculationDeskPage({
         tone: "success",
         message: `Öğrenci seçildi: ${student.fullName} (${student.schoolNumber}). Şimdi kitabın demirbaş barkodunu okutun.`,
       });
+      clearMissedScan(cardToken);
+      leaveEmptyStudentField();
     } catch (err) {
       setFeedback({
         tone: "error",
@@ -184,7 +246,41 @@ export default function CirculationDeskPage({
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, []);
+  }, [clearMissedScan, leaveEmptyStudentField]);
+
+  /** A code with letters or dashes may be one of the school's own asset codes, so the server is asked. */
+  const resolveSchoolNumberOrCopy = useCallback(
+    async (schoolNumber: string) => {
+      inFlightRef.current = true;
+      setBusy(true);
+      setFeedback(null);
+      setPromotedReservation(null);
+      try {
+        const lookup = await lookupBarcode(schoolNumber);
+        if (lookup.kind === "ASSET_CODE" && lookup.copy) {
+          setFeedback({
+            tone: "error",
+            message: BOOK_IN_STUDENT_FIELD_MESSAGE,
+          });
+          return;
+        }
+        selectSchoolNumber(schoolNumber);
+        leaveEmptyStudentField();
+      } catch (err) {
+        setFeedback({
+          tone: "error",
+          message: formatApiError(
+            err,
+            "Okul numarası kontrol edilirken bir hata oluştu.",
+          ),
+        });
+      } finally {
+        inFlightRef.current = false;
+        setBusy(false);
+      }
+    },
+    [leaveEmptyStudentField, selectSchoolNumber],
+  );
 
   const performCheckout = useCallback(
     async (assetNumber: string, studentOverride?: SelectedStudent) => {
@@ -222,7 +318,7 @@ export default function CirculationDeskPage({
           tone: "success",
           message: `Ödünç verildi: ${result.loan.materialTitle} (${result.loan.assetNumber}) — ${studentLabel}. Son Teslim Tarihi: ${dueDateText}.${fulfilledNote}`,
         });
-        setCopyInput("");
+        clearMissedScan(assetNumber);
         appendLog({
           type: "checkout",
           assetNumber: result.loan.assetNumber,
@@ -233,14 +329,19 @@ export default function CirculationDeskPage({
       } catch (err) {
         setFeedback({
           tone: "error",
-          message: formatApiError(err, "Ödünç verme işlemi başarısız oldu."),
+          message: `${assetNumber}: ${formatApiError(err, "Ödünç verme işlemi başarısız oldu.")}`,
         });
       } finally {
         inFlightRef.current = false;
         setBusy(false);
       }
     },
-    [appendLog, selectedStudent],
+    [
+      appendLog,
+      clearMissedScan,
+      refreshSelectedStudentStats,
+      selectedStudent,
+    ],
   );
 
   const performReturn = useCallback(
@@ -252,6 +353,9 @@ export default function CirculationDeskPage({
       setBusy(true);
       setFeedback(null);
       setPromotedReservation(null);
+      // The condition belongs to this book only. Reset now, not when the answer arrives, so a choice made
+      // for the next book in the meantime is kept.
+      setReturnCondition("good");
       try {
         const result = await returnCopy({
           assetNumber,
@@ -262,7 +366,7 @@ export default function CirculationDeskPage({
         const shelfPromptText = shelfLoc
           ? ` • Raf Yerleşimi: ${shelfLoc.unitName} · ${shelfLoc.code}${shelfLoc.label ? ` (${shelfLoc.label})` : ""}`
           : "";
-        setCopyInput("");
+        clearMissedScan(assetNumber);
         if (result.copy.loanStatus === "reserved") {
           // Null for a student assistant, who is not told whose reservation it is.
           const promoted = result.promotedReservation;
@@ -290,87 +394,122 @@ export default function CirculationDeskPage({
           });
         }
       } catch (err) {
+        // Not returned: offer the same condition again unless a new one was chosen.
+        setReturnCondition((prev) => (prev === "good" ? condition : prev));
         setFeedback({
           tone: "error",
-          message: formatApiError(err, "İade alma işlemi başarısız oldu."),
+          message: `${assetNumber}: ${formatApiError(err, "İade alma işlemi başarısız oldu.")}`,
         });
       } finally {
         inFlightRef.current = false;
         setBusy(false);
       }
     },
-    [appendLog],
+    [appendLog, clearMissedScan],
   );
 
-  const handleGlobalScan = useCallback(
-    (rawCode: string) => {
-      if (busy) {
-        return;
-      }
-      const parsed = parseBarcode(rawCode);
+  /** Student field and student camera. Returns true if the student was selected at once. */
+  const handleStudentCode = (rawCode: string): boolean => {
+    if (refuseWhileBusy(rawCode)) {
+      return false;
+    }
+    const parsed = parseBarcode(rawCode);
+    if (parsed.kind === "STUDENT_CARD") {
+      void resolveStudentFromCard(parsed.normalized);
+      return false;
+    }
+    if (isBookBarcode(rawCode)) {
+      setFeedback({ tone: "error", message: BOOK_IN_STUDENT_FIELD_MESSAGE });
+      return false;
+    }
+    const schoolNumber = rawCode.trim();
+    if (parsed.kind === "ASSET_CODE" && !/^\d+$/.test(parsed.normalized)) {
+      void resolveSchoolNumberOrCopy(schoolNumber);
+      return false;
+    }
+    selectSchoolNumber(schoolNumber);
+    return true;
+  };
 
-      if (parsed.kind === "ISBN_13") {
-        setFeedback({
-          tone: "warning",
-          message:
-            "ISBN okutuldu; ödünç/iade işlemi için fiziksel nüshanın demirbaş barkodunu okutun.",
-        });
-        return;
-      }
+  /**
+   * Every book scan, whether it came from the field, the camera or a USB reader outside the fields.
+   * `typedStudent` is a school number typed but not yet confirmed.
+   */
+  const handleCopyCode = (rawCode: string, typedStudent = "") => {
+    if (refuseWhileBusy(rawCode)) {
+      return;
+    }
+    const parsed = parseBarcode(rawCode);
 
-      if (parsed.kind === "UNKNOWN") {
-        setFeedback({
-          tone: "warning",
-          message:
-            "Tanımlanamayan barkod okutuldu; lütfen geçerli bir öğrenci kartı veya demirbaş barkodu okutun.",
-        });
-        return;
-      }
+    if (parsed.kind === "ISBN_13") {
+      setFeedback({
+        tone: "warning",
+        message:
+          "ISBN okutuldu; ödünç/iade işlemi için fiziksel nüshanın demirbaş barkodunu okutun.",
+      });
+      return;
+    }
 
-      if (mode === "return") {
-        if (parsed.kind === "STUDENT_CARD") {
-          setFeedback({
-            tone: "warning",
-            message:
-              "İade modunda öğrenci kartı değil, kitabın demirbaş barkodunu okutun.",
-          });
-          return;
-        }
-        void performReturn(parsed.normalized, returnCondition);
-        return;
-      }
+    if (parsed.kind === "UNKNOWN") {
+      setFeedback({
+        tone: "warning",
+        message:
+          "Tanımlanamayan barkod okutuldu; lütfen geçerli bir öğrenci kartı veya demirbaş barkodu (örn. FRB-2026-000001) okutun.",
+      });
+      return;
+    }
 
-      // Checkout mode (2-scan flow)
+    if (mode === "return") {
       if (parsed.kind === "STUDENT_CARD") {
-        void resolveStudentFromCard(parsed.normalized);
-        return;
-      }
-
-      // ASSET_CODE scanned in checkout mode
-      if (!selectedStudent) {
         setFeedback({
           tone: "warning",
           message:
-            "Önce öğrenci kartı okutun veya okul numarası girin, ardından kitap demirbaş barkodunu okutun.",
+            "İade modunda öğrenci kartı değil, kitabın demirbaş barkodunu okutun.",
         });
         return;
       }
-      void performCheckout(parsed.normalized);
-    },
-    [
-      busy,
-      mode,
-      performCheckout,
-      performReturn,
-      resolveStudentFromCard,
-      returnCondition,
-      selectedStudent,
-    ],
-  );
+      void performReturn(parsed.normalized, returnCondition);
+      return;
+    }
+
+    // Checkout mode (2-scan flow)
+    if (parsed.kind === "STUDENT_CARD") {
+      void resolveStudentFromCard(parsed.normalized);
+      return;
+    }
+
+    let student = selectedStudent;
+    if (!student && typedStudent) {
+      if (parseBarcode(typedStudent).kind === "STUDENT_CARD") {
+        setFeedback({
+          tone: "warning",
+          message:
+            "Öğrenci kart kodunu önce 'Öğrenciyi Seç' ile doğrulayın veya kartı USB okuyucu ile okutun.",
+        });
+        return;
+      }
+      if (isBookBarcode(typedStudent)) {
+        setFeedback({ tone: "error", message: BOOK_IN_STUDENT_FIELD_MESSAGE });
+        return;
+      }
+      student = { kind: "schoolNumber", schoolNumber: typedStudent };
+      setSelectedStudent(student);
+      setStudentInput("");
+    }
+    if (!student) {
+      setFeedback({
+        tone: "warning",
+        message:
+          "Önce öğrenci kartı okutun veya okul numarası girin, ardından kitap demirbaş barkodunu okutun.",
+      });
+      return;
+    }
+    void performCheckout(parsed.normalized, student);
+  };
 
   useBarcodeScanner({
     enabled: cameraTarget === null,
-    onScan: handleGlobalScan,
+    onScan: handleCopyCode,
   });
 
   // Escape resets selected student / banners for rapid keyboard-first desk use
@@ -384,6 +523,13 @@ export default function CirculationDeskPage({
         setPromotedReservation(null);
         if (mode === "checkout") {
           setSelectedStudent(null);
+          const active = document.activeElement;
+          if (
+            active === document.body ||
+            sectionRef.current?.contains(active)
+          ) {
+            studentInputRef.current?.focus();
+          }
         }
       }
     };
@@ -391,186 +537,41 @@ export default function CirculationDeskPage({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mode, cameraTarget]);
 
-  const handleCameraDetected = useCallback(
-    (value: string) => {
-      const target = cameraTarget;
-      setCameraTarget(null);
-      if (!target || busy) {
-        return;
-      }
-      const trimmed = value.trim();
-      if (!trimmed) {
-        return;
-      }
-      const parsed = parseBarcode(trimmed);
+  const handleCameraDetected = (value: string) => {
+    const target = cameraTarget;
+    setCameraTarget(null);
+    const code = value.trim();
+    if (!target || !code) {
+      return;
+    }
+    if (target === "student") {
+      handleStudentCode(code);
+    } else {
+      handleCopyCode(code, studentInput.trim());
+    }
+  };
 
-      if (target === "student") {
-        setStudentInput(trimmed);
-        if (parsed.kind === "STUDENT_CARD") {
-          void resolveStudentFromCard(parsed.normalized);
-          return;
-        }
-        setSelectedStudent({
-          kind: "schoolNumber",
-          schoolNumber: trimmed,
-        });
-        setStudentInput("");
-        setFeedback({
-          tone: "success",
-          message: `Okul numarası seçildi: ${trimmed}. Şimdi kitabın demirbaş barkodunu girin veya okutun.`,
-        });
-        return;
-      }
-
-      if (parsed.kind === "ISBN_13") {
-        setCopyInput(trimmed);
-        setFeedback({
-          tone: "warning",
-          message:
-            "ISBN okutuldu; ödünç/iade işlemi için fiziksel nüshanın demirbaş barkodunu okutun.",
-        });
-        return;
-      }
-
-      if (parsed.kind !== "ASSET_CODE") {
-        setCopyInput(trimmed);
-        setFeedback({
-          tone: "warning",
-          message:
-            "Lütfen geçerli bir demirbaş numarası girin (örn. FRB-2026-000001).",
-        });
-        return;
-      }
-
-      setCopyInput(parsed.normalized);
-      if (target === "return_copy") {
-        void performReturn(parsed.normalized, returnCondition);
-        return;
-      }
-
-      let studentToUse = selectedStudent;
-      if (!studentToUse && studentInput.trim()) {
-        const parsedStudent = parseBarcode(studentInput.trim());
-        if (parsedStudent.kind === "STUDENT_CARD") {
-          setFeedback({
-            tone: "warning",
-            message:
-              "Öğrenci kart kodunu önce 'Öğrenciyi Seç' ile doğrulayın veya kartı USB okuyucu ile okutun.",
-          });
-          return;
-        }
-        studentToUse = {
-          kind: "schoolNumber",
-          schoolNumber: studentInput.trim(),
-        };
-        setSelectedStudent(studentToUse);
-      }
-
-      void performCheckout(parsed.normalized, studentToUse ?? undefined);
-    },
-    [
-      busy,
-      cameraTarget,
-      performCheckout,
-      performReturn,
-      resolveStudentFromCard,
-      returnCondition,
-      selectedStudent,
-      studentInput,
-    ],
-  );
-
+  // Both fields are emptied on submit: text left behind would be glued to the next scan.
   const handleSelectStudentSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = studentInput.trim();
-    if (!trimmed) {
+    const code = studentInput.trim();
+    if (!code) {
       return;
     }
-    const parsed = parseBarcode(trimmed);
-    if (parsed.kind === "STUDENT_CARD") {
-      void resolveStudentFromCard(parsed.normalized);
-      return;
-    }
-    setSelectedStudent({
-      kind: "schoolNumber",
-      schoolNumber: trimmed,
-    });
     setStudentInput("");
-    setFeedback({
-      tone: "success",
-      message: `Okul numarası seçildi: ${trimmed}. Şimdi kitabın demirbaş barkodunu girin veya okutun.`,
-    });
+    if (handleStudentCode(code)) {
+      copyInputRef.current?.focus();
+    }
   };
 
-  const handleCheckoutSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleCopySubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedCopy = copyInput.trim();
-    if (!trimmedCopy) {
+    const code = copyInput.trim();
+    if (!code) {
       return;
     }
-    const parsed = parseBarcode(trimmedCopy);
-    if (parsed.kind === "ISBN_13") {
-      setFeedback({
-        tone: "warning",
-        message:
-          "ISBN okutuldu; ödünç/iade işlemi için fiziksel nüshanın demirbaş barkodunu okutun.",
-      });
-      return;
-    }
-    if (parsed.kind !== "ASSET_CODE") {
-      setFeedback({
-        tone: "warning",
-        message:
-          "Lütfen geçerli bir demirbaş numarası girin (örn. FRB-2026-000001).",
-      });
-      return;
-    }
-
-    let studentToUse = selectedStudent;
-    if (!studentToUse && studentInput.trim()) {
-      const parsedStudent = parseBarcode(studentInput.trim());
-      if (parsedStudent.kind === "STUDENT_CARD") {
-        setFeedback({
-          tone: "warning",
-          message:
-            "Öğrenci kart kodunu önce 'Öğrenciyi Seç' ile doğrulayın veya kartı USB okuyucu ile okutun.",
-        });
-        return;
-      }
-      studentToUse = {
-        kind: "schoolNumber",
-        schoolNumber: studentInput.trim(),
-      };
-      setSelectedStudent(studentToUse);
-    }
-
-    void performCheckout(parsed.normalized, studentToUse ?? undefined);
-  };
-
-  const handleReturnSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmedCopy = copyInput.trim();
-    if (!trimmedCopy) {
-      return;
-    }
-    const parsed = parseBarcode(trimmedCopy);
-    if (parsed.kind === "ISBN_13") {
-      setFeedback({
-        tone: "warning",
-        message:
-          "ISBN okutuldu; ödünç/iade işlemi için fiziksel nüshanın demirbaş barkodunu okutun.",
-      });
-      return;
-    }
-    if (parsed.kind !== "ASSET_CODE") {
-      setFeedback({
-        tone: "warning",
-        message:
-          "Lütfen geçerli bir demirbaş numarası girin (örn. FRB-2026-000001).",
-      });
-      return;
-    }
-    void performReturn(parsed.normalized, returnCondition);
+    setCopyInput("");
+    handleCopyCode(code, studentInput.trim());
   };
 
   const getFeedbackStyle = (tone: DeskFeedback["tone"]) => {
@@ -596,7 +597,11 @@ export default function CirculationDeskPage({
   };
 
   return (
-    <section aria-label="Dolaşım Masası" className="space-y-5">
+    <section
+      ref={sectionRef}
+      aria-label="Dolaşım Masası"
+      className="space-y-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold">Dolaşım Masası</h1>
@@ -663,6 +668,37 @@ export default function CirculationDeskPage({
           </button>
         </div>
       </div>
+
+      {missedScans.length > 0 && (
+        <div
+          role="alert"
+          data-testid="desk-missed-scans"
+          className="rounded border-2 p-4 flex flex-wrap items-center justify-between gap-3"
+          style={getFeedbackStyle("error")}
+        >
+          <div className="space-y-1 min-w-0">
+            <p className="text-sm font-bold">
+              Kaydedilmedi — yeniden okutun: {missedScans.join(", ")}
+            </p>
+            <p className="text-xs">
+              Bu okutma, önceki işlem sürerken geldi.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMissedScans([])}
+            data-testid="desk-missed-dismiss"
+            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border-strong)",
+              color: "var(--farabi-text)",
+            }}
+          >
+            Uyarıyı Kapat
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -870,6 +906,7 @@ export default function CirculationDeskPage({
                 className="flex flex-wrap sm:flex-nowrap items-center gap-2"
               >
                 <input
+                  ref={studentInputRef}
                   type="text"
                   value={studentInput}
                   onChange={(e) => setStudentInput(e.target.value)}
@@ -901,7 +938,7 @@ export default function CirculationDeskPage({
                   </button>
                   <button
                     type="submit"
-                    disabled={busy || studentInput.trim().length === 0}
+                    disabled={studentInput.trim().length === 0}
                     data-testid="desk-select-student-submit"
                     className="flex-1 sm:flex-none rounded px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
                     style={
@@ -925,7 +962,7 @@ export default function CirculationDeskPage({
 
             {/* Step 2: Physical Copy Checkout */}
             <form
-              onSubmit={handleCheckoutSubmit}
+              onSubmit={handleCopySubmit}
               className="rounded p-4 space-y-3"
               style={
                 selectedStudent
@@ -982,6 +1019,7 @@ export default function CirculationDeskPage({
 
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                 <input
+                  ref={copyInputRef}
                   type="text"
                   value={copyInput}
                   onChange={(e) => setCopyInput(e.target.value)}
@@ -1013,7 +1051,7 @@ export default function CirculationDeskPage({
                   </button>
                   <button
                     type="submit"
-                    disabled={busy || copyInput.trim().length === 0}
+                    disabled={copyInput.trim().length === 0}
                     data-testid="desk-checkout-submit"
                     className="flex-1 sm:flex-none rounded px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
                     style={{
@@ -1030,7 +1068,7 @@ export default function CirculationDeskPage({
         </div>
       ) : (
         <form
-          onSubmit={handleReturnSubmit}
+          onSubmit={handleCopySubmit}
           className="rounded p-4 space-y-3"
           style={{
             backgroundColor: "var(--farabi-surface)",
@@ -1054,9 +1092,19 @@ export default function CirculationDeskPage({
                 id="desk-return-condition"
                 data-testid="desk-return-condition"
                 value={returnCondition}
-                onChange={(e) =>
-                  setReturnCondition(e.target.value as CopyCondition)
-                }
+                onPointerDown={() => {
+                  conditionByKeyboardRef.current = false;
+                }}
+                onKeyDown={() => {
+                  conditionByKeyboardRef.current = true;
+                }}
+                onChange={(e) => {
+                  setReturnCondition(e.target.value as CopyCondition);
+                  // A scan typed into this list would be lost. Arrow keys still need the focus here.
+                  if (!conditionByKeyboardRef.current) {
+                    copyInputRef.current?.focus();
+                  }
+                }}
                 className="w-full rounded border px-3 py-2 text-sm"
                 style={{
                   backgroundColor: "var(--farabi-surface)",
@@ -1074,6 +1122,7 @@ export default function CirculationDeskPage({
 
             <div className="md:col-span-2 flex flex-wrap sm:flex-nowrap items-center gap-2">
               <input
+                ref={copyInputRef}
                 type="text"
                 value={copyInput}
                 onChange={(e) => setCopyInput(e.target.value)}
@@ -1105,7 +1154,7 @@ export default function CirculationDeskPage({
                 </button>
                 <button
                   type="submit"
-                  disabled={busy || copyInput.trim().length === 0}
+                  disabled={copyInput.trim().length === 0}
                   data-testid="desk-return-submit"
                   className="flex-1 sm:flex-none rounded px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
                   style={{

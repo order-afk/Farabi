@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isBookBarcode,
   isbn10ToIsbn13,
   isValidAssetCode,
   isValidEan13,
@@ -176,4 +177,26 @@ describe("isValidAssetCode", () => {
     expect(isValidAssetCode("----")).toBe(false);
     expect(isValidAssetCode("-INVALID--CODE-")).toBe(false);
   });
+});
+
+describe("isBookBarcode", () => {
+  it.each([
+    "FRB-000001",
+    "frb-2026-000142",
+    "9789750719387",
+    "978-975-07-1938-7",
+    "9789750719380", // damaged ISBN check digit
+    "4006381333931", // other EAN-13 products
+    "0306406152",
+    "080442957X",
+  ])("recognises %s", (code) => {
+    expect(isBookBarcode(code)).toBe(true);
+  });
+
+  it.each(["1", "142", "1002", "SYN-1002", "2026-142", "12/A", "0306406153"])(
+    "leaves %s usable as a school number",
+    (code) => {
+      expect(isBookBarcode(code)).toBe(false);
+    },
+  );
 });

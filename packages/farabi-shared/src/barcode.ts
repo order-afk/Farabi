@@ -194,6 +194,20 @@ export function parseBarcode(rawInput: string): ParsedBarcode {
 }
 
 /**
+ * True for codes that can only come from a book: ISBNs (even with a damaged EAN-13 check digit),
+ * other 13-digit product barcodes and FRB- asset codes. A school's own asset codes look like
+ * school numbers, so they are not recognised here.
+ */
+export function isBookBarcode(rawInput: string): boolean {
+  const parsed = parseBarcode(rawInput);
+  return (
+    parsed.kind === "ISBN_13" ||
+    /^\d{13}$/.test(parsed.normalized) ||
+    /^FRB-/i.test(parsed.normalized)
+  );
+}
+
+/**
  * Returns true if and only if the input is classified as a valid ASSET_CODE by parseBarcode.
  */
 export function isValidAssetCode(value: string): boolean {
