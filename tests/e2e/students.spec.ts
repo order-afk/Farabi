@@ -37,7 +37,13 @@ test.describe("FARABİ Student Registry & Digital Library Card E2E", () => {
 
     await expect(page.getByTestId("students-status")).toContainText(fullName);
 
-    // Narrow table to our newly created student
+    // Narrow table to our newly created student: by name, typed in capitals, then by number
+    await page
+      .getByTestId("students-search")
+      .fill(fullName.toLocaleUpperCase("tr-TR"));
+    await page.getByTestId("students-search").press("Enter");
+    await expect(page.getByTestId("students-table").locator("tbody tr")).toHaveCount(1);
+    await expect(page.getByTestId("students-table")).toContainText(schoolNumber);
     await page.getByTestId("students-search").fill(schoolNumber);
     await page.getByTestId("students-search").press("Enter");
 
