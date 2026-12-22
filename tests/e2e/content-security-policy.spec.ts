@@ -10,7 +10,12 @@ test.use({
   launchOptions: async ({ launchOptions }, use) => {
     await use({
       ...launchOptions,
-      args: [...(launchOptions.args ?? []), "--use-fake-device-for-media-stream"],
+      args: [
+        ...(launchOptions.args ?? []),
+        "--use-fake-device-for-media-stream",
+        // The headless shell, Playwright's default browser, has no permission prompt without it.
+        "--use-fake-ui-for-media-stream",
+      ],
     });
   },
 });
