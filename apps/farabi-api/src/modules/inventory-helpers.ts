@@ -3,6 +3,7 @@ import {
   eq,
   inArray,
   isNull,
+  or,
   sql,
   type AnyColumn,
   type SQL,
@@ -21,6 +22,7 @@ import {
   libraryUnits,
   schoolMaterials,
   shelfLocations,
+  students,
   type FarabiDatabase,
 } from "../db/index";
 import { AppError } from "../errors";
@@ -75,8 +77,16 @@ export function escapeIlikePattern(raw: string): string {
  * LIKE that ignores letter case the Turkish way, whatever locale PostgreSQL runs with: İ, I, ı and i are
  * one letter, and Ç/ç, Ğ/ğ, Ö/ö, Ş/ş and Ü/ü are pairs. ILIKE leaves this to the operating system.
  */
-export function searchMatches(column: AnyColumn, pattern: string): SQL {
-  return sql`farabi_search_key(${column}) LIKE farabi_search_key(${pattern})`;
+export function searchMatches(value: AnyColumn | SQL, pattern: string): SQL {
+  return sql`farabi_search_key(${value}) LIKE farabi_search_key(${pattern})`;
+}
+
+/** A student found by school number or by any part of "first name last name". */
+export function studentMatches(pattern: string): SQL | undefined {
+  return or(
+    searchMatches(students.schoolNumber, pattern),
+    searchMatches(sql`(${students.firstName} || ' ' || ${students.lastName})`, pattern),
+  );
 }
 
 /** How a title's cover is described wherever the title is listed; the image has its own endpoint. */

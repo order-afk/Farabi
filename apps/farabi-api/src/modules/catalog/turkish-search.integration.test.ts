@@ -5,16 +5,27 @@ import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { KioskSearchResponse, PaginatedCatalogResponse } from "@farabi/shared";
+import type {
+  KioskSearchResponse,
+  PaginatedCatalogResponse,
+  PaginatedCopiesResponse,
+  PaginatedLoansResponse,
+  PaginatedStudentsResponse,
+  UserRole,
+} from "@farabi/shared";
 import { buildApp } from "../../app";
 import { loadConfig } from "../../config";
 import {
   catalogRecords,
+  copies,
   createDbClient,
+  libraryUnits,
+  loans,
   memberships,
   schoolMaterials,
   schools,
   sql,
+  students,
   users,
   type FarabiDatabase,
 } from "../../db/index";
@@ -39,29 +50,57 @@ const TITLES = [
   { title: "Yüzde %100 Başarı", author: "Alt_Çizgi" },
 ] as const;
 
+/** Student n has the title at index n on loan; the last one has all the others as well. */
+const STUDENTS = [
+  { schoolNumber: "101", firstName: "Elif", lastName: "IŞIK" },
+  { schoolNumber: "102", firstName: "Deniz", lastName: "ŞAHİN" },
+  { schoolNumber: "103", firstName: "ÖMER", lastName: "Öztürk" },
+  { schoolNumber: "104", firstName: "İBRAHİM", lastName: "ÇALI" },
+  { schoolNumber: "ÖĞR-105", firstName: "Çağla", lastName: "Yıldız" },
+] as const;
+
+const STUDENT_SEARCHES: ReadonlyArray<readonly [query: string, schoolNumber: string]> = [
+  ["ışık", "101"],
+  ["IŞIK", "101"],
+  ["elif ışık", "101"], // first and last name together
+  ["şahin", "102"],
+  ["ŞAHİN", "102"],
+  ["ŞAHİN".toLowerCase(), "102"], // how JavaScript lowercases İ
+  ["DENİZ", "102"],
+  ["öztürk", "103"],
+  ["ÖZTÜRK", "103"],
+  ["ömer", "103"],
+  ["ibrahim çalı", "104"],
+  ["İbrahim Çalı", "104"],
+  ["ÇAĞLA YILDIZ", "ÖĞR-105"],
+  ["öğr-105", "ÖĞR-105"],
+];
+
 /** What someone types, and the title it has to find: both directions of each Turkish letter pair. */
-const SEARCHES: ReadonlyArray<readonly [query: string, title: string]> = [
+const TITLE_SEARCHES: ReadonlyArray<readonly [query: string, title: string]> = [
   ["ışık", "IŞIK DOĞUDAN YÜKSELİR"], // ı→I, ş→Ş
   ["doğudan", "IŞIK DOĞUDAN YÜKSELİR"], // ğ→Ğ
   ["yükselir", "IŞIK DOĞUDAN YÜKSELİR"], // ü→Ü, i→İ
   ["ÇALIKUŞU", "Çalıkuşu"], // Ç→ç, I→ı, Ş→ş
   ["çalıkuşu", "Çalıkuşu"],
-  ["güntekin", "Çalıkuşu"], // author, i→İ
   ["istanbul", "İSTANBUL HATIRASI"],
   ["İSTANBUL", "İSTANBUL HATIRASI"],
   ["İstanbul Hatırası", "İSTANBUL HATIRASI"],
   ["ISTANBUL", "İSTANBUL HATIRASI"], // typed on a keyboard without İ
   ["i\u0307stanbul", "İSTANBUL HATIRASI"], // how JavaScript lowercases İ
-  ["ÜMİT", "İSTANBUL HATIRASI"], // author, Ü→ü, İ→i
   ["İNCE MEMED", "İnce Memed"],
-  ["yaşar", "İnce Memed"], // author, ş→Ş
   ["ölmeye", "ÖLMEYE YATMAK"], // ö→Ö
-  ["AĞAOĞLU", "ÖLMEYE YATMAK"], // author, Ğ→ğ
   ["ŞU ÇILGIN TÜRKLER", "Şu Çılgın Türkler"], // Ş→ş, Ç→ç, I→ı, Ü→ü
-  ["özakman", "Şu Çılgın Türkler"], // author, ö→Ö
   ["winnie", "WINNIE THE POOH"], // foreign titles keep working
   ["millî mücadele hâtıraları", "MİLLÎ MÜCADELE HÂTIRALARI"],
   ["%100", "Yüzde %100 Başarı"],
+];
+const AUTHOR_SEARCHES: typeof TITLE_SEARCHES = [
+  ["güntekin", "Çalıkuşu"], // i→İ
+  ["ÜMİT", "İSTANBUL HATIRASI"], // Ü→ü, İ→i
+  ["yaşar", "İnce Memed"], // ş→Ş
+  ["AĞAOĞLU", "ÖLMEYE YATMAK"], // Ğ→ğ
+  ["özakman", "Şu Çılgın Türkler"], // ö→Ö
   ["alt_ç", "Yüzde %100 Başarı"],
 ];
 
@@ -80,6 +119,7 @@ describe.each([
   let db: FarabiDatabase;
   let app: FastifyInstance;
   let token = "";
+  let librarianToken = "";
 
   beforeAll(async () => {
     maintenance = new pg.Client({ connectionString: baseUrl });
@@ -130,26 +170,72 @@ describe.each([
       )
       .returning({ id: catalogRecords.id });
     // The other school holds the same titles and must not add to the results.
-    await db.insert(schoolMaterials).values(
-      [own!.id, other!.id].flatMap((schoolId) =>
-        records.map((record) => ({ schoolId, catalogRecordId: record.id })),
-      ),
-    );
-    const [user] = await db
-      .insert(users)
-      .values({
-        username: "arama.ogrencisi",
-        passwordHash: "sentetik-kullanilmayan-ozet",
-        fullName: "Sentetik Öğrenci",
-      })
-      .returning({ id: users.id });
-    await db
-      .insert(memberships)
-      .values({ schoolId: own!.id, userId: user!.id, role: "student" });
-    token = await signAccessToken(
-      { userId: user!.id, schoolId: own!.id, role: "student" },
-      ACCESS_SECRET,
-    );
+    const createUser = async (username: string, role: UserRole) => {
+      const [user] = await db
+        .insert(users)
+        .values({
+          username,
+          passwordHash: "sentetik-kullanilmayan-ozet",
+          fullName: "Sentetik Kullanıcı",
+        })
+        .returning({ id: users.id });
+      await db
+        .insert(memberships)
+        .values({ schoolId: own!.id, userId: user!.id, role });
+      const accessToken = await signAccessToken(
+        { userId: user!.id, schoolId: own!.id, role },
+        ACCESS_SECRET,
+      );
+      return { id: user!.id, accessToken };
+    };
+    const student = await createUser("arama.ogrencisi", "student");
+    const librarian = await createUser("arama.kutuphanecisi", "librarian");
+    token = student.accessToken;
+    librarianToken = librarian.accessToken;
+
+    for (const schoolId of [own!.id, other!.id]) {
+      const [unit] = await db
+        .insert(libraryUnits)
+        .values({ schoolId, name: "Ana Kütüphane" })
+        .returning({ id: libraryUnits.id });
+      const materials = await db
+        .insert(schoolMaterials)
+        .values(records.map((record) => ({ schoolId, catalogRecordId: record.id })))
+        .returning({ id: schoolMaterials.id });
+      const copyRows = await db
+        .insert(copies)
+        .values(
+          materials.map((material, i) => ({
+            schoolId,
+            schoolMaterialId: material.id,
+            unitId: unit!.id,
+            assetNumber: i === 0 ? "ÖĞ-000000" : `FRB-00000${i}`,
+          })),
+        )
+        .returning({ id: copies.id });
+      const studentRows = await db
+        .insert(students)
+        .values(
+          STUDENTS.map((entry, i) => ({
+            ...entry,
+            schoolId,
+            userId: schoolId === own!.id && i === 0 ? student.id : null,
+            grade: "9",
+            section: "A",
+          })),
+        )
+        .returning({ id: students.id });
+      await db.insert(loans).values(
+        copyRows.map((copy, i) => ({
+          schoolId,
+          copyId: copy.id,
+          studentId: studentRows[Math.min(i, STUDENTS.length - 1)]!.id,
+          checkedOutBy: librarian.id,
+          academicYear: "2026-2027",
+          dueAt: new Date(Date.now() + 86_400_000),
+        })),
+      );
+    }
   });
 
   afterAll(async () => {
@@ -177,7 +263,65 @@ describe.each([
     return res.json<KioskSearchResponse>().items.map((item) => item.title);
   }
 
-  it.each(SEARCHES)("finds by %s: %s", async (query, title) => {
+  async function search<T extends { items: unknown[] }>(
+    list: "students" | "circulation/loans" | "copies",
+    q: string,
+    accessToken = librarianToken,
+  ): Promise<T["items"]> {
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/v1/${list}?${new URLSearchParams({ q })}`,
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json<T>().items;
+  }
+  const searchStudents = async (q: string) =>
+    (await search<PaginatedStudentsResponse>("students", q)).map((s) => s.schoolNumber);
+  const searchLoans = (q: string, accessToken?: string) =>
+    search<PaginatedLoansResponse>("circulation/loans", q, accessToken);
+  const searchCopies = async (q: string) =>
+    (await search<PaginatedCopiesResponse>("copies", q)).map((copy) => copy.materialTitle);
+
+  it.each(STUDENT_SEARCHES)("finds the student and the loans by %s: %s", async (query, no) => {
+    expect(await searchStudents(query)).toEqual([no]);
+    const borrowers = (await searchLoans(query)).map((loan) => loan.studentSchoolNumber);
+    expect([...new Set(borrowers)]).toEqual([no]);
+  });
+
+  it.each(TITLE_SEARCHES)(
+    "finds the copy and its loan by %s: %s",
+    async (query, title) => {
+      expect(await searchCopies(query)).toEqual([title]);
+      expect((await searchLoans(query)).map((loan) => loan.materialTitle)).toEqual([title]);
+    },
+  );
+
+  it("matches the letters of an asset number the same way", async () => {
+    expect(await searchCopies("öğ-000000")).toEqual([TITLES[0].title]);
+    expect(await searchLoans("öğ-000000")).toHaveLength(1);
+    expect(await searchCopies("frb-000003")).toEqual([TITLES[3].title]);
+    expect(await searchLoans("frb-000003")).toHaveLength(1);
+  });
+
+  it("finds nobody by ç, ğ, ö, ş or ü without their marks, nor by a wildcard", async () => {
+    for (const query of ["sahin", "ozturk", "omer", "cagla", "_lif", "Elif%IŞIK"]) {
+      expect(await searchStudents(query)).toEqual([]);
+      expect(await searchLoans(query)).toEqual([]);
+    }
+    for (const query of ["olmeye", "dogudan", "frb_000003"]) {
+      expect(await searchCopies(query)).toEqual([]);
+      expect(await searchLoans(query)).toEqual([]);
+    }
+  });
+
+  it("lets a student search only the loans of their own", async () => {
+    expect(await searchLoans("ışık", token)).toHaveLength(1);
+    expect(await searchLoans("şahin", token)).toEqual([]);
+    expect(await searchLoans("ÇALIKUŞU", token)).toEqual([]);
+  });
+
+  it.each([...TITLE_SEARCHES, ...AUTHOR_SEARCHES])("finds by %s: %s", async (query, title) => {
     expect(await searchCatalog({ q: query })).toEqual([title]);
     expect(await searchKiosk(query)).toEqual([title]);
   });

@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
   MEB_DEFAULT_SETTINGS,
@@ -24,6 +24,7 @@ import {
   isPgUniqueViolation,
   mapCopyDetailDto,
   parseUuidParam,
+  searchMatches,
   writeAuditLog,
   type DbOrTx,
 } from "../inventory-helpers";
@@ -149,10 +150,21 @@ export async function registerCopyRoutes(
       if (query.q) {
         const escaped = escapeIlikePattern(query.q);
         const containsPattern = `%${escaped}%`;
+        // Titles are looked up on their own, so that catalog_records_search_idx can serve them.
         const searchCondition = or(
-          ilike(copies.assetNumber, containsPattern),
-          ilike(catalogRecords.title, containsPattern),
-          ilike(catalogRecords.isbn, containsPattern),
+          searchMatches(copies.assetNumber, containsPattern),
+          inArray(
+            catalogRecords.id,
+            db
+              .select({ id: catalogRecords.id })
+              .from(catalogRecords)
+              .where(
+                or(
+                  searchMatches(catalogRecords.title, containsPattern),
+                  ilike(catalogRecords.isbn, containsPattern),
+                ),
+              ),
+          ),
         );
         if (searchCondition) {
           conditions.push(searchCondition);

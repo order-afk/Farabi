@@ -199,6 +199,13 @@ describe("Log privacy (PostgreSQL 16)", () => {
       });
       expect(search.statusCode).toBe(200);
       expect(search.json<{ items: unknown[] }>().items).toHaveLength(1);
+
+      const loanSearch = await app.inject({
+        method: "GET",
+        url: `/api/v1/circulation/loans?q=${q}`,
+        headers: authorized(),
+      });
+      expect(loanSearch.statusCode).toBe(200);
     }
 
     // Another import holds the same school number uncommitted, then commits first.

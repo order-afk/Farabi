@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import fontkit from "@pdf-lib/fontkit";
-import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { PDFDocument, rgb } from "pdf-lib";
 import {
   STUDENT_CARDS_PDF_MAX_CARDS,
@@ -46,6 +46,7 @@ import { cancelStudentReservationsInTx } from "../circulation/service";
 import {
   escapeIlikePattern,
   isPgUniqueViolation,
+  studentMatches,
   writeAuditLog,
   type DbOrTx,
 } from "../inventory-helpers";
@@ -185,13 +186,7 @@ export async function listStudents(
   }
 
   if (query.q) {
-    const pattern = `%${escapeIlikePattern(query.q)}%`;
-    const searchClause = or(
-      sql`${students.schoolNumber} ILIKE ${pattern} ESCAPE '\\'`,
-      sql`${students.firstName} ILIKE ${pattern} ESCAPE '\\'`,
-      sql`${students.lastName} ILIKE ${pattern} ESCAPE '\\'`,
-      sql`(${students.firstName} || ' ' || ${students.lastName}) ILIKE ${pattern} ESCAPE '\\'`,
-    );
+    const searchClause = studentMatches(`%${escapeIlikePattern(query.q)}%`);
     if (searchClause) {
       conditions.push(searchClause);
     }

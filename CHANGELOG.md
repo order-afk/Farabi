@@ -52,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Text on the login booklet and on the inactive step of the circulation desk now has WCAG AA contrast in all 24 theme combinations.
 - Fields in the progress and reading-journal dialogs have labels that screen readers can announce.
-- Catalog and kiosk search now ignore letter case the Turkish way whatever system PostgreSQL runs on: `ışık` finds `IŞIK`, `ÇALIKUŞU` finds `Çalıkuşu`, `istanbul` finds `İSTANBUL`. `İ`, `I`, `ı` and `i` count as one letter, so that foreign titles are still found. Searches use an index, so they stay fast in large catalogues.
+- Catalog, kiosk, student, loan and copy search now ignore letter case the Turkish way whatever system PostgreSQL runs on: `ışık` finds `IŞIK`, `ÇALIKUŞU` finds `Çalıkuşu`, `istanbul` finds `İSTANBUL`. `İ`, `I`, `ı` and `i` count as one letter, so that foreign titles are still found. Title searches use an index, so they stay fast in large catalogues.
 - Reloading a page while its session was being renewed no longer signs the user out on every device. The same renewal can be repeated for 15 seconds; any older token, or a later repeat, still ends all of the user's sessions at that school.
 - When a student with a book held for them borrows another copy of the same title, the held copy now goes to the next active student in the queue, or back to the shelf. Before, it stayed "Rezerve" with no owner.
 - New copies, copies imported from a MEB file and copies restored from lost, withdrawn, damaged or repair status are now held for the first active student in the queue. Before, anyone could borrow them first.

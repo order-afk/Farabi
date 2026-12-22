@@ -24,7 +24,6 @@ import {
   count,
   desc,
   eq,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -49,6 +48,11 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import {
+  escapeIlikePattern,
+  searchMatches,
+  studentMatches,
+} from "../inventory-helpers";
 
 type DbTransaction = Parameters<Parameters<FarabiDatabase["transaction"]>[0]>[0];
 type DbExecutor = FarabiDatabase | DbTransaction;
@@ -89,10 +93,6 @@ export function computeAcademicYear(date: Date): string {
     return `${year}-${year + 1}`;
   }
   return `${year - 1}-${year}`;
-}
-
-function escapeIlikePattern(raw: string): string {
-  return raw.replace(/[\\%_]/g, "\\$&");
 }
 
 function isUniqueViolationError(err: unknown): boolean {
@@ -1755,13 +1755,36 @@ export async function listLoans(
 
   if (query.q !== undefined) {
     const pattern = `%${escapeIlikePattern(query.q)}%`;
+    // Each table is searched once by itself. Comparing the joined rows would work out the search keys
+    // of the same student, copy and title again for each of their loans.
     const searchClause = or(
-      ilike(copies.assetNumber, pattern),
-      ilike(catalogRecords.title, pattern),
-      ilike(students.schoolNumber, pattern),
-      ilike(
-        sql`concat_ws(' ', ${students.firstName}, ${students.lastName})`,
-        pattern,
+      inArray(
+        loans.copyId,
+        db
+          .select({ id: copies.id })
+          .from(copies)
+          .where(
+            and(
+              eq(copies.schoolId, actor.schoolId),
+              searchMatches(copies.assetNumber, pattern),
+            ),
+          ),
+      ),
+      inArray(
+        catalogRecords.id,
+        db
+          .select({ id: catalogRecords.id })
+          .from(catalogRecords)
+          .where(searchMatches(catalogRecords.title, pattern)),
+      ),
+      inArray(
+        loans.studentId,
+        db
+          .select({ id: students.id })
+          .from(students)
+          .where(
+            and(eq(students.schoolId, actor.schoolId), studentMatches(pattern)),
+          ),
       ),
     );
     if (searchClause) {
