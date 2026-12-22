@@ -17,7 +17,10 @@ import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 import { CameraIcon, CloseIcon, SearchIcon } from "./Icons";
 
 interface BarcodeLookupBarProps {
-  onOpenMaterial: (schoolMaterialId: string) => void;
+  /** Omitted when the user may not open material details. */
+  onOpenMaterial?: (schoolMaterialId: string) => void;
+  /** Ends the current session, then opens the kiosk. */
+  onOpenKiosk: (schoolCode: string, shelf: string) => Promise<void>;
   enabled?: boolean;
   variant?: "card" | "topbar";
   resetKey?: string;
@@ -25,6 +28,7 @@ interface BarcodeLookupBarProps {
 
 export function BarcodeLookupBar({
   onOpenMaterial,
+  onOpenKiosk,
   enabled = true,
   variant = "card",
   resetKey,
@@ -37,8 +41,10 @@ export function BarcodeLookupBar({
     shelfCode: string;
   } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [openingKiosk, setOpeningKiosk] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const inFlightRef = useRef(false);
+  const hasFeedback = Boolean(result || errorMessage || detectedShelf);
 
   const clearLookup = useCallback(() => {
     setResult(null);
@@ -88,22 +94,24 @@ export function BarcodeLookupBar({
   });
 
   useEffect(() => {
-    if (variant !== "topbar" || (!result && !errorMessage)) {
+    if (variant !== "topbar" || !hasFeedback) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setResult(null);
+        setDetectedShelf(null);
         setErrorMessage(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [variant, result, errorMessage]);
+  }, [variant, hasFeedback]);
 
   useEffect(() => {
     if (variant === "topbar") {
       setResult(null);
+      setDetectedShelf(null);
       setErrorMessage(null);
     }
   }, [variant, resetKey]);
@@ -118,7 +126,16 @@ export function BarcodeLookupBar({
       setResult(null);
       setErrorMessage(null);
     }
-    onOpenMaterial(schoolMaterialId);
+    onOpenMaterial?.(schoolMaterialId);
+  };
+
+  const handleOpenKiosk = async (schoolCode: string, shelf: string) => {
+    setOpeningKiosk(true);
+    try {
+      await onOpenKiosk(schoolCode, shelf);
+    } finally {
+      setOpeningKiosk(false);
+    }
   };
 
   const renderResultContent = () => {
@@ -142,13 +159,26 @@ export function BarcodeLookupBar({
             görmek için Teneffüs Raf Bulucu (Kiosk) ekranını açabilirsiniz.
           </p>
           {detectedShelf.schoolCode && (
-            <a
-              href={`/?kiosk=${encodeURIComponent(detectedShelf.schoolCode)}&shelf=${encodeURIComponent(detectedShelf.shelfCode)}`}
-              className="inline-block rounded px-2.5 py-1 text-xs font-bold underline"
-              style={{ color: "var(--farabi-teal-text)" }}
-            >
-              {detectedShelf.shelfCode} Rafını Kiosk&apos;ta Aç
-            </a>
+            <>
+              <p className="text-xs font-semibold">
+                Kiosk açılırken oturumunuz kapatılır.
+              </p>
+              <button
+                type="button"
+                disabled={openingKiosk}
+                onClick={() =>
+                  void handleOpenKiosk(
+                    detectedShelf.schoolCode!,
+                    detectedShelf.shelfCode,
+                  )
+                }
+                data-testid="barcode-open-kiosk"
+                className="rounded px-2.5 py-1 text-xs font-bold underline cursor-pointer disabled:opacity-60"
+                style={{ color: "var(--farabi-teal-text)" }}
+              >
+                {detectedShelf.shelfCode} Rafını Kiosk&apos;ta Aç
+              </button>
+            </>
           )}
         </div>
       );
@@ -211,20 +241,22 @@ export function BarcodeLookupBar({
                     Kondisyon: {COPY_CONDITION_LABELS_TR[result.copy.condition]}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleOpenAndDismiss(result.copy!.schoolMaterialId)
-                  }
-                  className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--farabi-surface-subtle)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
-                >
-                  Materyale Git
-                </button>
+                {onOpenMaterial && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenAndDismiss(result.copy!.schoolMaterialId)
+                    }
+                    className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text)",
+                    }}
+                  >
+                    Materyale Git
+                  </button>
+                )}
               </div>
             ) : (
               <p style={{ color: "var(--farabi-text-muted)" }}>
@@ -264,18 +296,20 @@ export function BarcodeLookupBar({
                         {mat.availableCopies}/{mat.totalCopies}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAndDismiss(mat.schoolMaterialId)}
-                      className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                      style={{
-                        backgroundColor: "var(--farabi-surface-subtle)",
-                        borderColor: "var(--farabi-border)",
-                        color: "var(--farabi-text)",
-                      }}
-                    >
-                      Detay
-                    </button>
+                    {onOpenMaterial && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAndDismiss(mat.schoolMaterialId)}
+                        className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor: "var(--farabi-surface-subtle)",
+                          borderColor: "var(--farabi-border)",
+                          color: "var(--farabi-text)",
+                        }}
+                      >
+                        Detay
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -296,8 +330,11 @@ export function BarcodeLookupBar({
               className="text-xs mt-0.5 tabular-nums"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Okul No: {result.student.schoolNumber} • Sınıf:{" "}
-              {result.student.grade}/{result.student.section} • Durum:{" "}
+              Okul No: {result.student.schoolNumber}
+              {result.student.grade && result.student.section
+                ? ` • Sınıf: ${result.student.grade}/${result.student.section}`
+                : ""}{" "}
+              • Durum:{" "}
               {result.student.isActive ? "Aktif" : "Pasif"}
             </p>
           </div>
@@ -321,8 +358,6 @@ export function BarcodeLookupBar({
   };
 
   if (variant === "topbar") {
-    const hasFeedback = Boolean(result || errorMessage);
-
     return (
       <section
         aria-label="Hızlı Barkod Sorgu"
@@ -492,7 +527,7 @@ export function BarcodeLookupBar({
         >
           {loading ? "Sorgulanıyor..." : "Sorgula"}
         </button>
-        {(result || errorMessage) && (
+        {hasFeedback && (
           <button
             type="button"
             onClick={clearLookup}
@@ -508,7 +543,7 @@ export function BarcodeLookupBar({
         )}
       </form>
 
-      {(result || errorMessage) && (
+      {hasFeedback && (
         <div className="mt-3">{renderResultContent()}</div>
       )}
 

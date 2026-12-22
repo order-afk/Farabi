@@ -31,7 +31,6 @@ export async function registerReservationRoutes(
         deps.guards.requireRole([
           "school_admin",
           "librarian",
-          "student_assistant",
           "student",
         ]),
       ],
@@ -52,7 +51,6 @@ export async function registerReservationRoutes(
         deps.guards.requireRole([
           "school_admin",
           "librarian",
-          "student_assistant",
           "student",
         ]),
       ],
@@ -73,7 +71,6 @@ export async function registerReservationRoutes(
         deps.guards.requireRole([
           "school_admin",
           "librarian",
-          "student_assistant",
           "student",
         ]),
       ],

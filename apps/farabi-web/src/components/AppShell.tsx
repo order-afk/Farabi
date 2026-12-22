@@ -32,6 +32,7 @@ import {
   MenuIcon,
   ReportsIcon,
   ReserveIcon,
+  SearchIcon,
   SettingsIcon,
   StudentsIcon,
   TransferIcon,
@@ -60,6 +61,7 @@ const UnitsPage = lazy(() => import("./UnitsPage"));
 interface AppShellProps {
   user: AuthUser;
   onLogout: () => Promise<void>;
+  onOpenKiosk: (schoolCode: string, shelf?: string) => Promise<void>;
   onSchoolLogoUpdated?: (dataUrl: string | null) => void;
 }
 
@@ -88,9 +90,22 @@ interface NavGroup {
 }
 
 function getNavGroupsForRole(role: UserRole): ReadonlyArray<NavGroup> {
-  if (DESK_ROLES.has(role)) {
-    const canMutate = MUTATION_ROLES.has(role);
-    const groups: NavGroup[] = [
+  if (role === "student_assistant") {
+    // The API refuses this role everything except checkout, return and scans.
+    return [
+      {
+        id: "daily",
+        label: "Günlük İşlem",
+        items: [
+          { id: "circulation", label: "Dolaşım Masası", icon: DeskIcon },
+          { id: "scan", label: "Barkod Sorgu", icon: SearchIcon },
+        ],
+      },
+    ];
+  }
+
+  if (MUTATION_ROLES.has(role)) {
+    return [
       {
         id: "daily",
         label: "Günlük İşlem",
@@ -105,18 +120,11 @@ function getNavGroupsForRole(role: UserRole): ReadonlyArray<NavGroup> {
         label: "Koleksiyon",
         items: [
           { id: "catalog", label: "Katalog", icon: CatalogIcon },
-          ...(canMutate
-            ? [
-                { id: "students", label: "Öğrenciler", icon: StudentsIcon },
-                { id: "units", label: "Birimler", icon: BranchesIcon },
-              ]
-            : []),
+          { id: "students", label: "Öğrenciler", icon: StudentsIcon },
+          { id: "units", label: "Birimler", icon: BranchesIcon },
         ],
       },
-    ];
-
-    if (canMutate) {
-      groups.push({
+      {
         id: "management",
         label: "Yönetim",
         items: [
@@ -124,10 +132,8 @@ function getNavGroupsForRole(role: UserRole): ReadonlyArray<NavGroup> {
           { id: "reports", label: "Raporlar", icon: ReportsIcon },
           { id: "ops", label: "Ayarlar & Yedek", icon: SettingsIcon },
         ],
-      });
-    }
-
-    return groups.filter((group) => group.items.length > 0);
+      },
+    ];
   }
 
   if (role === "student") {
@@ -211,7 +217,12 @@ function formatTurkishToday(): string {
   }).format(new Date());
 }
 
-export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps) {
+export function AppShell({
+  user,
+  onLogout,
+  onOpenKiosk,
+  onSchoolLogoUpdated,
+}: AppShellProps) {
   const isDesktop = useIsDesktop();
   const isLibrarianMode = DESK_ROLES.has(user.role);
   const canMutateInventory = MUTATION_ROLES.has(user.role);
@@ -246,6 +257,10 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
   const [changePasswordSuccess, setChangePasswordSuccess] = useState<
     string | null
   >(null);
+
+  // The desk and the scan page listen to the USB scanner themselves.
+  const showTopbarLookup =
+    canMutateInventory && activeSection !== "circulation";
 
   const roleLabel = USER_ROLE_LABELS_TR[user.role];
   const modeLabel = isLibrarianMode
@@ -533,10 +548,20 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
     }
 
     if (activeSection === "circulation" && isLibrarianMode) {
-      return <CirculationDeskPage />;
+      return <CirculationDeskPage canViewLoans={canMutateInventory} />;
     }
 
-    if (activeSection === "loans" && isLibrarianMode) {
+    if (activeSection === "scan") {
+      return (
+        <BarcodeLookupBar
+          variant="card"
+          enabled={!showChangePassword && !mobileNavOpen}
+          onOpenKiosk={onOpenKiosk}
+        />
+      );
+    }
+
+    if (activeSection === "loans" && canMutateInventory) {
       return (
         <LoansPage
           onNavigateToCirculation={() => handleNavClick("circulation")}
@@ -544,7 +569,7 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
       );
     }
 
-    if (activeSection === "reservations" && isLibrarianMode) {
+    if (activeSection === "reservations" && canMutateInventory) {
       return (
         <ReservationsPage
           onNavigateToCirculation={() => handleNavClick("circulation")}
@@ -705,12 +730,13 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
           {isDesktop ? (
             <>
               <div className="flex-1 min-w-0 flex items-center gap-3">
-                {isLibrarianMode && activeSection !== "circulation" ? (
+                {showTopbarLookup ? (
                   <BarcodeLookupBar
                     variant="topbar"
                     enabled={!showChangePassword && !mobileNavOpen}
                     resetKey={`${activeSection}:${selectedMaterialId ?? ""}`}
                     onOpenMaterial={handleOpenMaterial}
+                    onOpenKiosk={onOpenKiosk}
                   />
                 ) : (
                   <div className="flex items-center gap-2 min-w-0">
@@ -923,7 +949,7 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
         </header>
 
         {/* Compact mobile staff barcode bar (only for staff outside Circulation Desk) */}
-        {!isDesktop && isLibrarianMode && activeSection !== "circulation" && (
+        {!isDesktop && showTopbarLookup && (
           <div
             className="border-b px-3 py-2"
             style={{
@@ -936,6 +962,7 @@ export function AppShell({ user, onLogout, onSchoolLogoUpdated }: AppShellProps)
               enabled={!showChangePassword && !mobileNavOpen}
               resetKey={`${activeSection}:${selectedMaterialId ?? ""}`}
               onOpenMaterial={handleOpenMaterial}
+              onOpenKiosk={onOpenKiosk}
             />
           </div>
         )}

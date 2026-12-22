@@ -13,12 +13,54 @@ import {
 let inMemoryAccessToken: string | null = null;
 let inflightRefreshPromise: Promise<AuthUser | null> | null = null;
 
-export function getAccessToken(): string | null {
-  return inMemoryAccessToken;
+let inflightLogoutPromise: Promise<void> | null = null;
+
+/**
+ * Set before every logout request and removed once the server confirms it (or the user signs in again).
+ * While it is set the refresh cookie may still be valid, so no session may be restored from it.
+ */
+const LOGOUT_PENDING_STORAGE_KEY = "farabi_logout_pending";
+const LOGOUT_TIMEOUT_MS = 10_000;
+let logoutPendingInMemory = false;
+
+export function isLogoutPending(): boolean {
+  try {
+    return (
+      logoutPendingInMemory ||
+      window.localStorage.getItem(LOGOUT_PENDING_STORAGE_KEY) !== null
+    );
+  } catch {
+    return logoutPendingInMemory;
+  }
 }
 
-export function clearAccessToken(): void {
-  inMemoryAccessToken = null;
+function setLogoutPending(pending: boolean): void {
+  logoutPendingInMemory = pending;
+  try {
+    if (pending) {
+      window.localStorage.setItem(LOGOUT_PENDING_STORAGE_KEY, "1");
+    } else {
+      window.localStorage.removeItem(LOGOUT_PENDING_STORAGE_KEY);
+    }
+  } catch {
+    // Without storage the in-memory flag still protects this page.
+  }
+}
+
+/** Calls back when another tab starts logging out: the refresh cookie is shared, so this tab must close too. */
+export function onLogoutInOtherTab(callback: () => void): () => void {
+  const listener = (event: StorageEvent) => {
+    if (event.key === LOGOUT_PENDING_STORAGE_KEY && event.newValue !== null) {
+      inMemoryAccessToken = null;
+      callback();
+    }
+  };
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
 }
 
 async function parseErrorMessage(
@@ -40,6 +82,9 @@ async function parseErrorMessage(
 export async function loginWithPassword(
   credentials: LoginRequest,
 ): Promise<AuthUser> {
+  // A logout answered after this login would clear the new session's cookie.
+  await inflightLogoutPromise?.catch(() => undefined);
+
   const res = await fetch("/api/v1/auth/login", {
     method: "POST",
     credentials: "include",
@@ -59,6 +104,7 @@ export async function loginWithPassword(
 
   const data: AuthResponse = authResponseSchema.parse(await res.json());
   inMemoryAccessToken = data.accessToken;
+  setLogoutPending(false);
   return data.user;
 }
 
@@ -157,8 +203,16 @@ async function runWithCrossTabRefreshLock<T>(task: () => Promise<T>): Promise<T>
 /**
  * Restores an authenticated session via the HttpOnly refresh cookie.
  * Deduplicates concurrent calls in-tab and serializes across tabs so cookie rotation never triggers reuse detection.
+ * If an earlier logout is still unconfirmed it is retried instead, and nobody is signed in either way.
  */
 export function restoreSession(): Promise<AuthUser | null> {
+  if (isLogoutPending()) {
+    return logoutSession().then(
+      () => null,
+      () => null,
+    );
+  }
+
   if (inflightRefreshPromise) {
     return inflightRefreshPromise;
   }
@@ -176,6 +230,10 @@ export function restoreSession(): Promise<AuthUser | null> {
       }
 
       const data: AuthResponse = authResponseSchema.parse(await res.json());
+      if (isLogoutPending()) {
+        // The user logged out while this refresh was on its way.
+        return null;
+      }
       inMemoryAccessToken = data.accessToken;
       return data.user;
     } catch {
@@ -189,16 +247,34 @@ export function restoreSession(): Promise<AuthUser | null> {
   return inflightRefreshPromise;
 }
 
-export async function logoutSession(): Promise<void> {
+/**
+ * Forgets the access token at once, then asks the server to revoke the session.
+ * Rejects if the server did not confirm: the session then stays blocked in this browser, across reloads,
+ * until a retry succeeds or someone signs in.
+ */
+export function logoutSession(): Promise<void> {
   inMemoryAccessToken = null;
-  try {
-    await fetch("/api/v1/auth/logout", {
+  if (inflightLogoutPromise) {
+    return inflightLogoutPromise;
+  }
+  setLogoutPending(true);
+
+  // Runs after any refresh in progress, so the cookie revoked here is the latest one.
+  inflightLogoutPromise = runWithCrossTabRefreshLock(async () => {
+    const res = await fetch("/api/v1/auth/logout", {
       method: "POST",
       credentials: "include",
+      signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
     });
-  } catch {
-    // Even if network disconnects, local memory token is already cleared.
-  }
+    if (!res.ok) {
+      throw new Error(`Logout failed with status ${res.status}.`);
+    }
+    setLogoutPending(false);
+  }).finally(() => {
+    inflightLogoutPromise = null;
+  });
+
+  return inflightLogoutPromise;
 }
 
 export async function changePassword(

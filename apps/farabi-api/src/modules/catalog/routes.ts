@@ -41,7 +41,6 @@ interface RegisterCatalogRoutesDeps {
 const DESK_ROLES: ReadonlySet<UserRole> = new Set([
   "school_admin",
   "librarian",
-  "student_assistant",
 ]);
 
 export async function registerCatalogRoutes(

@@ -40,7 +40,7 @@ export async function registerUnitRoutes(
     {
       preHandler: [
         guards.requireAuth,
-        guards.requireRole(["school_admin", "librarian", "student_assistant"]),
+        guards.requireRole(["school_admin", "librarian"]),
       ],
     },
     async (req, reply) => {

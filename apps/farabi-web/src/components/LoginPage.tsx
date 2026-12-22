@@ -7,10 +7,20 @@ import { ThemeToggle } from "./ThemeToggle";
 
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
-  onOpenKiosk?: (schoolCode: string) => void;
+  onOpenKiosk?: (schoolCode: string) => Promise<void>;
+  /** The previous session could not be closed on the server. */
+  logoutFailure?: {
+    readonly blockedKiosk: boolean;
+    readonly onRetry: () => Promise<void>;
+  } | null;
 }
 
-export function LoginPage({ onLoginSuccess, onOpenKiosk }: LoginPageProps) {
+export function LoginPage({
+  onLoginSuccess,
+  onOpenKiosk,
+  logoutFailure,
+}: LoginPageProps) {
+  const [retryingLogout, setRetryingLogout] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -26,6 +36,15 @@ export function LoginPage({ onLoginSuccess, onOpenKiosk }: LoginPageProps) {
       return "DZC-FARABI-AL";
     }
   });
+
+  const handleRetryLogout = async () => {
+    setRetryingLogout(true);
+    try {
+      await logoutFailure?.onRetry();
+    } finally {
+      setRetryingLogout(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -147,6 +166,44 @@ export function LoginPage({ onLoginSuccess, onOpenKiosk }: LoginPageProps) {
                 Okul Kütüphanesi Yönetim ve Öğrenci Platformu
               </p>
             </div>
+
+            {logoutFailure && (
+              <div
+                role="alert"
+                data-testid="logout-warning"
+                className="mb-4 rounded border px-3 py-2.5 text-sm space-y-2"
+                style={{
+                  backgroundColor: "var(--warning-bg)",
+                  borderColor: "var(--warning-border)",
+                  color: "var(--warning-fg)",
+                }}
+              >
+                <p className="font-bold">
+                  {logoutFailure.blockedKiosk
+                    ? "Önceki oturum kapatılamadığı için kiosk açılmadı."
+                    : "Çıkış işlemi sunucuda tamamlanamadı."}
+                </p>
+                <p>
+                  Önceki oturum sunucuda hâlâ açık olabilir. Bilgisayarın
+                  başından ayrılmadan önce bağlantıyı kontrol edip tekrar
+                  deneyin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleRetryLogout()}
+                  disabled={retryingLogout}
+                  data-testid="logout-retry"
+                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border-strong)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  {retryingLogout ? "Deneniyor..." : "Çıkışı Tekrar Dene"}
+                </button>
+              </div>
+            )}
 
             {errorMessage !== null && (
               <div
@@ -276,7 +333,7 @@ export function LoginPage({ onLoginSuccess, onOpenKiosk }: LoginPageProps) {
                     data-testid="open-kiosk-btn"
                     onClick={() => {
                       const code = kioskSchoolCode.trim() || "DZC-FARABI-AL";
-                      onOpenKiosk(code);
+                      void onOpenKiosk(code);
                     }}
                     className="flex-1 rounded border px-3 py-2 text-xs font-semibold cursor-pointer"
                     style={{

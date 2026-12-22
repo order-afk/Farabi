@@ -558,20 +558,20 @@ describe("Inventory, Copies, Units & Barcode Lookup Integration (PostgreSQL 16)"
     });
     expect(studentCreateMat.statusCode).toBe(403);
 
-    // student_assistant can read units, copies, and barcode lookup
+    // student_assistant can scan barcodes, but not browse units or copies
     const assistantUnits = await app.inject({
       method: "GET",
       url: "/api/v1/units",
       headers: { authorization: `Bearer ${assistantTokenA}` },
     });
-    expect(assistantUnits.statusCode).toBe(200);
+    expect(assistantUnits.statusCode).toBe(403);
 
     const assistantCopies = await app.inject({
       method: "GET",
       url: "/api/v1/copies",
       headers: { authorization: `Bearer ${assistantTokenA}` },
     });
-    expect(assistantCopies.statusCode).toBe(200);
+    expect(assistantCopies.statusCode).toBe(403);
 
     const assistantBarcode = await app.inject({
       method: "POST",

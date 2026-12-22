@@ -25,6 +25,26 @@ declare module "fastify" {
   }
 }
 
+/**
+ * The only authenticated routes a duty student may call: checkout, return, scan and their own account.
+ * Enforced in `requireAuth`, so a new route is closed to this role until it is added here.
+ */
+const STUDENT_ASSISTANT_ROUTES: ReadonlySet<string> = new Set([
+  "GET /api/v1/auth/me",
+  "POST /api/v1/auth/change-password",
+  "POST /api/v1/barcode/lookup",
+  "POST /api/v1/circulation/checkout",
+  "POST /api/v1/circulation/return",
+]);
+
+function forbiddenError(): AppError {
+  return new AppError(
+    403,
+    "FORBIDDEN",
+    "Bu işlem için yetkiniz bulunmamaktadır.",
+  );
+}
+
 function extractBearerToken(authorizationHeader: string | undefined): string | null {
   if (!authorizationHeader) {
     return null;
@@ -97,6 +117,13 @@ export function createAuthGuards(deps: {
       );
     }
 
+    if (
+      row.role === "student_assistant" &&
+      !STUDENT_ASSISTANT_ROUTES.has(`${req.method} ${req.routeOptions.url}`)
+    ) {
+      throw forbiddenError();
+    }
+
     const frozenPermissions = Object.freeze({ ...(row.permissionsJson ?? {}) });
 
     req.auth = Object.freeze({
@@ -125,11 +152,7 @@ export function createAuthGuards(deps: {
         await requireAuth(req, reply);
       }
       if (!req.auth || !allowedRoles.includes(req.auth.role)) {
-        throw new AppError(
-          403,
-          "FORBIDDEN",
-          "Bu işlem için yetkiniz bulunmamaktadır.",
-        );
+        throw forbiddenError();
       }
     };
   };
