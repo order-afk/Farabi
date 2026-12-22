@@ -424,6 +424,7 @@ export const loans = pgTable(
       .references(() => schools.id, { onDelete: "restrict" }),
     copyId: uuid("copy_id").notNull(),
     studentId: uuid("student_id"),
+    /** The borrowing teacher. A loan has either this or a student. */
     borrowerUserId: uuid("borrower_user_id").references(() => users.id, {
       onDelete: "restrict",
     }),
@@ -455,12 +456,17 @@ export const loans = pgTable(
       foreignColumns: [students.schoolId, students.id],
       name: "loans_school_student_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.schoolId, t.borrowerUserId],
+      foreignColumns: [memberships.schoolId, memberships.userId],
+      name: "loans_school_borrower_fk",
+    }).onDelete("restrict"),
     uniqueIndex("loans_active_copy_uidx")
       .on(t.copyId)
       .where(sql`${t.returnedAt} IS NULL`),
     check(
-      "loans_borrower_present_chk",
-      sql`${t.studentId} IS NOT NULL OR ${t.borrowerUserId} IS NOT NULL`,
+      "loans_one_borrower_chk",
+      sql`num_nonnulls(${t.studentId}, ${t.borrowerUserId}) = 1`,
     ),
     check(
       "loans_renewal_count_non_negative_chk",
@@ -472,6 +478,9 @@ export const loans = pgTable(
     ),
     check("loans_due_after_loaned_chk", sql`${t.dueAt} > ${t.loanedAt}`),
     index("loans_school_student_idx").on(t.schoolId, t.studentId),
+    index("loans_school_borrower_idx")
+      .on(t.schoolId, t.borrowerUserId)
+      .where(sql`${t.borrowerUserId} IS NOT NULL`),
     index("loans_school_due_at_idx").on(t.schoolId, t.dueAt),
   ],
 );

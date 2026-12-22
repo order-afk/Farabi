@@ -7,6 +7,7 @@ import {
   type CopyCondition,
   type ReservationDto,
   type StudentCardDeskSummary,
+  type TeacherSummaryDto,
 } from "@farabi/shared";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 import { formatApiError } from "../lib/api-client";
@@ -15,6 +16,7 @@ import { formatDateTimeTr, formatDateTr } from "../lib/date-format";
 import { lookupBarcode } from "../lib/inventory-client";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 import { CameraIcon, UserIcon } from "./Icons";
+import { TeacherPickerDialog } from "./TeacherPickerDialog";
 
 type DeskMode = "checkout" | "return";
 type CameraTarget = "student" | "checkout_copy" | "return_copy" | null;
@@ -28,6 +30,14 @@ interface SelectedStudent {
   section?: string;
   isActive?: boolean;
 }
+
+interface SelectedTeacher {
+  kind: "teacher";
+  teacherUserId: string;
+  fullName: string;
+}
+
+type SelectedBorrower = SelectedStudent | SelectedTeacher;
 
 interface DeskFeedback {
   tone: "success" | "warning" | "error";
@@ -67,16 +77,16 @@ function formatCurrentTimeTr(): string {
 }
 
 interface CirculationDeskPageProps {
-  /** Loan lists are closed to student assistants. */
-  canViewLoans: boolean;
+  /** False for student assistants: no loan lists and no lending to teachers. */
+  isLibraryStaff: boolean;
 }
 
 export default function CirculationDeskPage({
-  canViewLoans,
+  isLibraryStaff,
 }: CirculationDeskPageProps) {
   const [mode, setMode] = useState<DeskMode>("checkout");
-  const [selectedStudent, setSelectedStudent] =
-    useState<SelectedStudent | null>(null);
+  const [borrower, setBorrower] = useState<SelectedBorrower | null>(null);
+  const [teacherPickerOpen, setTeacherPickerOpen] = useState(false);
   const [studentInput, setStudentInput] = useState("");
   const [copyInput, setCopyInput] = useState("");
   const [returnCondition, setReturnCondition] =
@@ -87,13 +97,15 @@ export default function CirculationDeskPage({
     useState<ReservationDto | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLogEntry[]>([]);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget>(null);
-  const [studentLoanStats, setStudentLoanStats] = useState<{
+  const [loanStats, setLoanStats] = useState<{
     activeCount: number;
     overdueCount: number;
   } | null>(null);
   /** Scans that arrived while a request was running. They were not saved and must be repeated. */
   const [missedScans, setMissedScans] = useState<string[]>([]);
   const inFlightRef = useRef(false);
+  /** Ignores the loan counts of a borrower who is no longer the selected one. */
+  const latestStatsRef = useRef(0);
   const sectionRef = useRef<HTMLElement>(null);
   const studentInputRef = useRef<HTMLInputElement>(null);
   const copyInputRef = useRef<HTMLInputElement>(null);
@@ -119,42 +131,55 @@ export default function CirculationDeskPage({
     setMissedScans((prev) => prev.filter((item) => item !== label));
   }, []);
 
-  const refreshSelectedStudentStats = useCallback(
-    async (student: SelectedStudent | null) => {
-      if (!student || !canViewLoans) {
-        setStudentLoanStats(null);
+  const refreshLoanStats = useCallback(
+    async (current: SelectedBorrower | null) => {
+      latestStatsRef.current += 1;
+      const request = latestStatsRef.current;
+      if (!current || !isLibraryStaff) {
+        setLoanStats(null);
         return;
       }
       try {
-        const res = await listLoans({
-          page: 1,
-          limit: 25,
-          status: "active",
-          q: student.schoolNumber,
-        });
-        const matched = res.items.filter(
-          (loan) =>
-            (student.studentId && loan.studentId === student.studentId) ||
-            loan.studentSchoolNumber?.toUpperCase() ===
-              student.schoolNumber.toUpperCase(),
+        const res = await listLoans(
+          current.kind === "teacher"
+            ? {
+                limit: 100,
+                status: "active",
+                teacherUserId: current.teacherUserId,
+              }
+            : { page: 1, limit: 25, status: "active", q: current.schoolNumber },
         );
+        if (request !== latestStatsRef.current) {
+          return;
+        }
+        const matched =
+          current.kind === "teacher"
+            ? res.items
+            : res.items.filter(
+                (loan) =>
+                  (current.studentId && loan.studentId === current.studentId) ||
+                  loan.studentSchoolNumber?.toUpperCase() ===
+                    current.schoolNumber.toUpperCase(),
+              );
         const overdueCount = matched.filter(
           (loan) => loan.isOverdue || loan.status === "overdue",
         ).length;
-        setStudentLoanStats({
+        setLoanStats({
           activeCount: matched.length,
           overdueCount,
         });
       } catch {
-        setStudentLoanStats(null);
+        if (request === latestStatsRef.current) {
+          setLoanStats(null);
+        }
       }
     },
-    [canViewLoans],
+    [isLibraryStaff],
   );
 
   useEffect(() => {
-    void refreshSelectedStudentStats(selectedStudent);
-  }, [selectedStudent, refreshSelectedStudentStats]);
+    void refreshLoanStats(borrower);
+  }, [borrower, refreshLoanStats]);
 
   const appendLog = useCallback((entry: Omit<SessionLogEntry, "id" | "time">) => {
     const newEntry: SessionLogEntry = {
@@ -165,8 +190,8 @@ export default function CirculationDeskPage({
     setSessionLog((prev) => [newEntry, ...prev].slice(0, MAX_SESSION_LOG));
   }, []);
 
-  const clearDeskStudent = useCallback(() => {
-    setSelectedStudent(null);
+  const clearBorrower = useCallback(() => {
+    setBorrower(null);
     setStudentInput("");
     setFeedback(null);
     studentInputRef.current?.focus();
@@ -174,7 +199,7 @@ export default function CirculationDeskPage({
 
   const selectSchoolNumber = useCallback(
     (schoolNumber: string) => {
-      setSelectedStudent({ kind: "schoolNumber", schoolNumber });
+      setBorrower({ kind: "schoolNumber", schoolNumber });
       clearMissedScan(schoolNumber);
       setFeedback({
         tone: "success",
@@ -183,6 +208,22 @@ export default function CirculationDeskPage({
     },
     [clearMissedScan],
   );
+
+  const selectTeacher = (teacher: TeacherSummaryDto) => {
+    setTeacherPickerOpen(false);
+    setStudentInput("");
+    setPromotedReservation(null);
+    setBorrower({
+      kind: "teacher",
+      teacherUserId: teacher.userId,
+      fullName: teacher.fullName,
+    });
+    setFeedback({
+      tone: "success",
+      message: `Öğretmen seçildi: ${teacher.fullName}. Şimdi kitabın demirbaş barkodunu okutun.`,
+    });
+    copyInputRef.current?.focus();
+  };
 
   /** After a request: moves on to the book field, unless another scan is already being typed. */
   const leaveEmptyStudentField = useCallback(() => {
@@ -218,7 +259,7 @@ export default function CirculationDeskPage({
         });
         return;
       }
-      setSelectedStudent({
+      setBorrower({
         kind: "card",
         studentId: student.id,
         fullName: student.fullName,
@@ -283,12 +324,12 @@ export default function CirculationDeskPage({
   );
 
   const performCheckout = useCallback(
-    async (assetNumber: string, studentOverride?: SelectedStudent) => {
+    async (assetNumber: string, borrowerOverride?: SelectedBorrower) => {
       if (inFlightRef.current) {
         return;
       }
-      const activeStudent = studentOverride ?? selectedStudent;
-      if (!activeStudent) {
+      const activeBorrower = borrowerOverride ?? borrower;
+      if (!activeBorrower) {
         setFeedback({
           tone: "warning",
           message:
@@ -302,30 +343,34 @@ export default function CirculationDeskPage({
       setPromotedReservation(null);
       try {
         const payload =
-          activeStudent.studentId !== undefined
-            ? { studentId: activeStudent.studentId, assetNumber }
-            : { schoolNumber: activeStudent.schoolNumber, assetNumber };
+          activeBorrower.kind === "teacher"
+            ? { teacherUserId: activeBorrower.teacherUserId, assetNumber }
+            : activeBorrower.studentId !== undefined
+              ? { studentId: activeBorrower.studentId, assetNumber }
+              : { schoolNumber: activeBorrower.schoolNumber, assetNumber };
         const result = await checkoutCopy(payload);
         const dueDateText = formatDateTr(result.loan.dueAt);
-        const studentLabel =
-          result.loan.studentFullName ??
-          result.loan.studentSchoolNumber ??
-          activeStudent.schoolNumber;
+        const borrowerLabel =
+          activeBorrower.kind === "teacher"
+            ? activeBorrower.fullName
+            : (result.loan.studentFullName ??
+              result.loan.studentSchoolNumber ??
+              activeBorrower.schoolNumber);
         const fulfilledNote = result.fulfilledReservationId
           ? " Rezervasyon teslim edildi."
           : "";
         setFeedback({
           tone: "success",
-          message: `Ödünç verildi: ${result.loan.materialTitle} (${result.loan.assetNumber}) — ${studentLabel}. Son Teslim Tarihi: ${dueDateText}.${fulfilledNote}`,
+          message: `Ödünç verildi: ${result.loan.materialTitle} (${result.loan.assetNumber}) — ${borrowerLabel}. Son Teslim Tarihi: ${dueDateText}.${fulfilledNote}`,
         });
         clearMissedScan(assetNumber);
         appendLog({
           type: "checkout",
           assetNumber: result.loan.assetNumber,
           title: result.loan.materialTitle,
-          detail: `${studentLabel} • Son Teslim: ${dueDateText}`,
+          detail: `${borrowerLabel} • Son Teslim: ${dueDateText}`,
         });
-        void refreshSelectedStudentStats(activeStudent);
+        void refreshLoanStats(activeBorrower);
       } catch (err) {
         setFeedback({
           tone: "error",
@@ -339,8 +384,8 @@ export default function CirculationDeskPage({
     [
       appendLog,
       clearMissedScan,
-      refreshSelectedStudentStats,
-      selectedStudent,
+      borrower,
+      refreshLoanStats,
     ],
   );
 
@@ -478,8 +523,8 @@ export default function CirculationDeskPage({
       return;
     }
 
-    let student = selectedStudent;
-    if (!student && typedStudent) {
+    let target = borrower;
+    if (!target && typedStudent) {
       if (parseBarcode(typedStudent).kind === "STUDENT_CARD") {
         setFeedback({
           tone: "warning",
@@ -492,11 +537,11 @@ export default function CirculationDeskPage({
         setFeedback({ tone: "error", message: BOOK_IN_STUDENT_FIELD_MESSAGE });
         return;
       }
-      student = { kind: "schoolNumber", schoolNumber: typedStudent };
-      setSelectedStudent(student);
+      target = { kind: "schoolNumber", schoolNumber: typedStudent };
+      setBorrower(target);
       setStudentInput("");
     }
-    if (!student) {
+    if (!target) {
       setFeedback({
         tone: "warning",
         message:
@@ -504,11 +549,11 @@ export default function CirculationDeskPage({
       });
       return;
     }
-    void performCheckout(parsed.normalized, student);
+    void performCheckout(parsed.normalized, target);
   };
 
   useBarcodeScanner({
-    enabled: cameraTarget === null,
+    enabled: cameraTarget === null && !teacherPickerOpen,
     onScan: handleCopyCode,
   });
 
@@ -522,7 +567,7 @@ export default function CirculationDeskPage({
         setFeedback(null);
         setPromotedReservation(null);
         if (mode === "checkout") {
-          setSelectedStudent(null);
+          setBorrower(null);
           const active = document.activeElement;
           if (
             active === document.body ||
@@ -595,6 +640,11 @@ export default function CirculationDeskPage({
       color: "var(--alert-fg)",
     };
   };
+
+  const selectedClass =
+    borrower && borrower.kind !== "teacher" && borrower.grade && borrower.section
+      ? `${borrower.grade}/${borrower.section}`
+      : null;
 
   return (
     <section
@@ -743,7 +793,7 @@ export default function CirculationDeskPage({
 
       {mode === "checkout" ? (
         <div className="space-y-4">
-          {selectedStudent && (
+          {borrower && (
             <div
               data-testid="desk-selected-student"
               className="rounded border-2 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
@@ -770,9 +820,11 @@ export default function CirculationDeskPage({
                       className="text-[11px] font-bold uppercase tracking-wider"
                       style={{ color: "var(--farabi-teal-text)" }}
                     >
-                      Seçili Öğrenci
+                      {borrower.kind === "teacher"
+                        ? "Seçili Öğretmen"
+                        : "Seçili Öğrenci"}
                     </span>
-                    {selectedStudent.grade && selectedStudent.section && (
+                    {selectedClass && (
                       <span
                         className="rounded px-2 py-0.5 text-[11px] font-bold"
                         style={{
@@ -780,10 +832,10 @@ export default function CirculationDeskPage({
                           color: "var(--farabi-text)",
                         }}
                       >
-                        {selectedStudent.grade}/{selectedStudent.section}
+                        {selectedClass}
                       </span>
                     )}
-                    {studentLoanStats && (
+                    {loanStats && (
                       <span
                         className="rounded px-2 py-0.5 text-[11px] font-semibold tabular-nums"
                         style={{
@@ -791,14 +843,14 @@ export default function CirculationDeskPage({
                           color: "var(--farabi-text)",
                         }}
                       >
-                        Aktif Ödünç: {studentLoanStats.activeCount}
+                        Aktif Ödünç: {loanStats.activeCount}
                       </span>
                     )}
-                    {studentLoanStats && (
+                    {loanStats && (
                       <span
                         className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
                         style={
-                          studentLoanStats.overdueCount > 0
+                          loanStats.overdueCount > 0
                             ? {
                                 backgroundColor: "var(--farabi-danger-soft)",
                                 color: "var(--farabi-danger-text)",
@@ -809,28 +861,34 @@ export default function CirculationDeskPage({
                               }
                         }
                       >
-                        {studentLoanStats.overdueCount > 0
-                          ? `Gecikmiş: ${studentLoanStats.overdueCount}`
+                        {loanStats.overdueCount > 0
+                          ? `Gecikmiş: ${loanStats.overdueCount}`
                           : "Gecikme Yok"}
                       </span>
                     )}
                   </div>
                   <p className="text-base font-bold leading-snug mt-0.5">
-                    {selectedStudent.fullName ??
-                      `Okul No: ${selectedStudent.schoolNumber}`}{" "}
-                    <span
-                      className="text-xs font-mono tabular-nums font-semibold"
-                      style={{ color: "var(--farabi-text-muted)" }}
-                    >
-                      ({selectedStudent.schoolNumber})
-                    </span>
+                    {borrower.kind === "teacher" ? (
+                      borrower.fullName
+                    ) : (
+                      <>
+                        {borrower.fullName ??
+                          `Okul No: ${borrower.schoolNumber}`}{" "}
+                        <span
+                          className="text-xs font-mono tabular-nums font-semibold"
+                          style={{ color: "var(--farabi-text-muted)" }}
+                        >
+                          ({borrower.schoolNumber})
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={clearDeskStudent}
+                onClick={clearBorrower}
                 data-testid="desk-clear-student"
                 className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                 style={{
@@ -849,7 +907,7 @@ export default function CirculationDeskPage({
             <div
               className="rounded p-4 space-y-3"
               style={
-                !selectedStudent
+                !borrower
                   ? {
                       backgroundColor: "var(--farabi-surface)",
                       border: "2px solid var(--farabi-primary)",
@@ -865,7 +923,7 @@ export default function CirculationDeskPage({
                   <span
                     className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
                     style={
-                      !selectedStudent
+                      !borrower
                         ? {
                             backgroundColor: "var(--farabi-primary)",
                             color: "var(--farabi-on-primary)",
@@ -878,17 +936,17 @@ export default function CirculationDeskPage({
                   >
                     1
                   </span>
-                  <span>Öğrenci Seçimi</span>
+                  <span>{isLibraryStaff ? "Ödünç Alan" : "Öğrenci Seçimi"}</span>
                 </h2>
                 <span
                   className="text-[11px] font-semibold"
                   style={{
-                    color: !selectedStudent
+                    color: !borrower
                       ? "var(--farabi-primary-text)"
                       : "var(--farabi-teal-text)",
                   }}
                 >
-                  {!selectedStudent ? "Aktif Adım" : "Tamamlandı"}
+                  {!borrower ? "Aktif Adım" : "Tamamlandı"}
                 </span>
               </div>
 
@@ -941,7 +999,7 @@ export default function CirculationDeskPage({
                     data-testid="desk-select-student-submit"
                     className="flex-1 sm:flex-none rounded px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
                     style={
-                      !selectedStudent
+                      !borrower
                         ? {
                             backgroundColor: "var(--farabi-primary)",
                             color: "var(--farabi-on-primary)",
@@ -957,6 +1015,24 @@ export default function CirculationDeskPage({
                   </button>
                 </div>
               </form>
+
+              {isLibraryStaff && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setTeacherPickerOpen(true)}
+                  data-testid="desk-pick-teacher"
+                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  style={{
+                    backgroundColor: "var(--farabi-surface)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text)",
+                  }}
+                >
+                  <UserIcon width={14} height={14} />
+                  <span>Öğretmene Ödünç Ver</span>
+                </button>
+              )}
             </div>
 
             {/* Step 2: Physical Copy Checkout */}
@@ -964,7 +1040,7 @@ export default function CirculationDeskPage({
               onSubmit={handleCopySubmit}
               className="rounded p-4 space-y-3"
               style={
-                selectedStudent
+                borrower
                   ? {
                       backgroundColor: "var(--farabi-surface)",
                       border: "2px solid var(--farabi-primary)",
@@ -980,7 +1056,7 @@ export default function CirculationDeskPage({
                   <span
                     className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
                     style={
-                      selectedStudent
+                      borrower
                         ? {
                             backgroundColor: "var(--farabi-primary)",
                             color: "var(--farabi-on-primary)",
@@ -998,12 +1074,16 @@ export default function CirculationDeskPage({
                 <span
                   className="text-[11px] font-semibold"
                   style={{
-                    color: selectedStudent
+                    color: borrower
                       ? "var(--farabi-primary-text)"
                       : "var(--farabi-text-muted)",
                   }}
                 >
-                  {selectedStudent ? "Okutmaya Hazır" : "Öğrenci Bekleniyor"}
+                  {borrower
+                    ? "Okutmaya Hazır"
+                    : isLibraryStaff
+                      ? "Ödünç Alan Bekleniyor"
+                      : "Öğrenci Bekleniyor"}
                 </span>
               </div>
 
@@ -1011,7 +1091,7 @@ export default function CirculationDeskPage({
                 className="text-xs"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Öğrenci seçiliyken kitabın demirbaş barkodunu okuttuğunuzda
+                Ödünç alan seçiliyken kitabın demirbaş barkodunu okuttuğunuzda
                 ödünç işlemi otomatik olarak tamamlanır.
               </p>
 
@@ -1292,6 +1372,13 @@ export default function CirculationDeskPage({
         onDetected={handleCameraDetected}
         onClose={() => setCameraTarget(null)}
       />
+
+      {teacherPickerOpen && (
+        <TeacherPickerDialog
+          onSelect={selectTeacher}
+          onCancel={() => setTeacherPickerOpen(false)}
+        />
+      )}
     </section>
   );
 }

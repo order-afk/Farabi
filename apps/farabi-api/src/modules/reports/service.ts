@@ -3,6 +3,7 @@ import writeXlsxFile, { type Row } from "write-excel-file/node";
 import {
   CLEARANCE_REPORT_HEADERS,
   OVERDUE_REPORT_HEADERS,
+  USER_ROLE_LABELS_TR,
   formatClearanceStatusLabel,
   formatGradeSection,
   formatUnreturnedBooksSummary,
@@ -24,6 +25,7 @@ import {
   reservations,
   schoolMaterials,
   students,
+  users,
   type FarabiDatabase,
 } from "../../db/index";
 import {
@@ -279,6 +281,7 @@ export async function getReportsOverview(
         schoolNumber: students.schoolNumber,
         grade: students.grade,
         section: students.section,
+        teacherFullName: users.fullName,
         title: catalogRecords.title,
         assetNumber: copies.assetNumber,
         dueAt: loans.dueAt,
@@ -306,6 +309,7 @@ export async function getReportsOverview(
           eq(students.id, loans.studentId),
         ),
       )
+      .leftJoin(users, eq(users.id, loans.borrowerUserId))
       .where(
         and(
           eq(loans.schoolId, schoolId),
@@ -361,6 +365,7 @@ export async function getReportsOverview(
     schoolNumber: row.schoolNumber,
     grade: row.grade,
     section: row.section,
+    teacherFullName: row.teacherFullName,
     title: row.title,
     assetNumber: row.assetNumber,
     dueAt: row.dueAt.toISOString(),
@@ -417,6 +422,7 @@ export async function exportOverdueReportWorkbook(
         lastName: students.lastName,
         grade: students.grade,
         section: students.section,
+        teacherFullName: users.fullName,
         title: catalogRecords.title,
         assetNumber: copies.assetNumber,
         loanedAt: loans.loanedAt,
@@ -445,6 +451,7 @@ export async function exportOverdueReportWorkbook(
           eq(students.id, loans.studentId),
         ),
       )
+      .leftJoin(users, eq(users.id, loans.borrowerUserId))
       .where(
         and(
           eq(loans.schoolId, schoolId),
@@ -477,9 +484,11 @@ export async function exportOverdueReportWorkbook(
     const fullName =
       row.firstName !== null && row.lastName !== null
         ? `${row.firstName} ${row.lastName}`
-        : "";
+        : (row.teacherFullName ?? "");
     const classSection =
-      row.grade !== null && row.section !== null
+      row.teacherFullName !== null
+        ? USER_ROLE_LABELS_TR.teacher
+        : row.grade !== null && row.section !== null
         ? `${row.grade}/${row.section}`
         : (row.grade ?? row.section ?? "");
 

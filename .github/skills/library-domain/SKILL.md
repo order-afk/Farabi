@@ -19,6 +19,8 @@ Store per-school configurable defaults in `schools.settings_json` with these MEB
 - **Active loan limits:**
   - `student`: max `3` active loans (`max_loans_student: 3`).
   - `teacher`: max `5` active loans (`max_loans_teacher: 5`).
+  - Both limits come from `schools.settings_json` (`maxStudentLoans`, `maxTeacherLoans`). A loan has either `student_id` or, for a teacher, `borrower_user_id`, never both.
+- **Lending to teachers:** Only `school_admin` and `librarian` lend to teachers or see the teacher list (`403` for `student_assistant`). The teacher must be an active member of the same school. Teachers follow the same overdue, same-title and reserved-copy rules as students, but have no library card and no reservations.
 - **Non-loanable items:** Reference works (encyclopedias, dictionaries) and periodicals (`is_loanable = false`) cannot be checked out; return a clear Turkish validation message (`tr-TR`).
 - **Academic tracking:** Every loan records `academic_year` (e.g., `"2026-2027"`) and `renewal_count` (default `0`, bounded by `max_renewals` in `schools.settings_json`).
 

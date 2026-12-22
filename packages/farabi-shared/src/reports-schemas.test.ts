@@ -78,6 +78,7 @@ describe("reports-schemas", () => {
           schoolNumber: "SYN-0901",
           grade: "9",
           section: "A",
+          teacherFullName: null,
           title: "Yunus Emre Divanı",
           assetNumber: "FRB-000001",
           dueAt: "2026-12-10T12:00:00.000Z",

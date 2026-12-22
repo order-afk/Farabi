@@ -11,6 +11,7 @@ import {
   type LoanDetailDto,
   type LoansListQuery,
   type PaginatedLoansResponse,
+  type PaginatedTeachersResponse,
   type PaginatedReservationsResponse,
   type RenewLoanRequestParsed,
   type RenewLoanResponse,
@@ -18,6 +19,7 @@ import {
   type ReservationsListQuery,
   type ReturnRequestParsed,
   type ReturnResponse,
+  type TeachersListQuery,
   type UserRole,
 } from "@farabi/shared";
 import {
@@ -41,12 +43,14 @@ import {
   libraryCards,
   libraryUnits,
   loans,
+  memberships,
   readingEntries,
   reservations,
   schoolMaterials,
   schools,
   shelfLocations,
   students,
+  users,
   type FarabiDatabase,
 } from "../../db/index";
 import { transactionWithDeadlockRetry } from "../../db/transaction";
@@ -65,7 +69,9 @@ const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export interface CirculationPolicy {
+  /** Per student. */
   readonly maxActiveLoans: number;
+  readonly maxTeacherLoans: number;
   readonly loanPeriodDays: number;
   readonly maxRenewals: number;
   readonly reservationHoldHours: number;
@@ -139,6 +145,11 @@ async function resolveSchoolPolicy(
         ? Math.floor(raw.maxStudentLoans)
         : MEB_DEFAULT_SETTINGS.maxStudentLoans;
 
+  const maxTeacherLoans =
+    typeof raw.maxTeacherLoans === "number" && raw.maxTeacherLoans >= 1
+      ? Math.floor(raw.maxTeacherLoans)
+      : MEB_DEFAULT_SETTINGS.maxTeacherLoans;
+
   const loanPeriodDays =
     typeof raw.loanPeriodDays === "number" && raw.loanPeriodDays >= 1
       ? Math.floor(raw.loanPeriodDays)
@@ -164,6 +175,7 @@ async function resolveSchoolPolicy(
 
   return {
     maxActiveLoans,
+    maxTeacherLoans,
     loanPeriodDays,
     maxRenewals,
     reservationHoldHours,
@@ -217,6 +229,8 @@ async function fetchLoanDetailById(
       studentSchoolNumber: students.schoolNumber,
       studentGrade: students.grade,
       studentSection: students.section,
+      teacherUserId: loans.borrowerUserId,
+      teacherFullName: users.fullName,
       checkedOutBy: loans.checkedOutBy,
       returnedTo: loans.returnedTo,
       academicYear: loans.academicYear,
@@ -249,6 +263,7 @@ async function fetchLoanDetailById(
         eq(students.id, loans.studentId),
       ),
     )
+    .leftJoin(users, eq(users.id, loans.borrowerUserId))
     .where(and(eq(loans.schoolId, schoolId), eq(loans.id, loanId)))
     .limit(1);
 
@@ -281,6 +296,8 @@ async function fetchLoanDetailById(
     studentSchoolNumber: row.studentSchoolNumber,
     studentGrade: row.studentGrade,
     studentSection: row.studentSection,
+    teacherUserId: row.teacherUserId,
+    teacherFullName: row.teacherFullName,
     checkedOutBy: row.checkedOutBy,
     returnedTo: row.returnedTo,
     academicYear: row.academicYear,
@@ -842,6 +859,122 @@ export async function expireStaleReadyReservations(
 // Circulation Service Operations
 // ============================================================================
 
+/** Names a borrowing teacher in the audit log, next to `studentId`, which is null for them. */
+function borrowingTeacher(loan: { borrowerUserId: string | null }) {
+  return loan.borrowerUserId !== null
+    ? { borrowerUserId: loan.borrowerUserId }
+    : {};
+}
+
+/** Finds the student by card, id or school number and locks their row. */
+async function lockCheckoutStudentInTx(
+  tx: DbTransaction,
+  schoolId: string,
+  input: CheckoutRequestParsed,
+) {
+  let targetStudentId: string | undefined = input.studentId;
+
+  if (input.studentCardCode !== undefined) {
+    const cardRows = await tx
+      .select({
+        id: libraryCards.id,
+        studentId: libraryCards.studentId,
+        status: libraryCards.status,
+      })
+      .from(libraryCards)
+      .where(
+        and(
+          eq(libraryCards.schoolId, schoolId),
+          eq(libraryCards.cardToken, input.studentCardCode),
+        ),
+      )
+      .limit(1);
+
+    const card = cardRows[0];
+    if (!card) {
+      throw new AppError(
+        404,
+        "CARD_NOT_FOUND",
+        "Öğrenci kütüphane kartı bulunamadı.",
+      );
+    }
+    if (card.status !== "active") {
+      throw new AppError(
+        403,
+        "CARD_REVOKED",
+        "Bu öğrenci kütüphane kartı iptal edilmiş. Lütfen geçerli bir kart okutun.",
+      );
+    }
+    targetStudentId = card.studentId;
+  }
+
+  const studentConditions: SQL[] = [eq(students.schoolId, schoolId)];
+  if (targetStudentId !== undefined) {
+    studentConditions.push(eq(students.id, targetStudentId));
+  } else if (input.schoolNumber !== undefined) {
+    studentConditions.push(eq(students.schoolNumber, input.schoolNumber));
+  }
+
+  const lockedStudents = await tx
+    .select()
+    .from(students)
+    .where(and(...studentConditions))
+    .limit(1)
+    .for("update");
+
+  const student = lockedStudents[0];
+  if (!student) {
+    throw new AppError(
+      404,
+      "STUDENT_NOT_FOUND",
+      "Öğrenci kaydı bulunamadı.",
+    );
+  }
+  if (!student.isActive) {
+    throw new AppError(
+      409,
+      "STUDENT_INACTIVE",
+      "Pasif durumdaki öğrenciye kitap ödünç verilemez.",
+    );
+  }
+  return student;
+}
+
+/** Locks the teacher's membership, which stands for the teacher in this school. */
+async function lockTeacherInTx(
+  tx: DbTransaction,
+  schoolId: string,
+  teacherUserId: string,
+): Promise<{ userId: string }> {
+  const [teacher] = await tx
+    .select({
+      userId: memberships.userId,
+      isActive: sql<boolean>`${memberships.isActive} AND ${users.isActive}`,
+    })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(
+      and(
+        eq(memberships.schoolId, schoolId),
+        eq(memberships.userId, teacherUserId),
+        eq(memberships.role, "teacher"),
+      ),
+    )
+    .limit(1)
+    .for("update", { of: memberships });
+  if (!teacher) {
+    throw new AppError(404, "TEACHER_NOT_FOUND", "Öğretmen kaydı bulunamadı.");
+  }
+  if (!teacher.isActive) {
+    throw new AppError(
+      409,
+      "TEACHER_INACTIVE",
+      "Pasif durumdaki öğretmene kitap ödünç verilemez.",
+    );
+  }
+  return teacher;
+}
+
 export async function checkoutCopy(
   db: FarabiDatabase,
   actor: ActorContext,
@@ -860,72 +993,14 @@ export async function checkoutCopy(
       const now = await getDbNow(tx);
       const policy = await resolveSchoolPolicy(tx, actor.schoolId);
 
-      // 1. Resolve student in schoolId and lock students row FOR UPDATE to serialize concurrent checkouts
-      let targetStudentId: string | undefined = input.studentId;
-
-      if (input.studentCardCode !== undefined) {
-        const cardRows = await tx
-          .select({
-            id: libraryCards.id,
-            studentId: libraryCards.studentId,
-            status: libraryCards.status,
-          })
-          .from(libraryCards)
-          .where(
-            and(
-              eq(libraryCards.schoolId, actor.schoolId),
-              eq(libraryCards.cardToken, input.studentCardCode),
-            ),
-          )
-          .limit(1);
-
-        const card = cardRows[0];
-        if (!card) {
-          throw new AppError(
-            404,
-            "CARD_NOT_FOUND",
-            "Öğrenci kütüphane kartı bulunamadı.",
-          );
-        }
-        if (card.status !== "active") {
-          throw new AppError(
-            403,
-            "CARD_REVOKED",
-            "Bu öğrenci kütüphane kartı iptal edilmiş. Lütfen geçerli bir kart okutun.",
-          );
-        }
-        targetStudentId = card.studentId;
-      }
-
-      const studentConditions: SQL[] = [eq(students.schoolId, actor.schoolId)];
-      if (targetStudentId !== undefined) {
-        studentConditions.push(eq(students.id, targetStudentId));
-      } else if (input.schoolNumber !== undefined) {
-        studentConditions.push(eq(students.schoolNumber, input.schoolNumber));
-      }
-
-      const lockedStudents = await tx
-        .select()
-        .from(students)
-        .where(and(...studentConditions))
-        .limit(1)
-        .for("update");
-
-      const student = lockedStudents[0];
-      if (!student) {
-        throw new AppError(
-          404,
-          "STUDENT_NOT_FOUND",
-          "Öğrenci kaydı bulunamadı.",
-        );
-      }
-      if (!student.isActive) {
-        throw new AppError(
-          409,
-          "STUDENT_INACTIVE",
-          "Pasif durumdaki öğrenciye kitap ödünç verilemez.",
-        );
-      }
+      // 1. Resolve the borrower and lock their row FOR UPDATE to serialize concurrent checkouts
+      const teacher =
+        input.teacherUserId !== undefined
+          ? await lockTeacherInTx(tx, actor.schoolId, input.teacherUserId)
+          : null;
+      const student = teacher
+        ? null
+        : await lockCheckoutStudentInTx(tx, actor.schoolId, input);
 
       // 2. Resolve & lock copies row FOR UPDATE
       const copyConditions: SQL[] = [
@@ -946,7 +1021,7 @@ export async function checkoutCopy(
 
       // The student may take another copy than the one held for them, which is then released below.
       // Both are locked here, in id order, because copies are locked before their title.
-      const [ownHold] = target
+      const [ownHold] = target && student
         ? await tx
             .select({ copyId: reservations.assignedCopyId })
             .from(reservations)
@@ -1081,20 +1156,20 @@ export async function checkoutCopy(
           .for("update");
 
         const readyRes = readyRows[0];
-        if (readyRes && readyRes.studentId !== student.id) {
+        if (readyRes && readyRes.studentId !== student?.id) {
           throw new AppError(
             409,
             "COPY_RESERVED_FOR_ANOTHER",
             "Bu kitap nüshası rezervasyon sırasındaki başka bir öğrenci için ayrılmıştır.",
           );
         }
-        if (readyRes && readyRes.studentId === student.id) {
+        if (readyRes) {
           matchingReadyReservationId = readyRes.id;
         }
       }
 
-      // 5. Inspect student's active loans (serialized via student row FOR UPDATE lock)
-      const activeStudentLoans = await tx
+      // 5. Inspect the borrower's active loans (serialized via the lock on their row)
+      const activeLoans = await tx
         .select({
           id: loans.id,
           dueAt: loans.dueAt,
@@ -1108,39 +1183,44 @@ export async function checkoutCopy(
         .where(
           and(
             eq(loans.schoolId, actor.schoolId),
-            eq(loans.studentId, student.id),
+            student
+              ? eq(loans.studentId, student.id)
+              : eq(loans.borrowerUserId, teacher!.userId),
             isNull(loans.returnedAt),
           ),
         );
 
-      if (activeStudentLoans.length >= policy.maxActiveLoans) {
+      const maxLoans = student ? policy.maxActiveLoans : policy.maxTeacherLoans;
+      if (activeLoans.length >= maxLoans) {
         throw new AppError(
           409,
           "MAX_ACTIVE_LOANS_EXCEEDED",
-          `Öğrenci aynı anda en fazla ${policy.maxActiveLoans} kitap ödünç alabilir.`,
+          `${student ? "Öğrenci" : "Öğretmen"} aynı anda en fazla ${maxLoans} kitap ödünç alabilir.`,
         );
       }
 
       if (
         policy.blockCheckoutWhenOverdue &&
-        activeStudentLoans.some((l) => l.dueAt.getTime() < now.getTime())
+        activeLoans.some((l) => l.dueAt.getTime() < now.getTime())
       ) {
         throw new AppError(
           409,
-          "STUDENT_HAS_OVERDUE_LOAN",
-          "Öğrencinin iade süresi geçmiş kitabı bulunduğu için yeni ödünç işlemi yapılamaz.",
+          student ? "STUDENT_HAS_OVERDUE_LOAN" : "TEACHER_HAS_OVERDUE_LOAN",
+          `${student ? "Öğrencinin" : "Öğretmenin"} iade süresi geçmiş kitabı bulunduğu için yeni ödünç işlemi yapılamaz.`,
         );
       }
 
       if (
-        activeStudentLoans.some(
+        activeLoans.some(
           (l) => l.schoolMaterialId === copy.schoolMaterialId,
         )
       ) {
         throw new AppError(
           409,
-          "STUDENT_ALREADY_HAS_MATERIAL",
-          "Öğrencide bu materyalin başka bir nüshası zaten ödünçte bulunuyor.",
+          student
+            ? "STUDENT_ALREADY_HAS_MATERIAL"
+            : "TEACHER_ALREADY_HAS_MATERIAL",
+          `${student ? "Öğrencide" : "Öğretmende"} bu materyalin başka bir nüshası zaten ödünçte bulunuyor.`,
         );
       }
 
@@ -1153,7 +1233,8 @@ export async function checkoutCopy(
         .values({
           schoolId: actor.schoolId,
           copyId: copy.id,
-          studentId: student.id,
+          studentId: student?.id ?? null,
+          borrowerUserId: teacher?.userId ?? null,
           checkedOutBy: actor.userId,
           academicYear,
           loanedAt: now,
@@ -1183,7 +1264,7 @@ export async function checkoutCopy(
 
       let releasedCopyId: string | null = null;
 
-      if (matchingReadyReservationId === null) {
+      if (student && matchingReadyReservationId === null) {
         // Also fulfill if student had a waiting reservation for this material when a new copy became available
         const ownActiveRes = await tx
           .select({
@@ -1256,7 +1337,8 @@ export async function checkoutCopy(
           copyId: copy.id,
           assetNumber: copy.assetNumber,
           schoolMaterialId: copy.schoolMaterialId,
-          studentId: student.id,
+          studentId: student?.id ?? null,
+          ...borrowingTeacher({ borrowerUserId: teacher?.userId ?? null }),
           dueAt: dueAt.toISOString(),
           fulfilledReservationId: matchingReadyReservationId,
           ...(releasedCopyId !== null ? { releasedCopyId } : {}),
@@ -1266,7 +1348,7 @@ export async function checkoutCopy(
 
       // Auto-sync checked out book into student's personal 'currently_reading' shelf.
       // Never overwrite 'read', 'dnf', or existing page progress.
-      if (student.userId) {
+      if (student?.userId) {
         const [existingEntry] = await tx
           .select({
             id: readingEntries.id,
@@ -1470,6 +1552,7 @@ export async function returnCopy(
         assetNumber: copy.assetNumber,
         schoolMaterialId: copy.schoolMaterialId,
         studentId: activeLoan.studentId,
+        ...borrowingTeacher(activeLoan),
         condition: effectiveCondition,
         nextLoanStatus,
         promotedReservationId,
@@ -1793,6 +1876,7 @@ export async function closeLoanAsLost(
         assetNumber: copy.assetNumber,
         schoolMaterialId: copy.schoolMaterialId,
         studentId: loan.studentId,
+        ...borrowingTeacher(loan),
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
       },
     });
@@ -1810,6 +1894,55 @@ export async function closeLoanAsLost(
       },
     };
   });
+}
+
+/** Teachers of the school that a book can be lent to, by name. */
+export async function listTeachers(
+  db: FarabiDatabase,
+  schoolId: string,
+  query: TeachersListQuery,
+): Promise<PaginatedTeachersResponse> {
+  const conditions = [
+    eq(memberships.schoolId, schoolId),
+    eq(memberships.role, "teacher"),
+    eq(memberships.isActive, true),
+    eq(users.isActive, true),
+  ];
+  if (query.q !== undefined) {
+    conditions.push(
+      searchMatches(users.fullName, `%${escapeIlikePattern(query.q)}%`),
+    );
+  }
+  const isListed = and(...conditions);
+
+  const [counted] = await db
+    .select({ total: count() })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(isListed);
+  const total = counted?.total ?? 0;
+  const items = await db
+    .select({
+      userId: users.id,
+      fullName: users.fullName,
+      username: users.username,
+    })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(isListed)
+    .orderBy(asc(users.fullName), asc(users.id))
+    .limit(query.limit)
+    .offset((query.page - 1) * query.limit);
+
+  return {
+    items,
+    meta: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
 }
 
 export async function listLoans(
@@ -1840,8 +1973,13 @@ export async function listLoans(
     conditions.push(eq(loans.studentId, callerStudent.id));
   } else if (actor.role === "teacher") {
     conditions.push(eq(loans.borrowerUserId, actor.userId));
-  } else if (query.studentId !== undefined) {
-    conditions.push(eq(loans.studentId, query.studentId));
+  } else {
+    if (query.studentId !== undefined) {
+      conditions.push(eq(loans.studentId, query.studentId));
+    }
+    if (query.teacherUserId !== undefined) {
+      conditions.push(eq(loans.borrowerUserId, query.teacherUserId));
+    }
   }
 
   if (query.status === "active") {
@@ -1886,6 +2024,19 @@ export async function listLoans(
           .from(students)
           .where(
             and(eq(students.schoolId, actor.schoolId), studentMatches(pattern)),
+          ),
+      ),
+      inArray(
+        loans.borrowerUserId,
+        db
+          .select({ id: users.id })
+          .from(users)
+          .innerJoin(memberships, eq(memberships.userId, users.id))
+          .where(
+            and(
+              eq(memberships.schoolId, actor.schoolId),
+              searchMatches(users.fullName, pattern),
+            ),
           ),
       ),
     );
@@ -1942,6 +2093,8 @@ export async function listLoans(
       studentSchoolNumber: students.schoolNumber,
       studentGrade: students.grade,
       studentSection: students.section,
+      teacherUserId: loans.borrowerUserId,
+      teacherFullName: users.fullName,
       checkedOutBy: loans.checkedOutBy,
       returnedTo: loans.returnedTo,
       academicYear: loans.academicYear,
@@ -1974,6 +2127,7 @@ export async function listLoans(
         eq(students.id, loans.studentId),
       ),
     )
+    .leftJoin(users, eq(users.id, loans.borrowerUserId))
     .where(whereClause)
     .orderBy(desc(loans.loanedAt), desc(loans.id))
     .limit(query.limit)
@@ -2004,6 +2158,8 @@ export async function listLoans(
       studentSchoolNumber: row.studentSchoolNumber,
       studentGrade: row.studentGrade,
       studentSection: row.studentSection,
+      teacherUserId: row.teacherUserId,
+      teacherFullName: row.teacherFullName,
       checkedOutBy: row.checkedOutBy,
       returnedTo: row.returnedTo,
       academicYear: row.academicYear,

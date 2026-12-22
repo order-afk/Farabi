@@ -13,10 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Librarians and administrators can close an open loan as lost ("Kayıp" in Ödünçler, or `POST /api/v1/circulation/loans/:id/lost`), after a confirmation and with an optional note. The book leaves the student's account, the copy becomes "Kayıp" and the reservation queue keeps waiting. Lost loans have their own filter and do not count as returned or read in reports, the monthly ranking or reading suggestions. If the book turns up, "Bulundu" next to the copy on its title page puts it back in use and offers it to the queue; the loan stays closed as lost.
 
+- Librarians and administrators can lend books to teachers: "Öğretmene Ödünç Ver" on the circulation desk finds an active teacher of the school by name. The school's teacher limit (`maxTeacherLoans`, 5 by default) applies, along with the same overdue, same-title and reserved-copy rules as for students. Loans, the overdue report and its Excel file name the teacher, and Ödünçler can be searched by teacher name. Student assistants cannot lend to teachers or see the list; they can still take the books back. In the API: `teacherUserId` in `POST /api/v1/circulation/checkout`, and `GET /api/v1/circulation/teachers`.
+
 - School administrators see the date and age of the last server backup in "Ayarlar & Yedek". A `!` on that menu item warns when no backup is recorded or the last one is more than 75 hours old.
 
 ### Changed
 
+- Loans in API responses and in the JSON backup have new `teacherUserId` and `teacherFullName` fields, and overdue report items have `teacherFullName`. Migration `0011` makes PostgreSQL refuse a loan with both a student and a teacher, or with a teacher of another school.
 - Loans in API responses and in the JSON backup have a new `lostAt` field, and their `status` can be `lost`. For a lost loan `returnedAt` holds the time it was closed. Migration `0010` adds the column.
 - Turning on the LAN HTTPS profile (`--with-tls`) now sets `COOKIE_SECURE=true`, and pages opened at `http://<LAN_IP>:8080` move to the HTTPS address. Install the school's root certificate on every computer that uses FARABİ, not only on phones. Kiosk links, printed shelf QR codes and `http://127.0.0.1` on the server keep working over HTTP; a browser that has already used HTTPS opens the kiosk over HTTPS, so that it can end a staff session left open. Nothing changes without `--with-tls`.
 - All ten pop-up dialogs share one wrapper. They take the keyboard focus, keep Tab inside, close on `Esc` and return the focus to the button that opened them. `Esc` waits while a dialog is saving.

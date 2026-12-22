@@ -6,6 +6,7 @@ import type {
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { listLoans, renewLoan, returnCopy } from "../lib/circulation-client";
+import { describeBorrower } from "../lib/loan-borrower";
 import { formatDateTr } from "../lib/date-format";
 import { DeskIcon, LoansIcon } from "./Icons";
 import { LostLoanDialog } from "./LostLoanDialog";
@@ -241,7 +242,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Öğrenci adı, okul no, kitap başlığı veya demirbaş ara..."
+          placeholder="Öğrenci veya öğretmen adı, okul no, kitap başlığı veya demirbaş ara..."
           aria-label="Ödünç kayıtlarında ara"
           data-testid="loans-search"
           className="flex-1 min-w-52 rounded border px-3 py-1.5 text-sm"
@@ -311,7 +312,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                 color: "var(--text-secondary)",
               }}
             >
-              <th className="px-3 py-2 font-bold">Öğrenci</th>
+              <th className="px-3 py-2 font-bold">Ödünç Alan</th>
               <th className="px-3 py-2 font-bold">Materyal & Demirbaş</th>
               <th className="px-3 py-2 font-bold">Veriliş / Son Teslim</th>
               <th className="px-3 py-2 font-bold">Durum</th>
@@ -377,6 +378,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
               items.map((loan) => {
                 const isBusy = actionBusyId === loan.id;
                 const isOpen = loan.returnedAt === null;
+                const borrower = describeBorrower(loan);
                 return (
                   <tr
                     key={loan.id}
@@ -385,16 +387,13 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                   >
                     <td className="px-3 py-2.5">
                       <p className="font-semibold">
-                        {loan.studentFullName ?? "Öğrenci"}
+                        {borrower.name}
                       </p>
                       <p
                         className="text-xs tabular-nums"
                         style={{ color: "var(--farabi-text-muted)" }}
                       >
-                        {loan.studentSchoolNumber ?? "—"}
-                        {loan.studentGrade && loan.studentSection
-                          ? ` • ${loan.studentGrade}/${loan.studentSection}`
-                          : ""}
+                        {borrower.detail}
                       </p>
                     </td>
                     <td className="px-3 py-2.5">

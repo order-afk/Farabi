@@ -544,6 +544,8 @@ export async function exportSchoolBackupSnapshot(
         id: loans.id,
         copyId: loans.copyId,
         studentId: loans.studentId,
+        teacherUserId: loans.borrowerUserId,
+        teacherFullName: users.fullName,
         academicYear: loans.academicYear,
         loanedAt: loans.loanedAt,
         dueAt: loans.dueAt,
@@ -552,6 +554,7 @@ export async function exportSchoolBackupSnapshot(
         renewalCount: loans.renewalCount,
       })
       .from(loans)
+      .leftJoin(users, eq(users.id, loans.borrowerUserId))
       .where(eq(loans.schoolId, schoolId))
       .orderBy(asc(loans.loanedAt), asc(loans.id));
 

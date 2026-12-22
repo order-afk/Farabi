@@ -699,12 +699,14 @@ export default function ReportsPage() {
                           {item.schoolNumber ?? "—"}
                         </td>
                         <td className="px-3 py-2 font-medium">
-                          {item.studentFullName ?? "—"}
+                          {item.studentFullName ?? item.teacherFullName ?? "—"}
                         </td>
                         <td className="px-3 py-2 tabular-nums">
-                          {item.grade && item.section
-                            ? `${item.grade}/${item.section}`
-                            : (item.grade ?? item.section ?? "—")}
+                          {item.teacherFullName !== null
+                            ? "Öğretmen"
+                            : item.grade && item.section
+                              ? `${item.grade}/${item.section}`
+                              : (item.grade ?? item.section ?? "—")}
                         </td>
                         <td className="px-3 py-2">{item.title}</td>
                         <td className="px-3 py-2 font-mono text-xs tabular-nums">
