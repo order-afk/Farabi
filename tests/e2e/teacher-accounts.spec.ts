@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures";
 
 const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";
+/** By full name: API tests leave accounts whose username starts like the demo teacher's. */
+const DEMO_TEACHER = "Sentetik Öğretmen (Demo)";
 const OWN_PASSWORD = "SentetikOgretmen2026!";
 
 async function login(page: Page, username: string, password = PASSWORD) {
@@ -51,11 +53,11 @@ async function createTeacher(page: Page, fullName: string, username: string) {
   return password;
 }
 
-function teacherRow(page: Page, username: string) {
+function teacherRow(page: Page, nameOrUsername: string) {
   return page
     .getByTestId("teachers-table")
     .getByRole("row")
-    .filter({ hasText: username });
+    .filter({ hasText: nameOrUsername });
 }
 
 async function lend(page: Page, fullName: string, assetCode: string) {
@@ -302,7 +304,7 @@ test("a slow earlier search does not replace the list of a later one", async ({
 }) => {
   await login(page, "synthetic.librarian");
   await page.getByTestId("nav-teachers").click();
-  await expect(teacherRow(page, "synthetic.teacher")).toBeVisible();
+  await expect(teacherRow(page, DEMO_TEACHER)).toBeVisible();
   let answerFirst = () => {};
   const released = new Promise<void>((resolve) => (answerFirst = resolve));
   await page.route("**/api/v1/teachers?*q=yok-boyle-biri*", async (route) => {
@@ -312,13 +314,13 @@ test("a slow earlier search does not replace the list of a later one", async ({
   const search = page.getByTestId("teachers-search");
   await search.fill("yok-boyle-biri");
   await search.press("Enter");
-  await search.fill("synthetic.teacher");
+  await search.fill(DEMO_TEACHER);
   await search.press("Enter");
-  await expect(teacherRow(page, "synthetic.teacher")).toBeVisible();
+  await expect(teacherRow(page, DEMO_TEACHER)).toBeVisible();
   const late = page.waitForResponse("**/api/v1/teachers?*q=yok-boyle-biri*");
   answerFirst();
   await (await late).finished();
-  await expect(page.getByTestId("teachers-table")).toContainText("synthetic.teacher");
+  await expect(page.getByTestId("teachers-table")).toContainText(DEMO_TEACHER);
 });
 
 test("a duty student has no teachers page, and the server refuses them", async ({
