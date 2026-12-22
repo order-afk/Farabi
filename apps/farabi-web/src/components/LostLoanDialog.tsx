@@ -65,7 +65,8 @@ export function LostLoanDialog({
 
       <p className="text-sm">
         Kitap öğrencinin üzerinden düşülür ve nüsha “Kayıp” olarak işaretlenir.
-        Kapatılan ödünç kaydı yeniden açılamaz.
+        Kapatılan ödünç kaydı yeniden açılamaz; kitap bulunursa materyal
+        sayfasındaki “Bulundu” düğmesiyle yeniden kullanıma alınır.
       </p>
 
       <div className="space-y-1">

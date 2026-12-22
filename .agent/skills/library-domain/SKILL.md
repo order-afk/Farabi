@@ -27,7 +27,7 @@ Keep availability and physical condition strictly separate:
 - **`loan_status`:** `available` | `loaned` | `reserved` | `lost` | `withdrawn` (circulation state).
 - **`condition`:** `good` | `damaged` | `under_repair` (physical state).
 - **`damage_reports`:** Log condition transitions, reporter user ID, `copy_id`, notes, and timestamp whenever a book is flagged as `damaged` or sent `under_repair`. Copies `under_repair` or `lost` cannot be loaned.
-- **Lost while on loan:** Staff close the loan as lost (`POST /api/v1/circulation/loans/:id/lost`): the loan ends with `lost_at`, the copy becomes `lost` and the reservation queue does not move. Restoring the copy later offers it to the queue; the loan stays lost.
+- **Lost while on loan:** Staff close the loan as lost (`POST /api/v1/circulation/loans/:id/lost`): the loan ends with `lost_at`, the copy becomes `lost` and the reservation queue does not move. Restoring the copy later ("Bulundu" on the title page) offers it to the queue; the loan stays lost.
 
 ## 4. Material-Level FIFO Reservations
 - **`reservations`:** Queued at the `school_material_id` level (not `copy_id`), ordered strictly FIFO by `created_at` (`status`: `waiting` | `ready` | `fulfilled` | `cancelled` | `expired`).

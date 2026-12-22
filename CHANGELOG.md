@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - One-time `create-school-admin` ops command that creates the first school and its administrator inside the production `farabi-api` container (see `docs/lan-deployment.md`). It refuses to run once any school administrator exists.
 
-- Librarians and administrators can close an open loan as lost ("Kayıp" in Ödünçler, or `POST /api/v1/circulation/loans/:id/lost`), after a confirmation and with an optional note. The book leaves the student's account, the copy becomes "Kayıp" and the reservation queue keeps waiting. Lost loans have their own filter and do not count as returned or read in reports, the monthly ranking or reading suggestions. If the book turns up, setting the copy back to available through the API (`PATCH /api/v1/copies/:id`) offers it to the queue; the loan stays closed as lost.
+- Librarians and administrators can close an open loan as lost ("Kayıp" in Ödünçler, or `POST /api/v1/circulation/loans/:id/lost`), after a confirmation and with an optional note. The book leaves the student's account, the copy becomes "Kayıp" and the reservation queue keeps waiting. Lost loans have their own filter and do not count as returned or read in reports, the monthly ranking or reading suggestions. If the book turns up, "Bulundu" next to the copy on its title page puts it back in use and offers it to the queue; the loan stays closed as lost.
 
 - School administrators see the date and age of the last server backup in "Ayarlar & Yedek". A `!` on that menu item warns when no backup is recorded or the last one is more than 75 hours old.
 

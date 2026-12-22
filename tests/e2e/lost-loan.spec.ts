@@ -22,6 +22,11 @@ async function lendNewCopy(page: Page, title: string, assetCode: string) {
   await page.getByTestId("add-copy-submit").click();
   await expect(page.getByTestId("copies-table")).toContainText(assetCode);
 
+  await lend(page, assetCode);
+  await showLoan(page, assetCode);
+}
+
+async function lend(page: Page, assetCode: string) {
   await page.getByTestId("nav-circulation").click();
   await page.getByTestId("desk-student-input").fill("SYN-0901");
   await page.keyboard.press("Enter");
@@ -29,7 +34,21 @@ async function lendNewCopy(page: Page, title: string, assetCode: string) {
   await page.keyboard.type(assetCode);
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("desk-feedback")).toContainText("Ödünç verildi");
-  await showLoan(page, assetCode);
+}
+
+async function closeAsLost(page: Page) {
+  await page.getByTestId("loan-lost-button").click();
+  await page.getByTestId("lost-loan-confirm").click();
+  await expect(page.getByTestId("loans-feedback")).toContainText("kayıp olarak kapatıldı");
+}
+
+/** Opens the title from its asset code, as a librarian does with the found book in hand. */
+async function openCopy(page: Page, assetCode: string) {
+  await page.getByTestId("nav-catalog").click();
+  await page.getByTestId("barcode-input").fill(assetCode);
+  await page.getByTestId("barcode-submit").click();
+  await page.getByRole("button", { name: "Materyale Git" }).click();
+  return page.getByTestId("copies-table").getByRole("row").filter({ hasText: assetCode });
 }
 
 async function showLoan(page: Page, assetCode: string) {
@@ -121,4 +140,83 @@ test("a loan that somebody else closed first is reported, not closed twice", asy
   await expect(page.getByTestId("loans-table")).not.toContainText(assetCode);
   await page.getByTestId("loans-filter-returned").click();
   await expect(page.getByTestId("loans-table")).toContainText(assetCode);
+});
+
+test("a lost book that turns up is kept for the student waiting for it", async ({
+  page,
+}) => {
+  const runId = String(Date.now()).slice(-6);
+  const title = `E2E Bulunan ${runId}`;
+  const assetCode = `FND-${runId}`;
+  await login(page, "synthetic.librarian");
+  await lendNewCopy(page, title, assetCode);
+  await closeAsLost(page);
+  await page.getByTestId("logout-button").click();
+
+  await login(page, "synthetic.student");
+  await page.getByTestId("nav-browse").click();
+  await page.getByTestId("catalog-search").fill(title);
+  await page.getByTestId("catalog-search-submit").click();
+  await expect(page.getByTestId("catalog-table")).toContainText(title);
+  await page.getByTestId("material-detail-button").first().click();
+  await page.getByTestId("student-reserve-button").click();
+  await expect(page.getByTestId("material-action-success")).toContainText("Sıra: #1");
+  await expect(page.getByTestId("copy-found-button")).toHaveCount(0);
+  await page.getByTestId("logout-button").click();
+
+  await login(page, "synthetic.librarian");
+  const row = await openCopy(page, assetCode);
+  await expect(row).toContainText("Kayıp");
+  await row.getByTestId("copy-found-button").click();
+
+  const result = page.getByTestId("material-action-success");
+  await expect(result).toContainText(
+    `${assetCode} bulundu ve sıradaki öğrenci için ayrıldı`,
+  );
+  await expect(result).toBeFocused();
+  await expect(row).toContainText("Rezerve");
+  await expect(page.getByTestId("copy-found-button")).toHaveCount(0);
+
+  // Leaves nothing reserved for the other specs.
+  await page.getByTestId("nav-reservations").click();
+  await page.getByTestId("reservations-filter-ready").click();
+  await page
+    .getByTestId("reservations-table")
+    .getByRole("row")
+    .filter({ hasText: assetCode })
+    .getByTestId("reservation-cancel-button")
+    .click();
+});
+
+test("a found book that a colleague has already lent again is left alone", async ({
+  page,
+}) => {
+  const runId = String(Date.now()).slice(-6);
+  const assetCode = `FNB-${runId}`;
+  await login(page, "synthetic.librarian");
+  await lendNewCopy(page, `E2E Bulunan Yarış ${runId}`, assetCode);
+  await closeAsLost(page);
+  const row = await openCopy(page, assetCode);
+  await expect(row).toContainText("Kayıp");
+
+  const colleague = await page.context().browser()!.newContext();
+  const other = await colleague.newPage();
+  await login(other, "synthetic.librarian");
+  const otherRow = await openCopy(other, assetCode);
+  await otherRow.getByTestId("copy-found-button").click();
+  await expect(other.getByTestId("material-action-success")).toContainText(
+    `${assetCode} bulundu ve kayıp durumundan çıkarıldı`,
+  );
+  await expect(otherRow).toContainText("Müsait");
+  await lend(other, assetCode);
+
+  await row.getByTestId("copy-found-button").click();
+  await expect(page.getByRole("alert")).toContainText("Ödünçte veya rezerve");
+  await expect(row).toContainText("Ödünçte");
+  await expect(page.getByTestId("copy-found-button")).toHaveCount(0);
+
+  await showLoan(other, assetCode);
+  await other.getByTestId("loan-return-button").click();
+  await expect(other.getByTestId("loans-feedback")).toContainText("iade alındı");
+  await colleague.close();
 });
