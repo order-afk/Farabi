@@ -34,6 +34,7 @@ import {
   downloadLabelsPdf,
   triggerBrowserDownload,
 } from "../lib/transfer-client";
+import { materialCoverUrl } from "../lib/cover-url";
 
 interface MaterialDetailPageProps {
   schoolMaterialId: string;
@@ -180,7 +181,7 @@ export default function MaterialDetailPage({
       const compressed = await compressBookCoverFile(file);
       const res = await uploadMaterialCover(schoolMaterialId, compressed);
       setMaterial((prev) =>
-        prev ? { ...prev, coverDataUrl: res.coverDataUrl } : prev,
+        prev ? { ...prev, ...res } : prev,
       );
       setActionSuccess("Kitap kapağı güncellendi.");
     } catch (err) {
@@ -195,8 +196,8 @@ export default function MaterialDetailPage({
     setActionError(null);
     setActionSuccess(null);
     try {
-      await deleteMaterialCover(schoolMaterialId);
-      setMaterial((prev) => (prev ? { ...prev, coverDataUrl: null } : prev));
+      const res = await deleteMaterialCover(schoolMaterialId);
+      setMaterial((prev) => (prev ? { ...prev, ...res } : prev));
       setActionSuccess("Kitap kapağı kaldırıldı.");
     } catch (err) {
       setActionError(formatApiError(err, "Kitap kapağı kaldırılamadı."));
@@ -212,7 +213,7 @@ export default function MaterialDetailPage({
     try {
       const res = await fetchMaterialCoverByIsbn(schoolMaterialId);
       setMaterial((prev) =>
-        prev ? { ...prev, coverDataUrl: res.coverDataUrl } : prev,
+        prev ? { ...prev, ...res } : prev,
       );
       setActionSuccess("ISBN üzerinden kitap kapağı getirildi ve kaydedildi.");
     } catch (err) {
@@ -442,7 +443,10 @@ export default function MaterialDetailPage({
                     author={material.author}
                     deweyCode={material.deweyCode}
                     materialType={material.materialType}
-                    coverDataUrl={material.coverDataUrl}
+                    coverUrl={materialCoverUrl(
+                      material.schoolMaterialId,
+                      material,
+                    )}
                     size="lg"
                   />
                   {canMutate && (
@@ -488,7 +492,7 @@ export default function MaterialDetailPage({
                       >
                         ISBN'den Kapak Getir
                       </button>
-                      {material.coverDataUrl && (
+                      {material.hasCover && (
                         <button
                           type="button"
                           disabled={savingCover}

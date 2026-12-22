@@ -10,6 +10,7 @@ import {
   type LibraryUnitType,
   type MaterialType,
 } from "./constants";
+import { materialCoverResponseSchema } from "./cover-schemas";
 import { paginationQuerySchema } from "./schemas";
 import {
   copyShelfLocationRefSchema,
@@ -429,7 +430,7 @@ export const materialSummaryDtoSchema = z.object({
   language: z.string(),
   pageCount: z.number().int().min(1).max(20000).nullable().optional(),
   isLoanable: z.boolean(),
-  coverDataUrl: z.string().nullable().optional(),
+  ...materialCoverResponseSchema.shape,
   totalCopies: z.number().int().min(0),
   availableCopies: z.number().int().min(0),
   loanedCopies: z.number().int().min(0),
@@ -451,12 +452,6 @@ export const updateMaterialCoverInputSchema = z.object({
 export type UpdateMaterialCoverInput = z.infer<
   typeof updateMaterialCoverInputSchema
 >;
-
-export const materialCoverResponseSchema = z.object({
-  coverDataUrl: z.string().nullable(),
-});
-
-export type MaterialCoverResponse = z.infer<typeof materialCoverResponseSchema>;
 
 export const paginatedCatalogResponseSchema = z.object({
   items: z.array(materialSummaryDtoSchema),

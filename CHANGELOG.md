@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking (API):** catalog, kiosk, discovery, reading-list, ISBN-lookup and cover-update responses no longer contain the cover image (`coverDataUrl`). They carry `hasCover` and `coverVersion`; the image is at `GET /api/v1/materials/:id/cover?v=<coverVersion>`, or `GET /api/v1/kiosk/:schoolCode/materials/:materialId/cover` for the kiosk. A page of 25 titles is now about 17 KB instead of several MB. Covers load as they scroll into view, and browsers keep them until they change.
+- Migration `0009` rewrites the `school_materials` table once, covers included. While the upgrade runs, the server needs free disk space of about the size of that table, besides the backup.
 - Upgrades with `setup-pardus.sh` back up the database first, apply all new migrations in one transaction and only then start the new version. If a migration fails, nothing is changed and the old version is started again.
 - The API refuses to start on a database whose recorded migrations are older than itself.
 - `restore-db.sh` takes a safety backup first and replaces the current database only after the restored one has been loaded and migrated. Restoring an older backup no longer leaves newer tables behind.
@@ -44,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Catalog and kiosk search now ignore letter case the Turkish way whatever system PostgreSQL runs on: `ışık` finds `IŞIK`, `ÇALIKUŞU` finds `Çalıkuşu`, `istanbul` finds `İSTANBUL`. `İ`, `I`, `ı` and `i` count as one letter, so that foreign titles are still found. Searches use an index, so they stay fast in large catalogues.
 - Reloading a page while its session was being renewed no longer signs the user out on every device. The same renewal can be repeated for 15 seconds; any older token, or a later repeat, still ends all of the user's sessions at that school.
 - When a student with a book held for them borrows another copy of the same title, the held copy now goes to the next active student in the queue, or back to the shelf. Before, it stayed "Rezerve" with no owner.
 - New copies, copies imported from a MEB file and copies restored from lost, withdrawn, damaged or repair status are now held for the first active student in the queue. Before, anyone could borrow them first.
@@ -54,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When a session can no longer be renewed, the user is returned to the login form with an explanation instead of staying on a screen where every action fails. Changing the password also renews an expired session first.
 - Scanning a shelf QR code in the top-bar lookup now shows its result; before, nothing appeared.
 - Two student imports that collide now return `409 STUDENT_IMPORT_CONFLICT` instead of `500`; nothing from the losing import is saved.
-- `GET /api/v1/reading/discover` no longer loads every book cover in the school into memory. Titles are ranked in PostgreSQL and covers are read only for the titles returned, which stops the API running out of memory when a class opens the catalog together.
+- `GET /api/v1/reading/discover` no longer loads every book cover in the school into memory. Titles are ranked in PostgreSQL without reading any cover, which stops the API running out of memory when a class opens the catalog together.
 - The documented backup cron entry now logs to `backups/farabi-backup.log` inside the project folder, so it runs for non-root users.
 
 ## [2.2.0] - 2026-12-21

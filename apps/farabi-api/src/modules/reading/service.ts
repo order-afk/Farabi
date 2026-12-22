@@ -37,6 +37,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import { coverFields } from "../inventory-helpers";
 
 export interface ReadingActor {
   readonly schoolId: string;
@@ -63,7 +64,7 @@ interface RawEntryJoined {
   materialDeweyCode: string | null;
   materialType: MaterialType | null;
   materialPageCount: number | null;
-  coverDataUrl: string | null;
+  coverVersion: string | null;
 }
 
 function mapEntryDto(
@@ -79,7 +80,7 @@ function mapEntryDto(
     isbn: row.materialIsbn ?? row.customIsbn ?? null,
     deweyCode: row.materialDeweyCode ?? null,
     materialType: row.materialType ?? null,
-    coverDataUrl: row.coverDataUrl ?? null,
+    ...coverFields(row.coverVersion),
     isCustom: row.schoolMaterialId === null,
     shelf: row.shelf as ReadingShelf,
     currentPage: row.currentPage,
@@ -138,7 +139,7 @@ const ENTRY_SELECT_FIELDS = {
   materialDeweyCode: catalogRecords.deweyCode,
   materialType: catalogRecords.materialType,
   materialPageCount: catalogRecords.pageCount,
-  coverDataUrl: schoolMaterials.coverDataUrl,
+  coverVersion: schoolMaterials.coverVersion,
 } as const;
 
 async function getJournalCountsMap(

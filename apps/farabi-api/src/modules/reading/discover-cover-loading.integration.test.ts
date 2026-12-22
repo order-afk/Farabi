@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,6 @@ import {
 import { getReadingDiscover } from "./discover-social-service";
 
 const TITLE_COUNT = 40;
-const MAX_DISCOVER_ITEMS = 18;
 
 interface BookFixture {
   readonly materialId: string;
@@ -33,7 +32,7 @@ function countCoversRead(results: ReadonlyArray<unknown>): number {
     .length;
 }
 
-describe("Discover ranks titles without loading every cover (PostgreSQL 16)", () => {
+describe("Discover ranks titles without loading any cover (PostgreSQL 16)", () => {
   let db: FarabiDatabase;
   let pool: pg.Pool;
   const suffix = randomUUID().slice(0, 8);
@@ -161,7 +160,7 @@ describe("Discover ranks titles without loading every cover (PostgreSQL 16)", ()
     }
   });
 
-  it("reads covers from PostgreSQL only for the titles it returns", async () => {
+  it("reads no cover image from PostgreSQL", async () => {
     const querySpy = vi.spyOn(pool, "query");
     let results: unknown[];
     let discover: Awaited<ReturnType<typeof getReadingDiscover>>;
@@ -177,23 +176,27 @@ describe("Discover ranks titles without loading every cover (PostgreSQL 16)", ()
     }
 
     expect(discover.recentlyAdded).toHaveLength(6);
-    const coversRead = countCoversRead(results);
-    expect(coversRead).toBeGreaterThan(0);
-    expect(coversRead).toBeLessThanOrEqual(MAX_DISCOVER_ITEMS);
+    expect(discover.recentlyAdded.every((b) => b.hasCover)).toBe(true);
+    expect(countCoversRead(results)).toBe(0);
   });
 
-  it("returns each title with its own cover and copy counts, newest first", async () => {
+  it("returns each title with its own cover version and copy counts, newest first", async () => {
     const discover = await getReadingDiscover(db, actor());
     const newestFirst = [...books].reverse().slice(0, 6);
 
     expect(
       discover.recentlyAdded.map((b) => [
         b.materialId,
-        b.coverDataUrl,
+        b.coverVersion,
         b.availableCopies,
         b.totalCopies,
       ]),
-    ).toEqual(newestFirst.map((b) => [b.materialId, b.cover, 1, 1]));
+    ).toEqual(newestFirst.map((b) => [
+        b.materialId,
+        createHash("md5").update(b.cover).digest("hex"),
+        1,
+        1,
+      ]),);
     expect(discover.personalized.map((b) => b.materialId)).toEqual(
       newestFirst.map((b) => b.materialId),
     );

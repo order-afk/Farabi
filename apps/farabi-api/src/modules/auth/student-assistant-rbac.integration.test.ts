@@ -40,6 +40,7 @@ const PUBLIC_ROUTES = [
   "POST /api/v1/auth/refresh",
   "GET /api/v1/kiosk/:schoolCode/overview",
   "GET /api/v1/kiosk/:schoolCode/search",
+  "GET /api/v1/kiosk/:schoolCode/materials/:materialId/cover",
 ];
 
 describe("student_assistant least privilege (PostgreSQL 16)", () => {

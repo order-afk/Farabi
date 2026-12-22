@@ -20,6 +20,7 @@ import {
   fetchReadingJournals,
   updateReadingEntry,
 } from "../lib/reading-api";
+import { materialCoverUrl } from "../lib/cover-url";
 import AddPersonalBookModal from "./AddPersonalBookModal";
 import EditPersonalBookModal from "./EditPersonalBookModal";
 import { BookCover } from "./BookCover";
@@ -401,7 +402,7 @@ export default function StudentLibraryPage() {
                 author={entry.author}
                 deweyCode={entry.deweyCode}
                 materialType={entry.materialType ?? undefined}
-                coverDataUrl={entry.coverDataUrl}
+                coverUrl={materialCoverUrl(entry.schoolMaterialId, entry)}
                 size="sm"
               />
               <div className="flex-1 min-w-0 space-y-2">

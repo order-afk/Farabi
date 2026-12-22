@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MATERIAL_TYPES } from "./constants";
+import { materialCoverResponseSchema } from "./cover-schemas";
 
 export const READING_SHELVES = [
   "want_to_read",
@@ -74,7 +75,7 @@ export const readingEntryDtoSchema = z.object({
   isbn: z.string().nullable(),
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES).nullable(),
-  coverDataUrl: z.string().nullable().optional(),
+  ...materialCoverResponseSchema.shape,
   isCustom: z.boolean(),
   shelf: readingShelfSchema,
   currentPage: z.number().int().min(0).max(20000),
@@ -452,7 +453,7 @@ export const discoverBookItemSchema = z.object({
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES),
   pageCount: z.number().int().min(1).max(20000).nullable(),
-  coverDataUrl: z.string().nullable().optional(),
+  ...materialCoverResponseSchema.shape,
   availableCopies: z.number().int().min(0),
   totalCopies: z.number().int().min(0),
   reasonLabel: z.string(),
@@ -476,7 +477,7 @@ export const studentIsbnMatchedMaterialSchema = z.object({
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES),
   pageCount: z.number().int().min(1).max(20000).nullable(),
-  coverDataUrl: z.string().nullable().optional(),
+  ...materialCoverResponseSchema.shape,
   availableCopies: z.number().int().min(0),
   totalCopies: z.number().int().min(0),
 });

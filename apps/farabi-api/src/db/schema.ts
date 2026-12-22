@@ -313,6 +313,15 @@ export const catalogRecords = pgTable(
     index("catalog_records_isbn_idx").on(t.isbn),
     index("catalog_records_title_idx").on(t.title),
     index("catalog_records_dewey_code_idx").on(t.deweyCode),
+    // Serves the "contains" searches of searchMatches() and of ILIKE on the ISBN.
+    // farabi_search_key() and pg_trgm come from migration 0009; Drizzle cannot declare them.
+    index("catalog_records_search_idx").using(
+      "gin",
+      sql`farabi_search_key(${t.title}) gin_trgm_ops`,
+      sql`farabi_search_key(${t.author}) gin_trgm_ops`,
+      sql`farabi_search_key(${t.deweyCode}) gin_trgm_ops`,
+      sql`${t.isbn} gin_trgm_ops`,
+    ),
     check(
       "catalog_records_page_count_range_chk",
       sql`${t.pageCount} IS NULL OR (${t.pageCount} >= 1 AND ${t.pageCount} <= 20000)`,
@@ -333,6 +342,10 @@ export const schoolMaterials = pgTable(
       .references(() => catalogRecords.id, { onDelete: "restrict" }),
     isLoanable: boolean("is_loanable").notNull().default(true),
     coverDataUrl: text("cover_data_url"),
+    /** Changes with the image and is null without one, so lists never have to read the image. */
+    coverVersion: text("cover_version").generatedAlwaysAs(
+      sql`md5(cover_data_url)`,
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

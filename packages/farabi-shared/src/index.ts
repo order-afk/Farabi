@@ -1,4 +1,5 @@
 export * from "./constants";
+export * from "./cover-schemas";
 export * from "./barcode";
 export * from "./barcode-scan";
 export * from "./code128";

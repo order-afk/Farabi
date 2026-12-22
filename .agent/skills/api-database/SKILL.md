@@ -44,6 +44,8 @@ This skill defines backend and database engineering standards for `apps/farabi-a
 
 ## 6. Pagination & Standard Error Envelope
 - **Server-Side Pagination:** All list/search endpoints must paginate on the server using `page` / `limit` (or cursor), with **`limit <= 100`** enforced by Zod.
+- **Text Search:** Compare titles, authors and other Turkish text with `searchMatches()` (`farabi_search_key()` in SQL), never with bare `ILIKE` or `lower()`: those depend on the operating system's locale, and on Alpine `IŞIK` does not match `ışık`.
+- **No Images in Lists:** Never select `cover_data_url` for a list. Send `coverFields(coverVersion)`; the image has its own cacheable endpoint (`sendCover()`).
 - **Standard Error Envelope:** Return consistent JSON errors:
   ```json
   {

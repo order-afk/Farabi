@@ -5,7 +5,11 @@ import {
   type KioskMaterialItem,
   type KioskOverviewDto,
 } from "@farabi/shared";
-import { fetchKioskOverview, searchKioskMaterials } from "../lib/kiosk-client";
+import {
+  fetchKioskOverview,
+  kioskCoverUrl,
+  searchKioskMaterials,
+} from "../lib/kiosk-client";
 import { BookCover } from "./BookCover";
 import { SchoolLogoBadge } from "./SchoolLogoBadge";
 import { ThemeToggle } from "./ThemeToggle";
@@ -413,7 +417,8 @@ export function KioskPage({
                       <BookCover
                         title={item.title}
                         author={item.author}
-                        coverDataUrl={item.coverDataUrl}
+                        coverUrl={kioskCoverUrl(schoolCode, item)}
+                        publicCover
                         size="md"
                       />
                       <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
