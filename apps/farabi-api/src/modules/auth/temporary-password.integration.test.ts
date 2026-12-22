@@ -15,6 +15,7 @@ import {
   users,
   type FarabiDatabase,
 } from "../../db/index";
+import { waitForLockQueue } from "../../db/lock-queue.test-util";
 import { hashPassword } from "./crypto";
 import { REFRESH_COOKIE_NAME } from "./routes";
 
@@ -339,17 +340,7 @@ describe("Temporary passwords must be changed (PostgreSQL 16)", () => {
         currentPassword: PASSWORD,
         newPassword: CHOSEN_PASSWORD,
       });
-      await expect
-        .poll(
-          async () =>
-            (
-              await pool.query(
-                "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE 'update \"users\"%'",
-              )
-            ).rowCount,
-          { timeout: 5_000 },
-        )
-        .toBe(1);
+      await waitForLockQueue(pool, client);
       await client.query("COMMIT");
       expect((await change).code).toBe("INVALID_CURRENT_PASSWORD");
     } finally {

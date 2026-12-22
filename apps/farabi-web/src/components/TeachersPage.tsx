@@ -4,6 +4,7 @@ import { formatApiError } from "../lib/api-client";
 import { listTeacherAccounts, setTeacherActive } from "../lib/teachers-client";
 import { CreateTeacherDialog } from "./CreateTeacherDialog";
 import { DeactivateTeacherDialog } from "./DeactivateTeacherDialog";
+import { ResetTeacherPasswordDialog } from "./ResetTeacherPasswordDialog";
 
 const PAGE_SIZE = 25;
 
@@ -32,6 +33,7 @@ export default function TeachersPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [deactivating, setDeactivating] = useState<TeacherAccountDto | null>(null);
+  const [resetting, setResetting] = useState<TeacherAccountDto | null>(null);
   const [reactivatingId, setReactivatingId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const latestLoadRef = useRef(0);
@@ -264,18 +266,32 @@ export default function TeachersPage() {
                   </td>
                   <td className="px-3 py-2.5 text-right whitespace-nowrap">
                     {teacher.isActive ? (
-                      <button
-                        type="button"
-                        aria-label={`Pasife Al: ${teacher.fullName}`}
-                        onClick={() => {
-                          clearMessages();
-                          setDeactivating(teacher);
-                        }}
-                        className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                        style={secondaryStyle}
-                      >
-                        Pasife Al
-                      </button>
+                      <span className="inline-flex gap-2">
+                        <button
+                          type="button"
+                          aria-label={`Parola Sıfırla: ${teacher.fullName}`}
+                          onClick={() => {
+                            clearMessages();
+                            setResetting(teacher);
+                          }}
+                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                          style={secondaryStyle}
+                        >
+                          Parola Sıfırla
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Pasife Al: ${teacher.fullName}`}
+                          onClick={() => {
+                            clearMessages();
+                            setDeactivating(teacher);
+                          }}
+                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                          style={secondaryStyle}
+                        >
+                          Pasife Al
+                        </button>
+                      </span>
                     ) : (
                       <button
                         type="button"
@@ -330,6 +346,12 @@ export default function TeachersPage() {
             void load();
           }}
           onClose={() => setCreating(false)}
+        />
+      )}
+      {resetting && (
+        <ResetTeacherPasswordDialog
+          teacher={resetting}
+          onClose={() => setResetting(null)}
         />
       )}
       {deactivating && (

@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import type {
-  CreateTeacherResponse,
+  TeacherCredentialsResponse,
   PaginatedTeacherAccountsResponse,
   PaginatedTeachersResponse,
   UserRole,
@@ -28,6 +28,7 @@ import {
   users,
   type FarabiDatabase,
 } from "../../db/index";
+import { waitForLockQueue } from "../../db/lock-queue.test-util";
 import { hashPassword } from "../auth/crypto";
 import { REFRESH_COOKIE_NAME } from "../auth/routes";
 
@@ -130,6 +131,53 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
     token: string | null = librarian.token,
   ) {
     return request(token, "PATCH", `/api/v1/teachers/${userId}`, { isActive });
+  }
+
+  function resetPassword(
+    userId: string,
+    token: string | null = librarian.token,
+  ) {
+    return request(token, "POST", `/api/v1/teachers/${userId}/reset-password`);
+  }
+
+  function changePassword(
+    token: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    return request(token, "POST", "/api/v1/auth/change-password", {
+      currentPassword,
+      newPassword,
+    });
+  }
+
+  async function storedPassword(userId: string) {
+    const [row] = await db
+      .select({ hash: users.passwordHash, flag: users.mustChangePassword })
+      .from(users)
+      .where(eq(users.id, userId));
+    return row!;
+  }
+
+  /** Runs `first` and then `second` into a lock on the user row, and lets them go in that order. */
+  async function queueOnUserRow<A, B>(
+    userId: string,
+    first: () => PromiseLike<A>,
+    second: () => PromiseLike<B>,
+  ): Promise<[A, B]> {
+    const holder = await pool.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+      const a = Promise.resolve(first());
+      await waitForLockQueue(pool, holder, 1);
+      const b = Promise.resolve(second());
+      await waitForLockQueue(pool, holder, 2);
+      await holder.query("COMMIT");
+      return await Promise.all([a, b]);
+    } finally {
+      holder.release(true);
+    }
   }
 
   async function listed(query: string, token = librarian.token) {
@@ -242,20 +290,6 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
       .orderBy(auditLogs.createdAt);
   }
 
-  async function waitUntilBlockedOnMembership() {
-    await vi.waitFor(
-      async () => {
-        const { rows } = await pool.query(
-          `SELECT 1 FROM pg_stat_activity
-           WHERE datname = current_database() AND wait_event_type = 'Lock'
-             AND query ILIKE '%"memberships"%'`,
-        );
-        expect(rows).not.toHaveLength(0);
-      },
-      { timeout: 3000, interval: 20 },
-    );
-  }
-
   beforeAll(async () => {
     const config = loadConfig({
       NODE_ENV: "test",
@@ -344,7 +378,7 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
         );
         expect(res.statusCode, res.body).toBe(201);
         expect(res.headers["cache-control"]).toBe("no-store");
-        const created = res.json<CreateTeacherResponse>();
+        const created = res.json<TeacherCredentialsResponse>();
         expect(created).toEqual({
           teacher: {
             userId: expect.any(String),
@@ -592,7 +626,7 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
           [schoolId, copyId, teacher.id, librarian.id],
         );
         const closing = setActive(teacher.id, false);
-        await waitUntilBlockedOnMembership();
+        await waitForLockQueue(pool, desk);
         await desk.query("COMMIT");
 
         expect((await closing).json()).toMatchObject({
@@ -704,9 +738,183 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
     });
   });
 
+  describe("resetting the password", () => {
+    const CHOSEN = "SentetikSecilen2026!";
+
+    it("hands out a password once, ends the sessions and asks for a new one at the login", async () => {
+      for (const actor of [admin, librarian]) {
+        const teacher = await insertSignedIn("teacher", {
+          fullName: "Sentetik Unutkan",
+        });
+        const res = await resetPassword(teacher.id, actor.token);
+        expect(res.statusCode, res.body).toBe(200);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        const { temporaryPassword, ...rest } = res.json<TeacherCredentialsResponse>();
+        expect(rest).toEqual({
+          teacher: {
+            userId: teacher.id,
+            fullName: "Sentetik Unutkan",
+            username: teacher.username,
+            isActive: true,
+            activeLoanCount: 0,
+          },
+          schoolCode,
+        });
+
+        expect(await openSessions(teacher.id)).toEqual([]);
+        const refresh = await app.inject({
+          method: "POST",
+          url: "/api/v1/auth/refresh",
+          cookies: { [REFRESH_COOKIE_NAME]: teacher.refreshToken },
+        });
+        expect(refresh.statusCode).toBe(401);
+        // The access token of an open page is good for nothing but the change itself.
+        expect(
+          (await request(teacher.token, "GET", "/api/v1/circulation/loans")).json(),
+        ).toMatchObject({ error: { code: "PASSWORD_CHANGE_REQUIRED" } });
+        expect((await login(teacher.username)).statusCode).toBe(401);
+
+        const session = await login(teacher.username, temporaryPassword);
+        expect(session.json()).toMatchObject({ user: { mustChangePassword: true } });
+        const changed = await changePassword(
+          session.json<{ accessToken: string }>().accessToken,
+          temporaryPassword,
+          CHOSEN,
+        );
+        expect(changed.statusCode).toBe(200);
+        const token = changed.json<{ accessToken: string }>().accessToken;
+        expect(
+          (await request(token, "GET", "/api/v1/circulation/loans")).statusCode,
+        ).toBe(200);
+        expect((await login(teacher.username, temporaryPassword)).statusCode).toBe(401);
+
+        expect(
+          (await auditOf(teacher.id)).filter((a) => a.action.startsWith("TEACHER_")),
+        ).toEqual([
+          {
+            action: "TEACHER_PASSWORD_RESET",
+            entityType: "user",
+            actor: actor.id,
+            metadata: {},
+          },
+        ]);
+      }
+    });
+
+    it("is not overwritten by a password change that started before it", async () => {
+      const teacher = await insertSignedIn("teacher");
+      const [reset, change] = await queueOnUserRow(
+        teacher.id,
+        () => resetPassword(teacher.id),
+        () => changePassword(teacher.token, PASSWORD, CHOSEN),
+      );
+      expect(reset.statusCode).toBe(200);
+      expect(change.json()).toMatchObject({
+        error: { code: "INVALID_CURRENT_PASSWORD" },
+      });
+      const { temporaryPassword } = reset.json<TeacherCredentialsResponse>();
+      expect((await login(teacher.username, CHOSEN)).statusCode).toBe(401);
+      expect((await login(teacher.username, temporaryPassword)).json()).toMatchObject({
+        user: { mustChangePassword: true },
+      });
+    });
+
+    it("replaces a password changed a moment earlier, and ends the session that change opened", async () => {
+      const teacher = await insertSignedIn("teacher");
+      // Without an older session, nothing but the user row makes the two wait for each other.
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(eq(refreshTokens.userId, teacher.id));
+      const [change, reset] = await queueOnUserRow(
+        teacher.id,
+        () => changePassword(teacher.token, PASSWORD, CHOSEN),
+        () => resetPassword(teacher.id),
+      );
+      expect(change.statusCode).toBe(200);
+      expect(reset.statusCode).toBe(200);
+      expect(await openSessions(teacher.id)).toEqual([]);
+      expect((await login(teacher.username, CHOSEN)).statusCode).toBe(401);
+      expect((await storedPassword(teacher.id)).flag).toBe(true);
+    });
+
+    it("waits for a deactivation in progress and then refuses", async () => {
+      const teacher = await insertAccount("teacher");
+      const before = await storedPassword(teacher.id);
+      const other = await pool.connect();
+      try {
+        await other.query("BEGIN");
+        await other.query(
+          "UPDATE memberships SET is_active = false WHERE school_id = $1 AND user_id = $2",
+          [schoolId, teacher.id],
+        );
+        const reset = resetPassword(teacher.id).then((res) => res);
+        await waitForLockQueue(pool, other);
+        await other.query("COMMIT");
+        expect((await reset).json()).toMatchObject({
+          error: { code: "TEACHER_INACTIVE" },
+        });
+      } finally {
+        other.release(true);
+      }
+      expect(await storedPassword(teacher.id)).toEqual(before);
+    });
+
+    it("refuses inactive teachers and accounts with more rights, and changes nothing", async () => {
+      const inactive = await insertAccount("teacher");
+      expect((await setActive(inactive.id, false)).statusCode).toBe(200);
+      const targets = [{ id: inactive.id, code: "TEACHER_INACTIVE" }];
+      for (const role of ["librarian", "school_admin"] as const) {
+        targets.push({
+          id: (await insertAccount(role)).id,
+          code: "TEACHER_HAS_STAFF_ROLE",
+        });
+      }
+      // A password works at every school, so rights held elsewhere count too, even dormant ones.
+      for (const [role, isActive] of [
+        ["librarian", true],
+        ["school_admin", false],
+        ["student_assistant", true],
+      ] as const) {
+        const { id } = await insertAccount("teacher");
+        await db
+          .insert(memberships)
+          .values({ schoolId: otherSchoolId, userId: id, role, isActive });
+        targets.push({ id, code: "TEACHER_HAS_STAFF_ROLE" });
+      }
+      for (const { id, code } of targets) {
+        const before = await storedPassword(id);
+        const res = await resetPassword(id);
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toMatchObject({ error: { code } });
+        expect(res.body).not.toContain(otherSchoolCode);
+        expect(await storedPassword(id)).toEqual(before);
+      }
+    });
+
+    it("ends only this school's sessions, but the others wait for the new password too", async () => {
+      const teacher = await insertAccount("teacher");
+      await db.insert(memberships).values({
+        schoolId: otherSchoolId,
+        userId: teacher.id,
+        role: "teacher",
+      });
+      await signIn(teacher.username, schoolCode);
+      const there = await signIn(teacher.username, otherSchoolCode);
+
+      expect((await resetPassword(teacher.id)).statusCode).toBe(200);
+
+      expect(await openSessions(teacher.id)).toEqual([otherSchoolId]);
+      expect(
+        (await request(there.token, "GET", "/api/v1/circulation/loans")).json(),
+      ).toMatchObject({ error: { code: "PASSWORD_CHANGE_REQUIRED" } });
+    });
+  });
+
   describe("who may do it", () => {
     it("refuses duty students, students, teachers and visitors, and changes nothing", async () => {
       const target = await insertAccount("teacher");
+      const before = await storedPassword(target.id);
       const username = `yasak.${nextLabel()}`;
       const callers = await Promise.all(
         (["student_assistant", "student", "teacher"] as const).map(async (role) => ({
@@ -719,12 +927,14 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
           await request(token, "GET", "/api/v1/teachers"),
           await createTeacher({ fullName: "Sentetik Öğretmen", username }, token),
           await setActive(target.id, false, token),
+          await resetPassword(target.id, token),
         ]) {
           expect(res.statusCode).toBe(status);
           expect(res.body).not.toContain(target.username);
         }
       }
       expect((await listed(`q=${username}`)).items).toEqual([]);
+      expect(await storedPassword(target.id)).toEqual(before);
       expect((await listed(`q=${target.username}`)).items[0]).toMatchObject({
         isActive: true,
       });
@@ -746,6 +956,15 @@ describe("Teacher accounts (PostgreSQL 16)", () => {
         .where(inArray(memberships.userId, ids));
       expect(states).toEqual(Array(4).fill({ isActive: true }));
       expect((await setActive("gecersiz", false)).statusCode).toBe(400);
+
+      const student = await insertAccount("student");
+      for (const id of [foreign.id, assistant.id, student.id, randomUUID()]) {
+        const res = await resetPassword(id);
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toMatchObject({ error: { code: "TEACHER_NOT_FOUND" } });
+      }
+      expect((await login(foreign.username)).statusCode).toBe(200);
+      expect((await resetPassword("gecersiz")).statusCode).toBe(400);
     });
   });
 });

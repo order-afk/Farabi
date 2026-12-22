@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { CreateTeacherResponse } from "@farabi/shared";
+import type { TeacherCredentialsResponse } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { createTeacher } from "../lib/teachers-client";
 import { ModalDialog } from "./ModalDialog";
-import { OneTimeCredentials } from "./OneTimeCredentials";
+import { TeacherCredentials } from "./TeacherCredentials";
 
 interface CreateTeacherDialogProps {
   onCancel: () => void;
@@ -27,7 +27,7 @@ export function CreateTeacherDialog({
   const [username, setUsername] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<CreateTeacherResponse | null>(null);
+  const [created, setCreated] = useState<TeacherCredentialsResponse | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -65,26 +65,7 @@ export function CreateTeacherDialog({
       </h2>
 
       {created ? (
-        <>
-          <p
-            className="rounded border p-2.5 text-xs font-medium"
-            style={{
-              backgroundColor: "var(--warning-bg, #fef9c3)",
-              borderColor: "var(--warning-border, #ca8a04)",
-              color: "var(--warning-fg, #854d0e)",
-            }}
-          >
-            Bu geçici parola yalnızca bir kez gösterilir. Bilgileri öğretmene
-            iletmeden pencereyi kapatmayın. Öğretmen ilk girişte kendi parolasını
-            belirler.
-          </p>
-          <OneTimeCredentials
-            schoolCode={created.schoolCode}
-            username={created.teacher.username}
-            temporaryPassword={created.temporaryPassword}
-            onClose={onClose}
-          />
-        </>
+        <TeacherCredentials issued={created} onClose={onClose} />
       ) : (
         <form onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
           <div className="space-y-1">

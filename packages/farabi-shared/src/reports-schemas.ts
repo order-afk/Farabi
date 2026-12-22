@@ -90,6 +90,7 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   TEACHER_CREATED: "Öğretmen Hesabı Oluşturma",
   TEACHER_DEACTIVATED: "Öğretmen Hesabını Pasife Alma",
   TEACHER_REACTIVATED: "Öğretmen Hesabını Yeniden Etkinleştirme",
+  TEACHER_PASSWORD_RESET: "Öğretmen Parola Sıfırlama",
   STUDENT_BULK_IMPORT: "Toplu Öğrenci İçe Aktarım",
   LIBRARY_CARD_ISSUED: "Kütüphane Kartı Üretimi",
   LIBRARY_CARD_REVOKED: "Kütüphane Kartı İptali",

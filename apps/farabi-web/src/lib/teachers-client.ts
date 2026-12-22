@@ -1,12 +1,12 @@
 import {
-  createTeacherResponseSchema,
   paginatedTeacherAccountsResponseSchema,
   teacherAccountDtoSchema,
+  teacherCredentialsResponseSchema,
   type CreateTeacherInput,
-  type CreateTeacherResponse,
   type PaginatedTeacherAccountsResponse,
   type TeacherAccountDto,
   type TeacherAccountsListQuery,
+  type TeacherCredentialsResponse,
 } from "@farabi/shared";
 import { requestJson, toQueryString } from "./api-client";
 
@@ -22,10 +22,10 @@ export function listTeacherAccounts(
 
 export function createTeacher(
   input: CreateTeacherInput,
-): Promise<CreateTeacherResponse> {
+): Promise<TeacherCredentialsResponse> {
   return requestJson(
     "/api/v1/teachers",
-    createTeacherResponseSchema,
+    teacherCredentialsResponseSchema,
     "Öğretmen hesabı oluşturulamadı.",
     { method: "POST", body: JSON.stringify(input) },
   );
@@ -40,5 +40,16 @@ export function setTeacherActive(
     teacherAccountDtoSchema,
     "Öğretmen hesabı güncellenemedi.",
     { method: "PATCH", body: JSON.stringify({ isActive }) },
+  );
+}
+
+export function resetTeacherPassword(
+  userId: string,
+): Promise<TeacherCredentialsResponse> {
+  return requestJson(
+    `/api/v1/teachers/${encodeURIComponent(userId)}/reset-password`,
+    teacherCredentialsResponseSchema,
+    "Öğretmen parolası sıfırlanamadı.",
+    { method: "POST" },
   );
 }

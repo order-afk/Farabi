@@ -60,11 +60,14 @@ export type PaginatedTeacherAccountsResponse = z.infer<
   typeof paginatedTeacherAccountsResponseSchema
 >;
 
-export const createTeacherResponseSchema = z.object({
+/** Login details of a new account or after a password reset. */
+export const teacherCredentialsResponseSchema = z.object({
   teacher: teacherAccountDtoSchema,
   schoolCode: z.string().min(1),
-  /** Shown once; the teacher replaces it at the first login. */
+  /** Shown once; the teacher replaces it at the next login. */
   temporaryPassword: z.string().min(8).max(128),
 });
 
-export type CreateTeacherResponse = z.infer<typeof createTeacherResponseSchema>;
+export type TeacherCredentialsResponse = z.infer<
+  typeof teacherCredentialsResponseSchema
+>;

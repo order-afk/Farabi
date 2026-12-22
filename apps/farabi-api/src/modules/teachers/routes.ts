@@ -10,6 +10,7 @@ import { parseUuidParam } from "../inventory-helpers";
 import {
   createTeacher,
   listTeacherAccounts,
+  resetTeacherPassword,
   setTeacherActive,
 } from "./service";
 
@@ -50,4 +51,15 @@ export async function registerTeacherRoutes(
       .code(200)
       .send(await setTeacherActive(db, req.auth!, teacherUserId, isActive));
   });
+
+  app.post(
+    "/api/v1/teachers/:userId/reset-password",
+    staffOnly,
+    async (req, reply) => {
+      const { userId } = req.params as { userId: string };
+      const teacherUserId = parseUuidParam(userId, "öğretmen");
+      const issued = await resetTeacherPassword(db, req.auth!, teacherUserId);
+      return reply.code(200).header("Cache-Control", "no-store").send(issued);
+    },
+  );
 }

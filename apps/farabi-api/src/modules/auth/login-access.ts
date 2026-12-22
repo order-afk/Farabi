@@ -2,6 +2,23 @@ import { and, eq, isNull } from "drizzle-orm";
 import { memberships, refreshTokens, users } from "../../db/index";
 import type { DbOrTx } from "../inventory-helpers";
 
+/** Ends every session a person has at one school. */
+export async function revokeSessionsInTx(
+  tx: DbOrTx,
+  params: { schoolId: string; userId: string; now: Date },
+): Promise<void> {
+  await tx
+    .update(refreshTokens)
+    .set({ revokedAt: params.now })
+    .where(
+      and(
+        eq(refreshTokens.schoolId, params.schoolId),
+        eq(refreshTokens.userId, params.userId),
+        isNull(refreshTokens.revokedAt),
+      ),
+    );
+}
+
 /**
  * Opens or closes a person's login at one school and ends the sessions they have there; opening
  * ends them too, in case a login slipped in while the account was being closed. The global user
@@ -22,16 +39,7 @@ export async function setLoginActiveInTx(
       ),
     );
 
-  await tx
-    .update(refreshTokens)
-    .set({ revokedAt: params.now })
-    .where(
-      and(
-        eq(refreshTokens.schoolId, params.schoolId),
-        eq(refreshTokens.userId, params.userId),
-        isNull(refreshTokens.revokedAt),
-      ),
-    );
+  await revokeSessionsInTx(tx, params);
 
   if (!params.isActive) {
     const [otherMembership] = await tx

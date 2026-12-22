@@ -158,6 +158,70 @@ test("a librarian opens, closes and reopens a teacher's account", async ({
   await teacherContext.close();
 });
 
+test("a librarian resets a forgotten password, which ends the open session", async ({
+  page,
+  browser,
+}) => {
+  const runId = String(Date.now()).slice(-6);
+  const fullName = `E2E Unutkan ${runId}`;
+  const username = `e2e.unutkan.${runId}`;
+  await login(page, "synthetic.librarian");
+  const firstPassword = await createTeacher(page, fullName, username);
+
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  const choosePassword = async (current: string, next: string) => {
+    await teacherPage.getByTestId("change-password-current").fill(current);
+    await teacherPage.getByTestId("change-password-new").fill(next);
+    await teacherPage.getByTestId("change-password-confirm").fill(next);
+    await teacherPage.getByTestId("change-password-submit").click();
+    await expect(teacherPage.getByTestId("shell-role-badge")).toHaveText("Öğretmen");
+  };
+  await login(teacherPage, username, firstPassword);
+  await choosePassword(firstPassword, OWN_PASSWORD);
+
+  await page.getByTestId("teachers-search").fill(username);
+  await page.keyboard.press("Enter");
+  const row = teacherRow(page, username);
+  const open = row.getByRole("button", { name: `Parola Sıfırla: ${fullName}` });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Öğretmen Parolasını Sıfırla" });
+  await expect(dialog).toContainText(fullName);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await dialog.getByRole("button", { name: "Onayla ve Sıfırla" }).click();
+  const issued = page.getByRole("dialog", { name: "Öğretmen Giriş Bilgileri" });
+  await expect(issued.getByTestId("reset-username")).toHaveText(username);
+  const temporaryPassword = await issued.getByTestId("reset-temp-password").innerText();
+  expect(temporaryPassword).not.toBe(firstPassword);
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(issued).toBeVisible();
+  await issued.getByRole("button", { name: "Tamam, Kapat" }).click();
+  await expect(page.getByText(temporaryPassword)).toHaveCount(0);
+
+  await teacherPage.reload();
+  await expect(teacherPage.getByTestId("login-username")).toBeVisible();
+  await login(teacherPage, username, OWN_PASSWORD);
+  await expect(teacherPage.getByText("Kullanıcı adı veya şifre hatalı.")).toBeVisible();
+  await login(teacherPage, username, temporaryPassword);
+  await expect(teacherPage.getByTestId("temporary-password-page")).toBeVisible();
+  await choosePassword(temporaryPassword, "SentetikYeniden2026!");
+  await teacherContext.close();
+
+  // An inactive account has to be opened first.
+  await row.getByRole("button", { name: `Pasife Al: ${fullName}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Pasife Al" }).click();
+  await expect(row).toContainText("Pasif");
+  await expect(open).toHaveCount(0);
+});
+
 test("an administrator changes how many books a teacher may have", async ({
   page,
   browser,
@@ -273,6 +337,7 @@ test("a duty student has no teachers page, and the server refuses them", async (
       data: { fullName: "Sentetik Öğretmen", username: "e2e.yasak" },
     }),
     await page.request.patch(target, { headers, data: { isActive: false } }),
+    await page.request.post(`${target}/reset-password`, { headers }),
   ]) {
     expect(response.status()).toBe(403);
   }

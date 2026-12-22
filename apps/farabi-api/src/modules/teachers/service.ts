@@ -1,10 +1,11 @@
-import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import type {
   CreateTeacherInput,
-  CreateTeacherResponse,
   PaginatedTeacherAccountsResponse,
   TeacherAccountDto,
   TeacherAccountsListQuery,
+  TeacherCredentialsResponse,
+  UserRole,
 } from "@farabi/shared";
 import {
   loans,
@@ -17,7 +18,7 @@ import {
 import { transactionWithDeadlockRetry } from "../../db/transaction";
 import { AppError } from "../../errors";
 import { generateTemporaryPassword, hashPassword } from "../auth/crypto";
-import { setLoginActiveInTx } from "../auth/login-access";
+import { revokeSessionsInTx, setLoginActiveInTx } from "../auth/login-access";
 import { cancelStudentReservationsInTx } from "../circulation/service";
 import {
   escapeIlikePattern,
@@ -58,6 +59,18 @@ async function countOpenLoans(
     )
     .groupBy(loans.borrowerUserId);
   return new Map(rows.map((row) => [row.userId, row.open]));
+}
+
+async function getSchoolCode(tx: DbOrTx, schoolId: string): Promise<string> {
+  const [school] = await tx
+    .select({ code: schools.code })
+    .from(schools)
+    .where(eq(schools.id, schoolId))
+    .limit(1);
+  if (!school) {
+    throw new AppError(404, "SCHOOL_NOT_FOUND", "Okul kaydı bulunamadı.");
+  }
+  return school.code;
 }
 
 export async function listTeacherAccounts(
@@ -119,20 +132,12 @@ export async function createTeacher(
   db: FarabiDatabase,
   auth: StaffContext,
   input: CreateTeacherInput,
-): Promise<CreateTeacherResponse> {
+): Promise<TeacherCredentialsResponse> {
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
 
   return db.transaction(async (tx) => {
-    const [school] = await tx
-      .select({ code: schools.code })
-      .from(schools)
-      .where(eq(schools.id, auth.schoolId))
-      .limit(1);
-    if (!school) {
-      throw new AppError(404, "SCHOOL_NOT_FOUND", "Okul kaydı bulunamadı.");
-    }
-
+    const schoolCode = await getSchoolCode(tx, auth.schoolId);
     const [user] = await tx
       .insert(users)
       .values({
@@ -173,7 +178,7 @@ export async function createTeacher(
 
     return {
       teacher: { ...user, isActive: true, activeLoanCount: 0 },
-      schoolCode: school.code,
+      schoolCode,
       temporaryPassword,
     };
   });
@@ -263,5 +268,99 @@ export async function setTeacherActive(
     });
 
     return { ...teacher, isActive, activeLoanCount };
+  });
+}
+
+/** A password works at every school, so nobody with more rights than these gets one from here. */
+const RESETTABLE_ROLES: UserRole[] = ["teacher", "student"];
+
+/** Roles at the own school that are refused by name; the others are no teachers at all. */
+const STAFF_ROLES: readonly UserRole[] = ["school_admin", "librarian"];
+
+/** Replaces an active teacher's password with a temporary one, which is returned only here. */
+export async function resetTeacherPassword(
+  db: FarabiDatabase,
+  auth: StaffContext,
+  teacherUserId: string,
+): Promise<TeacherCredentialsResponse> {
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);
+
+  return transactionWithDeadlockRetry(db, async (tx) => {
+    // The same row that deactivation locks.
+    const [member] = await tx
+      .select({ ...teacherColumns, role: memberships.role })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(
+        and(
+          eq(memberships.schoolId, auth.schoolId),
+          eq(memberships.userId, teacherUserId),
+        ),
+      )
+      .limit(1)
+      .for("update", { of: memberships });
+    if (!member || (member.role !== "teacher" && !STAFF_ROLES.includes(member.role))) {
+      throw new AppError(404, "TEACHER_NOT_FOUND", "Öğretmen kaydı bulunamadı.");
+    }
+    const { role: _role, ...teacher } = member;
+
+    const [staffMembership] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, teacherUserId),
+          notInArray(memberships.role, RESETTABLE_ROLES),
+        ),
+      )
+      .limit(1);
+    if (staffMembership) {
+      throw new AppError(
+        409,
+        "TEACHER_HAS_STAFF_ROLE",
+        "Bu hesabın öğretmenlik dışında bir yetkisi var; parolası buradan sıfırlanamaz.",
+      );
+    }
+    if (!teacher.isActive) {
+      throw new AppError(
+        409,
+        "TEACHER_INACTIVE",
+        "Pasif durumdaki öğretmenin parolası sıfırlanamaz. Önce hesabı yeniden etkinleştirin.",
+      );
+    }
+
+    // Before the sessions: this waits for a password change in progress, whose new session has
+    // to end as well. A change that waits for this one finds its old password gone and fails.
+    const now = new Date();
+    await tx
+      .update(users)
+      .set({ passwordHash, mustChangePassword: true, updatedAt: now })
+      .where(eq(users.id, teacherUserId));
+    await revokeSessionsInTx(tx, {
+      schoolId: auth.schoolId,
+      userId: teacherUserId,
+      now,
+    });
+
+    // KVKK: neither the name, the username nor the password goes into audit_logs.
+    await writeAuditLog(tx, {
+      schoolId: auth.schoolId,
+      actorUserId: auth.userId,
+      action: "TEACHER_PASSWORD_RESET",
+      entityType: "user",
+      entityId: teacherUserId,
+      metadataJson: {},
+    });
+
+    const openLoans = await countOpenLoans(tx, auth.schoolId, [teacherUserId]);
+    return {
+      teacher: {
+        ...teacher,
+        activeLoanCount: openLoans.get(teacherUserId) ?? 0,
+      },
+      schoolCode: await getSchoolCode(tx, auth.schoolId),
+      temporaryPassword,
+    };
   });
 }
