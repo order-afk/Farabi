@@ -23,6 +23,10 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import {
+  lockSchoolMaterialsInTx,
+  offerAvailableCopiesToQueueInTx,
+} from "../circulation/service";
 import { writeAuditLog } from "../inventory-helpers";
 
 /**
@@ -376,7 +380,8 @@ export async function commitMebImport(
         })
         .from(schools)
         .where(eq(schools.id, schoolId))
-        .for("update")
+        // Not a full FOR UPDATE, which would deadlock with a checkout of an imported title.
+        .for("no key update")
         .limit(1);
 
       if (!schoolRow) {
@@ -446,6 +451,16 @@ export async function commitMebImport(
       }
     }
 
+    const lockedMaterials = await lockSchoolMaterialsInTx(tx, schoolId, [
+      ...new Set(
+        input.rows.flatMap((row) => {
+          const materialId = materialMap.get(buildMaterialDedupeKey(row));
+          return materialId ? [materialId] : [];
+        }),
+      ),
+    ]);
+
+    const insertedCopies: (typeof copies.$inferSelect)[] = [];
     let createdMaterials = 0;
     let reusedMaterials = 0;
     let createdCopies = 0;
@@ -550,14 +565,19 @@ export async function commitMebImport(
         createdMaterials += 1;
       }
 
-      await tx.insert(copies).values({
-        schoolId,
-        schoolMaterialId,
-        unitId: input.unitId,
-        assetNumber: resolvedAssetNumber,
-        loanStatus: "available",
-        condition: "good",
-      });
+      insertedCopies.push(
+        ...(await tx
+          .insert(copies)
+          .values({
+            schoolId,
+            schoolMaterialId,
+            unitId: input.unitId,
+            assetNumber: resolvedAssetNumber,
+            loanStatus: "available",
+            condition: "good",
+          })
+          .returning()),
+      );
 
       knownAssets.add(resolvedAssetNumber);
       createdCopies += 1;
@@ -569,6 +589,14 @@ export async function commitMebImport(
         .set({ assetSequence: nextSeq, updatedAt: new Date() })
         .where(eq(schools.id, schoolId));
     }
+
+    await offerAvailableCopiesToQueueInTx(tx, {
+      schoolId,
+      actorUserId: userId,
+      lockedMaterials,
+      copies: insertedCopies,
+      trigger: "meb_import",
+    });
 
     await writeAuditLog(tx, {
       schoolId,

@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When a student with a book held for them borrows another copy of the same title, the held copy now goes to the next active student in the queue, or back to the shelf. Before, it stayed "Rezerve" with no owner.
+- New copies, copies imported from a MEB file and copies restored from lost, withdrawn, damaged or repair status are now held for the first active student in the queue. Before, anyone could borrow them first.
+- Adding or importing copies of a title while it is being borrowed no longer fails with a database deadlock (`500`).
 - A scan made while a checkout or return is still running is no longer dropped silently. The desk lists it as not saved until it is scanned again or the warning is closed.
 - The return condition goes back to "İyi" after every return, so "Hasarlı" no longer carries over to the next book.
 - The desk no longer accepts ISBNs or asset codes as a school number.
