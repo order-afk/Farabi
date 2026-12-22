@@ -3,6 +3,7 @@ import {
   chmodSync,
   chownSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -62,7 +63,11 @@ describe("documented backup cron entry", () => {
     rmSync(project, { recursive: true, force: true });
   });
 
-  it("runs twice as a non-root user and logs inside the private backups folder", () => {
+  it("runs as a non-root user on a fresh install without a backups folder, then again", () => {
+    // /bin/sh opens the log before backup-db.sh starts, so the cron line itself
+    // must create the folder.
+    const backups = path.join(project, "backups");
+    expect(existsSync(backups)).toBe(false);
     const command = readDocumentedCronCommand().replace(
       "/path/to/Farabi",
       project,
@@ -80,7 +85,6 @@ describe("documented backup cron entry", () => {
       expect(result.status).toBe(0);
     }
 
-    const backups = path.join(project, "backups");
     expect(statSync(backups).mode & 0o777).toBe(0o700);
     const files = readdirSync(backups);
     expect(files.some((f) => f.endsWith(".dump"))).toBe(true);
