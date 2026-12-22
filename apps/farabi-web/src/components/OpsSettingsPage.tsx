@@ -11,6 +11,7 @@ import {
   SCHOOL_LOGO_MAX_BYTES,
   USER_ROLE_LABELS_TR,
   type AuditFeedItemDto,
+  type BackupStatusResponse,
   type SchoolPolicy,
   type UserRole,
 } from "@farabi/shared";
@@ -20,12 +21,65 @@ import {
   deleteSchoolLogo,
   downloadSchoolBackupSnapshot,
   fetchAuditFeed,
+  fetchBackupStatus,
   fetchSchoolPolicy,
   updateSchoolPolicy,
   uploadSchoolLogo,
 } from "../lib/reports-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
 import { SchoolLogoBadge } from "./SchoolLogoBadge";
+
+function formatAge(hours: number): string {
+  if (hours < 1) {
+    return "1 saatten kısa süre önce";
+  }
+  return hours < 48
+    ? `${hours} saat önce`
+    : `${Math.floor(hours / 24)} gün önce`;
+}
+
+function ServerBackupStatus({ backup }: { backup: BackupStatusResponse }) {
+  const isFresh = backup.status === "fresh";
+  return (
+    <section
+      data-testid="server-backup-status"
+      data-status={backup.status}
+      className="rounded border px-4 py-3 text-sm space-y-1"
+      style={
+        isFresh
+          ? {
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
+            }
+          : {
+              backgroundColor: "var(--warning-bg)",
+              borderColor: "var(--warning-border)",
+              color: "var(--warning-fg)",
+            }
+      }
+    >
+      <h3 className="font-bold">
+        {backup.status === "missing"
+          ? "Kayıtlı sunucu yedeği yok"
+          : isFresh
+            ? "Sunucu yedeği güncel"
+            : "Sunucu yedeği gecikti"}
+      </h3>
+      {backup.lastBackupAt !== null && backup.ageHours !== null && (
+        <p className="break-words">
+          Son yedek: {formatDateTimeTr(backup.lastBackupAt)} (
+          {formatAge(backup.ageHours)}) · {backup.fileName}
+        </p>
+      )}
+      {!isFresh && (
+        <p>
+          Sunucudaki zamanlanmış yedeklemeyi ve{" "}
+          <code>backups/farabi-backup.log</code> dosyasını kontrol edin.
+        </p>
+      )}
+    </section>
+  );
+}
 
 interface OpsSettingsPageProps {
   userRole: UserRole;
@@ -57,6 +111,9 @@ export default function OpsSettingsPage({
     socialFeedEnabled: true,
     kioskEnabled: true,
   });
+  const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(
+    null,
+  );
   const [auditItems, setAuditItems] = useState<AuditFeedItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingPolicy, setSavingPolicy] = useState(false);
@@ -71,10 +128,12 @@ export default function OpsSettingsPage({
     setLoading(true);
     setError(null);
     try {
-      const [policyRes, auditRes] = await Promise.all([
+      const [policyRes, auditRes, backupRes] = await Promise.all([
         fetchSchoolPolicy(),
         fetchAuditFeed(20),
+        isSchoolAdmin ? fetchBackupStatus() : null,
       ]);
+      setBackupStatus(backupRes);
       setSchoolName(policyRes.schoolName);
       setSchoolCode(policyRes.schoolCode);
       setPolicy(policyRes.policy);
@@ -84,7 +143,7 @@ export default function OpsSettingsPage({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSchoolAdmin]);
 
   useEffect(() => {
     void loadData();
@@ -295,6 +354,8 @@ export default function OpsSettingsPage({
           {notice}
         </div>
       )}
+
+      {backupStatus && <ServerBackupStatus backup={backupStatus} />}
 
       {isSchoolAdmin && (
         <section

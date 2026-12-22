@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   AUDIT_ACTION_LABELS_TR,
+  BACKUP_STALE_AFTER_HOURS,
   DEFAULT_SCHOOL_POLICY,
   SCHOOL_BACKUP_SCHEMA_VERSION,
   SCHOOL_LOGO_MAX_BYTES,
   schoolPolicySchema,
   type AuditFeedItemDto,
+  type BackupStatusResponse,
   type SchoolLogoResponse,
   type SchoolPolicy,
   type SchoolPolicyResponse,
@@ -14,6 +16,7 @@ import {
 } from "@farabi/shared";
 import {
   auditLogs,
+  backupRuns,
   catalogRecords,
   copies,
   libraryUnits,
@@ -213,6 +216,37 @@ function buildSafeAuditSummary(
   };
   const entityLabel = entityLabelTr[entityType] ?? "kayıt";
   return `${baseLabel} (${entityLabel}).`;
+}
+
+/**
+ * How old the server's last pg_dump backup is. It covers every school on the server and holds no
+ * school data, so it is not scoped by school_id.
+ */
+export async function getBackupStatus(
+  db: FarabiDatabase,
+): Promise<BackupStatusResponse> {
+  const [last] = await db
+    .select({
+      fileName: backupRuns.fileName,
+      completedAt: backupRuns.completedAt,
+      ageHours: sql<number>`extract(epoch FROM now() - ${backupRuns.completedAt})::float8 / 3600`,
+    })
+    .from(backupRuns)
+    .orderBy(desc(backupRuns.id))
+    .limit(1);
+
+  if (!last) {
+    return { status: "missing", lastBackupAt: null, fileName: null, ageHours: null };
+  }
+  // A backup from the future means that the server's clock was set back, so its age is unknown.
+  const isFresh =
+    last.ageHours >= 0 && last.ageHours <= BACKUP_STALE_AFTER_HOURS;
+  return {
+    status: isFresh ? "fresh" : "stale",
+    lastBackupAt: last.completedAt.toISOString(),
+    fileName: last.fileName,
+    ageHours: Math.max(0, Math.floor(last.ageHours)),
+  };
 }
 
 export async function getSchoolPolicy(

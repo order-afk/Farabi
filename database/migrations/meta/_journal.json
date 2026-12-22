@@ -43,6 +43,20 @@
       "when": 1797804076341,
       "tag": "0005_physical_shelves_and_kiosk",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797960818899,
+      "tag": "0006_shelf_school_isolation",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797961025671,
+      "tag": "0007_backup_runs",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import type { FarabiDatabase } from "../../db/index";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
   exportSchoolBackupSnapshot,
+  getBackupStatus,
   getSchoolPolicy,
   listAuditFeed,
   removeSchoolLogo,
@@ -88,6 +89,14 @@ export async function registerOpsRoutes(
       const response = await listAuditFeed(db, req.auth!.schoolId, query.limit);
       return reply.code(200).send(response);
     },
+  );
+
+  app.get(
+    "/api/v1/ops/backup/status",
+    {
+      preHandler: [guards.requireAuth, guards.requireRole(["school_admin"])],
+    },
+    async (_req, reply) => reply.code(200).send(await getBackupStatus(db)),
   );
 
   app.get(

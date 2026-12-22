@@ -52,7 +52,8 @@ fi
 
 for migration in "${MIGRATIONS[@]}"; do
   echo "  -> Applying ${migration}"
-  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration" >/dev/null
+  # In a transaction, as scripts/ops/migrate-db.sh applies them on a school server.
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$migration" >/dev/null
 done
 
 echo "==> [2/5] Checking for Drizzle schema drift..."
@@ -190,6 +191,47 @@ BEGIN
 
   IF NOT v_caught THEN
     RAISE EXCEPTION 'Double-loan invariant failed: duplicate active loan did not raise 23505';
+  END IF;
+END $$;
+
+-- 4e. Shelf links across schools must fail with 23503 (foreign_key_violation)
+DO $$
+DECLARE
+  v_school_a_id uuid;
+  v_unit_a_id uuid;
+  v_copy_a_id uuid;
+  v_school_b_id uuid;
+  v_unit_b_id uuid;
+  v_shelf_b_id uuid;
+  v_caught integer := 0;
+BEGIN
+  SELECT school_id, unit_id, id INTO v_school_a_id, v_unit_a_id, v_copy_a_id FROM copies LIMIT 1;
+
+  INSERT INTO schools (code, name, city, district)
+  VALUES ('CI-SHELF-B', 'Sentetik Raf Okulu B (CI)', 'Düzce', 'Merkez')
+  RETURNING id INTO v_school_b_id;
+  INSERT INTO library_units (school_id, name)
+  VALUES (v_school_b_id, 'Birim B') RETURNING id INTO v_unit_b_id;
+  INSERT INTO shelf_locations (school_id, library_unit_id, code)
+  VALUES (v_school_b_id, v_unit_b_id, 'B1') RETURNING id INTO v_shelf_b_id;
+
+  BEGIN
+    UPDATE copies SET shelf_location_id = v_shelf_b_id WHERE id = v_copy_a_id;
+  EXCEPTION
+    WHEN SQLSTATE '23503' THEN
+      v_caught := v_caught + 1;
+  END;
+
+  BEGIN
+    INSERT INTO shelf_locations (school_id, library_unit_id, code)
+    VALUES (v_school_b_id, v_unit_a_id, 'B2');
+  EXCEPTION
+    WHEN SQLSTATE '23503' THEN
+      v_caught := v_caught + 1;
+  END;
+
+  IF v_caught <> 2 THEN
+    RAISE EXCEPTION 'Shelf isolation failed: % of 2 cross-school shelf writes raised 23503', v_caught;
   END IF;
 END $$;
 

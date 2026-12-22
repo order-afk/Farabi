@@ -16,6 +16,7 @@ import {
   type UserRole,
 } from "@farabi/shared";
 import { changePassword } from "../lib/auth-client";
+import { fetchBackupStatus } from "../lib/reports-client";
 import { BarcodeLookupBar } from "./BarcodeLookupBar";
 import {
   BookmarkIcon,
@@ -239,6 +240,28 @@ export function AppShell({
     null,
   );
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // A stalled backup must be noticed without opening the settings page. Checked again on every
+  // page change, because the desk PC can stay signed in for days.
+  const [backupNeedsAttention, setBackupNeedsAttention] = useState(false);
+  useEffect(() => {
+    if (user.role !== "school_admin") {
+      return;
+    }
+    let cancelled = false;
+    fetchBackupStatus()
+      .then((backup) => {
+        if (!cancelled) {
+          setBackupNeedsAttention(backup.status !== "fresh");
+        }
+      })
+      .catch(() => {
+        // The settings page reports why the status cannot be read.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.role, activeSection]);
 
   // Mobile drawer & account menu states
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -509,6 +532,22 @@ export function AppShell({
                         }}
                       />
                       <span className="truncate">{item.label}</span>
+                      {item.id === "ops" && backupNeedsAttention && (
+                        <span
+                          role="img"
+                          aria-label="Sunucu yedeği kontrol edilmeli"
+                          title="Sunucu yedeği kontrol edilmeli"
+                          data-testid="nav-backup-warning"
+                          className="ml-auto shrink-0 rounded border px-1.5 text-xs font-bold"
+                          style={{
+                            backgroundColor: "var(--warning-bg)",
+                            borderColor: "var(--warning-border)",
+                            color: "var(--warning-fg)",
+                          }}
+                        >
+                          !
+                        </span>
+                      )}
                     </button>
                   </li>
                 );

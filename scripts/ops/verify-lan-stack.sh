@@ -50,7 +50,13 @@ EOF
 chmod 600 "${SMOKE_ENV}"
 
 echo "==> [2/6] Docker Compose LAN yığını derlenip başlatılıyor..."
-"${compose_cmd[@]}" up -d --build
+"${compose_cmd[@]}" build
+"${compose_cmd[@]}" up -d --wait postgres
+COMPOSE_PROJECT_NAME="${PROJECT_NAME}" \
+COMPOSE_FILE="${COMPOSE_FILE}" \
+ENV_FILE="${SMOKE_ENV}" \
+  bash "${SCRIPT_DIR}/migrate-db.sh"
+"${compose_cmd[@]}" up -d
 
 echo "==> Konteyner sağlık kontrolleri bekleniyor..."
 wait_healthy() {
@@ -73,18 +79,10 @@ wait_healthy postgres
 wait_healthy farabi-api
 wait_healthy farabi-web
 
-echo "==> [3/6] SQL migration ve sentetik seed uygulanıyor..."
-shopt -s nullglob
-mapfile -t MIGRATIONS < <(LC_ALL=C printf '%s\n' "${REPO_ROOT}"/database/migrations/*.sql | sort)
-shopt -u nullglob
-for migration in "${MIGRATIONS[@]}"; do
-  "${compose_cmd[@]}" exec -T postgres \
-    psql -U farabi_smoke -d farabi_smoke -v ON_ERROR_STOP=1 < "${migration}" >/dev/null
-done
-
+echo "==> [3/6] Sentetik seed uygulanıyor..."
 "${compose_cmd[@]}" exec -T -e NODE_ENV=development farabi-api \
   ./node_modules/.bin/tsx ../../database/seeds/seed.ts >/dev/null
-echo "  -> Şema ve sentetik test verileri yüklendi."
+echo "  -> Sentetik test verileri yüklendi."
 
 echo "==> [4/6] Nginx reverse-proxy, giriş (cookie), katalog ve Türkçe PDF etiket doğrulaması..."
 INDEX_STATUS="$(curl -sS -o "${TMP_DIR}/index.html" -w "%{http_code}" "${BASE_URL}/")"
@@ -159,9 +157,15 @@ echo "==> [6/6] restore-db.sh --yes ve geri yükleme sonrası katalog kontrolü 
 COMPOSE_PROJECT_NAME="${PROJECT_NAME}" \
 COMPOSE_FILE="${COMPOSE_FILE}" \
 ENV_FILE="${SMOKE_ENV}" \
+BACKUP_DIR="${SMOKE_BACKUPS}" \
   bash "${SCRIPT_DIR}/restore-db.sh" "${DUMP_FILE}" --yes
 
 wait_healthy farabi-api
+
+if ! ls "${SMOKE_BACKUPS}"/farabi-db-*-geri-yukleme-oncesi.dump >/dev/null 2>&1; then
+  echo "HATA: Geri yüklemeden önce güvenlik yedeği alınmadı." >&2
+  exit 1
+fi
 
 CATALOG_AFTER_BODY="$(curl -sS -w "\n%{http_code}" -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BASE_URL}/api/v1/catalog")"
 CATALOG_AFTER_STATUS="$(echo "${CATALOG_AFTER_BODY}" | tail -n 1)"
