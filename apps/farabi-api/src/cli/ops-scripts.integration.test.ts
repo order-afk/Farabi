@@ -212,7 +212,8 @@ describe("upgrade and restore drills (PostgreSQL 16)", { timeout: 60_000 }, () =
   afterEach(async () => {
     rmSync(project, { recursive: true, force: true });
     for (const name of await databasesOfThisTest()) {
-      await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+      // Not WITH (FORCE), which would kill connections that pool.end() is still closing.
+      await admin.query(`DROP DATABASE "${name}"`);
     }
   });
 
