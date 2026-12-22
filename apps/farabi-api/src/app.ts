@@ -2,7 +2,11 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type RouteOptions,
+} from "fastify";
 import type pg from "pg";
 import { ZodError } from "zod";
 import {
@@ -45,6 +49,8 @@ export interface BuildAppOptions {
   logger?: boolean;
   /** Receives log lines instead of stdout. */
   logStream?: { write(line: string): void };
+  /** Called for every route as it is registered, so tests can check them all. */
+  onRoute?: (route: Pick<RouteOptions, "method" | "url">) => void;
 }
 
 /**
@@ -89,6 +95,10 @@ export async function buildApp(
         }
       : false,
   });
+
+  if (opts.onRoute) {
+    app.addHook("onRoute", opts.onRoute);
+  }
 
   if (ownsPool && pool) {
     const ownedPool = pool;

@@ -53,7 +53,14 @@ function formatCurrentTimeTr(): string {
   }).format(new Date());
 }
 
-export default function CirculationDeskPage() {
+interface CirculationDeskPageProps {
+  /** Loan lists are closed to student assistants. */
+  canViewLoans: boolean;
+}
+
+export default function CirculationDeskPage({
+  canViewLoans,
+}: CirculationDeskPageProps) {
   const [mode, setMode] = useState<DeskMode>("checkout");
   const [selectedStudent, setSelectedStudent] =
     useState<SelectedStudent | null>(null);
@@ -75,7 +82,7 @@ export default function CirculationDeskPage() {
 
   const refreshSelectedStudentStats = useCallback(
     async (student: SelectedStudent | null) => {
-      if (!student) {
+      if (!student || !canViewLoans) {
         setStudentLoanStats(null);
         return;
       }
@@ -103,7 +110,7 @@ export default function CirculationDeskPage() {
         setStudentLoanStats(null);
       }
     },
-    [],
+    [canViewLoans],
   );
 
   useEffect(() => {
@@ -256,17 +263,19 @@ export default function CirculationDeskPage() {
           ? ` • Raf Yerleşimi: ${shelfLoc.unitName} · ${shelfLoc.code}${shelfLoc.label ? ` (${shelfLoc.label})` : ""}`
           : "";
         setCopyInput("");
-        if (result.promotedReservation) {
-          setPromotedReservation(result.promotedReservation);
+        if (result.copy.loanStatus === "reserved") {
+          // Null for a student assistant, who is not told whose reservation it is.
+          const promoted = result.promotedReservation;
+          setPromotedReservation(promoted);
           setFeedback({
             tone: "warning",
-            message: `İade alındı: ${result.loan.materialTitle} (${result.copy.assetNumber}) • Kondisyon: ${conditionLabel}. Sıradaki öğrenci için rezerve edildi!${shelfPromptText}`,
+            message: `İade alındı: ${result.loan.materialTitle} (${result.copy.assetNumber}) • Kondisyon: ${conditionLabel}. Sıradaki öğrenci için rezerve edildi!${promoted ? shelfPromptText : " Kitabı ayırma rafına koyun."}`,
           });
           appendLog({
             type: "return",
             assetNumber: result.copy.assetNumber,
             title: result.loan.materialTitle,
-            detail: `Rezerve Edildi (${result.promotedReservation.studentFullName})${shelfLoc ? ` • Raf: ${shelfLoc.code}` : ""}`,
+            detail: `Rezerve Edildi${promoted ? ` (${promoted.studentFullName})` : ""}${shelfLoc ? ` • Raf: ${shelfLoc.code}` : ""}`,
           });
         } else {
           setFeedback({

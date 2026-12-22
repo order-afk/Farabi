@@ -1,20 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const SYNTHETIC_ADMIN_USERNAME = "synthetic.school.admin";
 const SYNTHETIC_DEV_PASSWORD =
   process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";
 const SCHOOL_CODE = "DZC-FARABI-AL";
 
+async function loginAsAdmin(page: Page) {
+  await page.context().clearCookies();
+  await page.goto("/");
+  await page.getByTestId("login-username").fill(SYNTHETIC_ADMIN_USERNAME);
+  await page.getByTestId("login-password").fill(SYNTHETIC_DEV_PASSWORD);
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("nav-librarian-mode")).toBeVisible();
+}
+
 test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kiosk E2E", () => {
   test("batch grid A1..B2, assign copy to B2, download A4 QR PDF, login-free kiosk, kill-switch & zero overflow", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto("/");
-    await page.getByTestId("login-username").fill(SYNTHETIC_ADMIN_USERNAME);
-    await page.getByTestId("login-password").fill(SYNTHETIC_DEV_PASSWORD);
-    await page.getByTestId("login-submit").click();
-    await expect(page.getByTestId("nav-librarian-mode")).toBeVisible();
+    await loginAsAdmin(page);
 
     // 1. Units -> Generate batch shelves A1..B2 -> Download A4 QR Sticker PDF
     await page.getByTestId("nav-units").click();
@@ -96,8 +101,8 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
 
     // 4. Test admin kiosk kill-switch (restore ON inside try...finally)
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto("/");
-    await expect(page.getByTestId("nav-ops")).toBeVisible();
+    // Opening the kiosk ended the admin session.
+    await loginAsAdmin(page);
     await page.getByTestId("nav-ops").click();
     const kioskCheckbox = page.getByTestId("policy-kiosk-enabled-checkbox");
     await expect(kioskCheckbox).toBeVisible();
@@ -115,8 +120,8 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
         document.documentElement.dataset.theme = "paper";
       });
       await page.setViewportSize({ width: 1366, height: 768 });
-      await page.goto("/");
-      await expect(page.getByTestId("nav-ops")).toBeVisible();
+      // Opening the kiosk ended the admin session.
+      await loginAsAdmin(page);
       await page.getByTestId("nav-ops").click();
       const cb = page.getByTestId("policy-kiosk-enabled-checkbox");
       await expect(cb).toBeVisible();

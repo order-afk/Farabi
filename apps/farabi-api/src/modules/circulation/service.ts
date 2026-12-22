@@ -747,7 +747,7 @@ export async function checkoutCopy(
   db: FarabiDatabase,
   actor: ActorContext,
   input: CheckoutRequestParsed,
-): Promise<CheckoutResponse> {
+): Promise<CheckoutResponse & { loan: LoanDetailDto }> {
   // Pre-expire any stale hold in a standalone committed transaction first.
   await expireStaleReadyReservations(db, {
     schoolId: actor.schoolId,
@@ -1184,7 +1184,7 @@ export async function returnCopy(
   db: FarabiDatabase,
   actor: ActorContext,
   input: ReturnRequestParsed,
-): Promise<ReturnResponse> {
+): Promise<ReturnResponse & { loan: LoanDetailDto }> {
   return db.transaction(async (tx) => {
     const now = await getDbNow(tx);
     const policy = await resolveSchoolPolicy(tx, actor.schoolId);

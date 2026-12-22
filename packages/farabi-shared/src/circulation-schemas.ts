@@ -302,6 +302,19 @@ export const loanDetailDtoSchema = z.object({
 
 export type LoanDetailDto = z.infer<typeof loanDetailDtoSchema>;
 
+/** Loan as shown at the desk. Fields about people are left out for a student assistant. */
+export const deskLoanDtoSchema = loanDetailDtoSchema.partial({
+  studentId: true,
+  studentFullName: true,
+  studentSchoolNumber: true,
+  studentGrade: true,
+  studentSection: true,
+  checkedOutBy: true,
+  returnedTo: true,
+});
+
+export type DeskLoanDto = z.infer<typeof deskLoanDtoSchema>;
+
 export const circulationCopySummaryDtoSchema = z.object({
   id: z.string().uuid(),
   schoolMaterialId: z.string().uuid(),
@@ -337,14 +350,14 @@ export const reservationDtoSchema = z.object({
 export type ReservationDto = z.infer<typeof reservationDtoSchema>;
 
 export const checkoutResponseSchema = z.object({
-  loan: loanDetailDtoSchema,
+  loan: deskLoanDtoSchema,
   fulfilledReservationId: z.string().uuid().nullable(),
 });
 
 export type CheckoutResponse = z.infer<typeof checkoutResponseSchema>;
 
 export const returnResponseSchema = z.object({
-  loan: loanDetailDtoSchema,
+  loan: deskLoanDtoSchema,
   copy: circulationCopySummaryDtoSchema,
   promotedReservation: reservationDtoSchema.nullable(),
 });

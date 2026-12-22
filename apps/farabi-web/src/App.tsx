@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { AuthUser } from "@farabi/shared";
 import { AppShell } from "./components/AppShell";
 import { KioskPage } from "./components/KioskPage";
 import { LoginPage } from "./components/LoginPage";
-import { logoutSession, restoreSession } from "./lib/auth-client";
+import {
+  isLogoutPending,
+  logoutSession,
+  onLogoutInOtherTab,
+  restoreSession,
+} from "./lib/auth-client";
 
 interface KioskRouteState {
   schoolCode: string;
@@ -22,60 +27,95 @@ function readKioskParamsFromUrl(): KioskRouteState | null {
   }
 }
 
+function writeKioskParamsToUrl(kiosk: KioskRouteState | null): void {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("kiosk");
+    url.searchParams.delete("shelf");
+    if (kiosk) {
+      url.searchParams.set("kiosk", kiosk.schoolCode);
+      if (kiosk.shelf) url.searchParams.set("shelf", kiosk.shelf);
+    }
+    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+  } catch {
+    // ignore history errors
+  }
+}
+
 export function App() {
-  const [kioskRoute, setKioskRoute] = useState<KioskRouteState | null>(() =>
-    readKioskParamsFromUrl(),
-  );
+  const [initialKiosk] = useState(readKioskParamsFromUrl);
+  const [kioskRoute, setKioskRoute] = useState<KioskRouteState | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [initializing, setInitializing] = useState(
-    () => readKioskParamsFromUrl() === null,
-  );
+  const [initializing, setInitializing] = useState(true);
+  /** Set while the server has not confirmed a logout; `kiosk` is where the user was heading. */
+  const [logoutFailure, setLogoutFailure] = useState<{
+    kiosk: KioskRouteState | null;
+  } | null>(null);
+
+  /**
+   * The only way into the kiosk: it opens after the server confirms that no session is left.
+   * If that fails the user lands on the login form with a warning.
+   */
+  const endSession = useCallback(async (kiosk: KioskRouteState | null) => {
+    try {
+      await logoutSession();
+      setLogoutFailure(null);
+      if (kiosk) {
+        writeKioskParamsToUrl(kiosk);
+        setKioskRoute(kiosk);
+      }
+    } catch {
+      setLogoutFailure({ kiosk });
+    } finally {
+      setUser(null);
+    }
+  }, []);
 
   useEffect(() => {
-    if (kioskRoute) {
-      setInitializing(false);
-      return;
-    }
     let active = true;
-    void restoreSession().then((restoredUser) => {
-      if (active) {
+    if (initialKiosk) {
+      void endSession(initialKiosk).then(() => {
+        if (active) setInitializing(false);
+      });
+    } else {
+      void restoreSession().then((restoredUser) => {
+        if (!active) return;
         setUser(restoredUser);
+        if (isLogoutPending()) setLogoutFailure({ kiosk: null });
         setInitializing(false);
-      }
-    });
+      });
+    }
     return () => {
       active = false;
     };
-  }, [kioskRoute]);
+  }, [initialKiosk, endSession]);
 
-  const handleLogout = async () => {
-    await logoutSession();
-    setUser(null);
+  useEffect(() => onLogoutInOtherTab(() => setUser(null)), []);
+
+  useEffect(() => {
+    // The Back button can bring back a frozen page with a signed-in screen; load it afresh instead.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  const handleLoginSuccess = (loggedInUser: AuthUser) => {
+    // A refused kiosk visit leaves its parameters behind; a reload must not end this new session.
+    writeKioskParamsToUrl(null);
+    setLogoutFailure(null);
+    setUser(loggedInUser);
   };
 
-  const handleOpenKiosk = (schoolCode: string) => {
+  const handleOpenKiosk = async (schoolCode: string, shelf?: string) => {
     const normalized = schoolCode.trim().toUpperCase();
     if (!normalized) return;
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("kiosk", normalized);
-      url.searchParams.delete("shelf");
-      window.history.replaceState({}, "", url.toString());
-    } catch {
-      // ignore history errors
-    }
-    setKioskRoute({ schoolCode: normalized });
+    await endSession({ schoolCode: normalized, shelf });
   };
 
   const handleExitKiosk = () => {
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("kiosk");
-      url.searchParams.delete("shelf");
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-    } catch {
-      // ignore history errors
-    }
+    writeKioskParamsToUrl(null);
     setKioskRoute(null);
   };
 
@@ -102,8 +142,14 @@ export function App() {
   if (!user) {
     return (
       <LoginPage
-        onLoginSuccess={setUser}
+        onLoginSuccess={handleLoginSuccess}
         onOpenKiosk={handleOpenKiosk}
+        logoutFailure={
+          logoutFailure && {
+            blockedKiosk: logoutFailure.kiosk !== null,
+            onRetry: () => endSession(logoutFailure.kiosk),
+          }
+        }
       />
     );
   }
@@ -115,7 +161,8 @@ export function App() {
   return (
     <AppShell
       user={user}
-      onLogout={handleLogout}
+      onLogout={() => endSession(null)}
+      onOpenKiosk={handleOpenKiosk}
       onSchoolLogoUpdated={handleSchoolLogoUpdated}
     />
   );

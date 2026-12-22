@@ -16,15 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking (API):** barcode lookup is now `POST /api/v1/barcode/lookup` with `{ "code": "…" }`. The old `GET ?code=` form is gone, so card tokens no longer appear in URLs.
 - Deactivating a student now does everything in one transaction: revokes the library card, closes the login and its sessions, cancels open reservations and passes any held copy to the next active student. Reactivating reopens the login, but the student needs a new card. A student record linked to a staff account cannot be deactivated (`409 STUDENT_LINKED_TO_STAFF`).
 - Returned titles skip inactive students in the reservation queue.
+- Opening the kiosk (`/?kiosk=…`), from any screen or by scanning a shelf QR code, now signs out whoever is logged in on that browser. Leaving the kiosk always shows the login form.
+- Logging out in one browser tab also closes the signed-in screen in the others.
+- Student assistants get a "Barkod Sorgu" page for scans in place of the catalog, loans and reservations pages.
 
 ### Security
 
+- **Breaking (API):** `student_assistant` may now call only checkout, return, barcode lookup and its own account endpoints; every other authenticated route returns `403`, including routes added later. Its responses leave out `donorNote`, copy notes, grade and section, and a return names neither the borrower nor the next student in the queue.
+- A logout the server does not confirm is no longer ignored. The user is warned, and the browser will not restore that session, even after a reload, until a retry succeeds or someone signs in.
+- The kiosk refuses to open while a previous session cannot be closed.
 - Login attempts can no longer dodge the rate limit with a forged `X-Forwarded-For` header, and repeated failures on one username are slowed down whatever IP they come from.
 - API, nginx and PostgreSQL logs no longer contain search text, card tokens, student names or school numbers. Unexpected errors are logged by type, code and location only.
 - Container logs in `docker-compose.lan.yml` are rotated (5 files of 10 MB per service).
 
 ### Fixed
 
+- Scanning a shelf QR code in the top-bar lookup now shows its result; before, nothing appeared.
 - Two student imports that collide now return `409 STUDENT_IMPORT_CONFLICT` instead of `500`; nothing from the losing import is saved.
 - `GET /api/v1/reading/discover` no longer loads every book cover in the school into memory. Titles are ranked in PostgreSQL and covers are read only for the titles returned, which stops the API running out of memory when a class opens the catalog together.
 - The documented backup cron entry now logs to `backups/farabi-backup.log` inside the project folder, so it runs for non-root users.

@@ -9,6 +9,10 @@ import { z } from "zod";
 import type { FarabiDatabase } from "../../db/index";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
+  toAssistantCheckoutView,
+  toAssistantReturnView,
+} from "../student-assistant-view";
+import {
   checkoutCopy,
   listLoans,
   renewLoan,
@@ -42,7 +46,13 @@ export async function registerCirculationRoutes(
       const auth = req.auth!;
       const body = checkoutRequestSchema.parse(req.body);
       const result = await checkoutCopy(deps.db, auth, body);
-      return reply.code(201).send(result);
+      return reply
+        .code(201)
+        .send(
+          auth.role === "student_assistant"
+            ? toAssistantCheckoutView(result)
+            : result,
+        );
     },
   );
 
@@ -62,7 +72,13 @@ export async function registerCirculationRoutes(
       const auth = req.auth!;
       const body = returnRequestSchema.parse(req.body);
       const result = await returnCopy(deps.db, auth, body);
-      return reply.code(200).send(result);
+      return reply
+        .code(200)
+        .send(
+          auth.role === "student_assistant"
+            ? toAssistantReturnView(result)
+            : result,
+        );
     },
   );
 
@@ -74,7 +90,6 @@ export async function registerCirculationRoutes(
         deps.guards.requireRole([
           "school_admin",
           "librarian",
-          "student_assistant",
           "student",
         ]),
       ],
@@ -96,7 +111,6 @@ export async function registerCirculationRoutes(
         deps.guards.requireRole([
           "school_admin",
           "librarian",
-          "student_assistant",
           "teacher",
           "student",
         ]),

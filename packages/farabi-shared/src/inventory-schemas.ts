@@ -620,6 +620,17 @@ export const copyDetailDtoSchema = z.object({
 
 export type CopyDetailDto = z.infer<typeof copyDetailDtoSchema>;
 
+/** A scanned copy. The optional fields are present for library staff only. */
+export const barcodeCopyDtoSchema = copyDetailDtoSchema.partial({
+  unitId: true,
+  notes: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+});
+
+export type BarcodeCopyDto = z.infer<typeof barcodeCopyDtoSchema>;
+
 export const paginatedCopiesResponseSchema = z.object({
   items: z.array(copyDetailDtoSchema),
   meta: paginatedMetaSchema,
@@ -653,8 +664,9 @@ export const studentCardDeskSummarySchema = z.object({
   id: z.string().uuid(),
   schoolNumber: z.string(),
   fullName: z.string(),
-  grade: z.string(),
-  section: z.string(),
+  /** Present for library staff only. */
+  grade: z.string().optional(),
+  section: z.string().optional(),
   isActive: z.boolean(),
 });
 
@@ -671,7 +683,7 @@ export const barcodeLookupResponseSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("ASSET_CODE"),
     normalizedCode: z.string(),
-    copy: copyDetailDtoSchema.nullable(),
+    copy: barcodeCopyDtoSchema.nullable(),
   }),
   z.object({
     kind: z.literal("STUDENT_CARD"),

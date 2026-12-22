@@ -4,6 +4,7 @@ import {
   barcodeLookupRequestSchema,
   parseBarcode,
   type BarcodeLookupResponse,
+  type StudentCardDeskSummary,
 } from "@farabi/shared";
 import {
   catalogRecords,
@@ -24,6 +25,10 @@ import {
   mapCopyDetailDto,
   mapMaterialSummaryDto,
 } from "../inventory-helpers";
+import {
+  toAssistantCopyView,
+  toAssistantStudentView,
+} from "../student-assistant-view";
 
 interface RegisterBarcodeRoutesDeps {
   db: FarabiDatabase;
@@ -73,7 +78,8 @@ export async function registerBarcodeRoutes(
     },
     async (req, reply) => {
       const body = barcodeLookupRequestSchema.parse(req.body);
-      const schoolId = req.auth!.schoolId;
+      const { schoolId, role } = req.auth!;
+      const isAssistant = role === "student_assistant";
       const parsed = parseBarcode(body.code);
 
       if (parsed.kind === "ISBN_13") {
@@ -150,10 +156,11 @@ export async function registerBarcodeRoutes(
           )
           .limit(1);
 
+        const copy = copyRow ? mapCopyDetailDto(copyRow) : null;
         const response: BarcodeLookupResponse = {
           kind: "ASSET_CODE",
           normalizedCode: parsed.normalized,
-          copy: copyRow ? mapCopyDetailDto(copyRow) : null,
+          copy: isAssistant && copy ? toAssistantCopyView(copy) : copy,
         };
         return reply.code(200).send(response);
       }
@@ -202,16 +209,17 @@ export async function registerBarcodeRoutes(
           );
         }
 
+        const student: StudentCardDeskSummary = {
+          id: cardRow.studentId,
+          schoolNumber: cardRow.schoolNumber,
+          fullName: `${cardRow.firstName} ${cardRow.lastName}`.trim(),
+          grade: cardRow.grade,
+          section: cardRow.section,
+          isActive: cardRow.isActive,
+        };
         const response: BarcodeLookupResponse = {
           kind: "STUDENT_CARD",
-          student: {
-            id: cardRow.studentId,
-            schoolNumber: cardRow.schoolNumber,
-            fullName: `${cardRow.firstName} ${cardRow.lastName}`.trim(),
-            grade: cardRow.grade,
-            section: cardRow.section,
-            isActive: cardRow.isActive,
-          },
+          student: isAssistant ? toAssistantStudentView(student) : student,
         };
         return reply.code(200).send(response);
       }
