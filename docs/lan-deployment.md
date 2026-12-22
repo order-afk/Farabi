@@ -50,6 +50,22 @@ What this script does:
 
 > For pilot testing only, pass `--with-demo-seed` to load synthetic test accounts and books. Never use `--with-demo-seed` in a live school database.
 
+### Create the School and Its First Administrator
+
+A fresh installation has no school and no user accounts. Once `setup-pardus.sh` has finished, run this **once** from the repository root:
+
+```bash
+docker compose -f docker-compose.lan.yml --env-file .env.lan exec farabi-api ./node_modules/.bin/tsx src/cli/create-school-admin.ts
+```
+
+The command runs inside the production container and asks, in Turkish, for:
+- the school code (e.g. `DZC-ORNEK-AL`), school name, city and district,
+- the administrator's username, full name and password (typed twice, never displayed).
+
+Then sign in at `http://<LAN_IP>:8080` with that username and password. Next, open **Birimler** and add the first library unit (e.g. `Ana Kütüphane`) before adding books.
+
+The command refuses to run if the database already contains any school administrator, including a deactivated one or the demo accounts from `--with-demo-seed`. If a prompt or check fails, nothing is saved and you can run it again.
+
 ## 3. Firewall Configuration (LAN Access Only)
 
 Allow port `8080/tcp` on the school LAN firewall (`ufw`):
@@ -87,11 +103,13 @@ Backups are saved under `./backups/` (`chmod 700`) as:
 
 Files older than `BACKUP_RETENTION_DAYS` (default `14`) are automatically pruned.
 
-To schedule weekday backups at 17:00, open `crontab -e` and add:
+To schedule weekday backups at 17:00, open `crontab -e` and add this single line:
 
 ```cron
-0 17 * * 1-5 cd /path/to/Farabi && /usr/bin/env bash scripts/ops/backup-db.sh >> /var/log/farabi-backup.log 2>&1
+0 17 * * 1-5 cd /path/to/Farabi && mkdir -p backups && /usr/bin/env bash scripts/ops/backup-db.sh >> backups/farabi-backup.log 2>&1
 ```
+
+Replace `/path/to/Farabi` with your project folder. Add the entry to the crontab of the user who runs FARABİ (a member of the `docker` group); `root` is not needed. The log is written to `backups/farabi-backup.log` inside the project. Check it after the first scheduled run: a successful backup logs `Yedekleme tamamlandı`.
 
 ### Off-Site USB Backup Copy
 
