@@ -6,6 +6,8 @@ import { USER_ROLES, type UserRole } from "@farabi/shared";
 export const ACCESS_TOKEN_TTL = "15m";
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** How long a just-rotated refresh token may be retried, for a browser that lost the first answer. */
+export const REFRESH_RETRY_WINDOW_MS = 15_000;
 
 const JWT_ISSUER = "farabi-api";
 const JWT_AUDIENCE = "farabi-client";
@@ -142,6 +144,25 @@ export function hashRefreshToken(
     .createHmac("sha256", refreshSecret)
     .update(rawRefreshToken, "utf8")
     .digest("hex");
+}
+
+export function generateRotationSalt(): string {
+  return crypto.randomBytes(16).toString("base64url");
+}
+
+/**
+ * The refresh token that replaces `rawRefreshToken`. Deriving it lets a retry get the same successor
+ * again although only its hash is stored; it takes the raw token, the stored salt and the secret.
+ */
+export function deriveSuccessorToken(
+  rawRefreshToken: string,
+  rotationSalt: string,
+  refreshSecret: string,
+): string {
+  return crypto
+    .createHmac("sha256", refreshSecret)
+    .update(`successor:${rotationSalt}:${rawRefreshToken}`, "utf8")
+    .digest("base64url");
 }
 
 const TEMP_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";

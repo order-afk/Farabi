@@ -98,7 +98,9 @@ describe("create-school-admin ops command (empty PostgreSQL 16 database)", () =>
 
   afterAll(async () => {
     await pool?.end();
-    await maintenance?.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    // Not WITH (FORCE): pool.end() returns before its connections have closed, and killing one of
+    // them is an uncaught error. A plain DROP waits up to 5 seconds for them.
+    await maintenance?.query(`DROP DATABASE IF EXISTS ${dbName}`);
     await maintenance?.end();
   });
 

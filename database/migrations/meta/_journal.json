@@ -57,6 +57,13 @@
       "when": 1797961025671,
       "tag": "0007_backup_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797963031962,
+      "tag": "0008_session_grace_and_temp_passwords",
+      "breakpoints": true
     }
   ]
 }

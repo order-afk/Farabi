@@ -88,23 +88,36 @@ test.describe("FARABİ End-of-Term Clearance & Student Password Reset E2E", () =
     await page.getByTestId("login-username").fill(tempUsername!);
     await page.getByTestId("login-password").fill(tempPassword!);
     await page.getByTestId("login-submit").click();
-    await expect(page.getByTestId("nav-student-mode")).toBeVisible();
 
-    // 5. Open self-service "Parola Değiştir" modal and change password
-    await page.getByTestId("change-password-button").click();
-    await expect(page.getByTestId("change-password-modal")).toBeVisible();
+    // 5. Nothing but the password form opens, also after a reload
+    await expect(page.getByTestId("temporary-password-page")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("temporary-password-page")).toBeVisible();
+    await expect(page.getByTestId("nav-student-mode")).toHaveCount(0);
+
+    // The temporary password itself is not accepted as the new one
     await page.getByTestId("change-password-current").fill(tempPassword!);
+    await page.getByTestId("change-password-new").fill(tempPassword!);
+    await page.getByTestId("change-password-confirm").fill(tempPassword!);
+    await page.getByTestId("change-password-submit").click();
+    await expect(page.getByTestId("change-password-error")).toContainText(
+      "farklı olmalıdır",
+    );
+
     await page.getByTestId("change-password-new").fill(chosenPassword);
     await page.getByTestId("change-password-confirm").fill(chosenPassword);
     await page.getByTestId("change-password-submit").click();
-    await expect(page.getByTestId("change-password-success")).toContainText(
-      "Parolanız başarıyla güncellendi.",
-    );
-    await page.getByTestId("change-password-modal-close").click();
+    await expect(page.getByTestId("nav-student-mode")).toBeVisible();
+    await expect(page.getByTestId("student-reading-home")).toBeVisible();
 
-    // 6. Logout and verify login succeeds with the newly chosen password
+    // 6. Logout: the temporary password is dead, the newly chosen one works
     await page.getByTestId("logout-button").click();
     await expect(page.getByTestId("login-username")).toBeVisible();
+
+    await page.getByTestId("login-username").fill(tempUsername!);
+    await page.getByTestId("login-password").fill(tempPassword!);
+    await page.getByTestId("login-submit").click();
+    await expect(page.getByTestId("login-error")).toBeVisible();
 
     await page.getByTestId("login-username").fill(tempUsername!);
     await page.getByTestId("login-password").fill(chosenPassword);

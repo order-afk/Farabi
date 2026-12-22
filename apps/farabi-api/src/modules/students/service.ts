@@ -1492,6 +1492,7 @@ export async function resetStudentPassword(
         .update(users)
         .set({
           passwordHash,
+          mustChangePassword: true,
           updatedAt: now,
           ...(student.isActive ? { isActive: true } : {}),
         })
@@ -1546,6 +1547,7 @@ export async function resetStudentPassword(
           username: candidate,
           email: null,
           passwordHash,
+          mustChangePassword: true,
           fullName: joinFullName(student.firstName, student.lastName),
           isActive: student.isActive,
         })

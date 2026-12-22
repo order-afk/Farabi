@@ -55,9 +55,16 @@ export const authUserSchema = z.object({
   schoolLogoDataUrl: z.string().nullable().optional(),
   role: z.enum(USER_ROLES, { error: "Geçersiz kullanıcı rolü." }),
   permissions: z.record(z.string(), z.boolean()),
+  /** Staff handed out this password; the API refuses everything else until the user changes it. */
+  mustChangePassword: z.boolean({
+    error: "Parola değiştirme durumu zorunludur.",
+  }),
 });
 
 export type AuthUser = z.infer<typeof authUserSchema>;
+
+/** The error code of every request refused because of `mustChangePassword`. */
+export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
 
 export const authResponseSchema = z.object({
   accessToken: z

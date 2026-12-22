@@ -293,6 +293,7 @@ export async function runPilotSeed(): Promise<void> {
             set: {
               email: account.email,
               passwordHash: syntheticPasswordHash,
+              mustChangePassword: false,
               fullName: account.fullName,
               isActive: true,
               updatedAt: new Date(),

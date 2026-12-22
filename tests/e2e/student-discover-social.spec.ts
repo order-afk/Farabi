@@ -149,11 +149,55 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
       await page.getByTestId("nav-ops").click();
       await expect(page.getByTestId("ops-settings-page")).toBeVisible();
       const restoreCheckbox = page.getByTestId("policy-social-feed-checkbox");
-      if (!(await restoreCheckbox.isChecked())) {
-        await restoreCheckbox.check();
-        await page.getByTestId("policy-save-btn").click();
-      }
-      await expect(restoreCheckbox).toBeChecked();
+      // The box starts ticked until the saved policy has loaded.
+      await expect(restoreCheckbox).not.toBeChecked();
+      await restoreCheckbox.check();
+      await page.getByTestId("policy-save-btn").click();
+      await expect(page.getByTestId("ops-settings-page")).toContainText(
+        "güncellendi",
+      );
     }
+  });
+
+  test("a student can withdraw consent while the school has the feed switched off", async ({
+    page,
+    request,
+  }) => {
+    const adminLogin = await request.post("/api/v1/auth/login", {
+      data: {
+        username: SYNTHETIC_ADMIN_USERNAME,
+        password: SYNTHETIC_DEV_PASSWORD,
+      },
+    });
+    const { accessToken } = (await adminLogin.json()) as {
+      accessToken: string;
+    };
+    const setFeed = async (socialFeedEnabled: boolean) => {
+      const res = await request.patch("/api/v1/ops/policy", {
+        headers: { authorization: `Bearer ${accessToken}` },
+        data: { socialFeedEnabled },
+      });
+      expect(res.status()).toBe(200);
+    };
+
+    await loginAs(page, SYNTHETIC_STUDENT_USERNAME);
+    await page.getByTestId("social-optin-btn").click();
+    await expect(page.getByTestId("student-social-panel")).toBeVisible();
+
+    await setFeed(false);
+    try {
+      await page.reload();
+      await expect(page.getByTestId("social-disabled-consent")).toBeVisible();
+      await expect(page.getByTestId("student-social-panel")).toHaveCount(0);
+      await page.getByTestId("social-optout-btn").click();
+      await expect(page.getByTestId("social-disabled-consent")).toHaveCount(0);
+    } finally {
+      await setFeed(true);
+    }
+
+    // Switched on again: the student is asked afresh, not signed back up.
+    await page.reload();
+    await expect(page.getByTestId("social-optin-card")).toBeVisible();
+    await expect(page.getByTestId("student-social-panel")).toHaveCount(0);
   });
 });

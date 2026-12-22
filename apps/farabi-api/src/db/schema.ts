@@ -88,6 +88,10 @@ export const users = pgTable(
     username: text("username").notNull().unique(),
     email: text("email"),
     passwordHash: text("password_hash").notNull(),
+    /** Set while the password is one that staff handed out; the API then allows only changing it. */
+    mustChangePassword: boolean("must_change_password")
+      .notNull()
+      .default(false),
     fullName: text("full_name").notNull(),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -149,6 +153,8 @@ export const refreshTokens = pgTable(
     tokenHash: text("token_hash").notNull().unique(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Set only by rotation: with the raw token it yields the successor again (see deriveSuccessorToken). */
+    rotationSalt: text("rotation_salt"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
