@@ -17,10 +17,14 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import { sendCover } from "../catalog/cover-image";
 import {
+  coverFields,
   escapeIlikePattern,
   getCopyCountsByMaterialIds,
   getShelfSummariesByMaterialIds,
+  parseUuidParam,
+  searchMatches,
 } from "../inventory-helpers";
 
 interface RegisterKioskRoutesDeps {
@@ -206,9 +210,9 @@ export async function registerKioskRoutes(
         const pattern = `%${escaped}%`;
 
         const orClauses: SQL[] = [
-          ilike(catalogRecords.title, pattern),
-          ilike(catalogRecords.author, pattern),
-          ilike(catalogRecords.deweyCode, pattern),
+          searchMatches(catalogRecords.title, pattern),
+          searchMatches(catalogRecords.author, pattern),
+          searchMatches(catalogRecords.deweyCode, pattern),
           ilike(catalogRecords.isbn, pattern),
         ];
 
@@ -263,7 +267,7 @@ export async function registerKioskRoutes(
           deweyCode: catalogRecords.deweyCode,
           isbn: catalogRecords.isbn,
           materialType: catalogRecords.materialType,
-          coverDataUrl: schoolMaterials.coverDataUrl,
+          coverVersion: schoolMaterials.coverVersion,
         })
         .from(schoolMaterials)
         .innerJoin(
@@ -289,7 +293,7 @@ export async function registerKioskRoutes(
           deweyCode: row.deweyCode ?? null,
           isbn: row.isbn ?? null,
           materialType: row.materialType,
-          coverDataUrl: row.coverDataUrl ?? null,
+          ...coverFields(row.coverVersion),
           availableCopies: counts?.availableCopies ?? 0,
           totalCopies: counts?.totalCopies ?? 0,
           shelves: shelvesMap.get(row.materialId) ?? [],
@@ -303,6 +307,31 @@ export async function registerKioskRoutes(
       };
 
       return reply.code(200).send(response);
+    },
+  );
+
+  app.get<{
+    Params: { schoolCode: string; materialId: string };
+    Querystring: { v?: string };
+  }>(
+    "/api/v1/kiosk/:schoolCode/materials/:materialId/cover",
+    {
+      config: {
+        rateLimit: {
+          // One search shows up to 48 covers.
+          max: 1200,
+          timeWindow: "1 minute",
+        },
+      },
+    },
+    async (req, reply) => {
+      const school = await resolveKioskSchool(db, req.params.schoolCode);
+      const materialId = parseUuidParam(req.params.materialId, "materyal");
+      return sendCover(db, req, reply, {
+        schoolId: school.id,
+        materialId,
+        includeRemovedTitles: false,
+      });
     },
   );
 }

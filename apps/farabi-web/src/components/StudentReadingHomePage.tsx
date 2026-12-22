@@ -14,6 +14,7 @@ import {
   updateReadingEntry,
   upsertReadingGoal,
 } from "../lib/reading-api";
+import { materialCoverUrl } from "../lib/cover-url";
 import { BookCover } from "./BookCover";
 import AddPersonalBookModal from "./AddPersonalBookModal";
 import EditPersonalBookModal from "./EditPersonalBookModal";
@@ -616,7 +617,7 @@ export default function StudentReadingHomePage({
                   author={entry.author}
                   deweyCode={entry.deweyCode}
                   materialType={entry.materialType ?? undefined}
-                  coverDataUrl={entry.coverDataUrl}
+                  coverUrl={materialCoverUrl(entry.schoolMaterialId, entry)}
                   size="md"
                 />
                 <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">

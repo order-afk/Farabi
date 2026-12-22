@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MATERIAL_TYPES } from "./constants";
+import { materialCoverResponseSchema } from "./cover-schemas";
 
 export const SHELF_CODE_MAX_LENGTH = 24;
 export const SHELF_BATCH_MAX_COUNT = 120;
@@ -242,7 +243,7 @@ export const kioskMaterialItemSchema = z.object({
   deweyCode: z.string().nullable(),
   isbn: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES),
-  coverDataUrl: z.string().nullable(),
+  ...materialCoverResponseSchema.shape,
   availableCopies: z.number().int().min(0),
   totalCopies: z.number().int().min(0),
   shelves: z.array(materialShelfSummaryItemSchema),

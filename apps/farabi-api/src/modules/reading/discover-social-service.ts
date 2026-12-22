@@ -38,7 +38,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
-import { writeAuditLog } from "../inventory-helpers";
+import { coverFields, writeAuditLog } from "../inventory-helpers";
 import type { ReadingActor } from "./service";
 
 interface MaterialCatalogSummaryRow {
@@ -48,7 +48,7 @@ interface MaterialCatalogSummaryRow {
   deweyCode: string | null;
   materialType: MaterialType;
   pageCount: number | null;
-  coverDataUrl: string | null;
+  coverVersion: string | null;
   availableCopies: number;
   totalCopies: number;
 }
@@ -288,7 +288,7 @@ async function fetchDiscoverMaterialsByIds(
       deweyCode: catalogRecords.deweyCode,
       materialType: catalogRecords.materialType,
       pageCount: catalogRecords.pageCount,
-      coverDataUrl: schoolMaterials.coverDataUrl,
+      coverVersion: schoolMaterials.coverVersion,
       totalCopies: sql<number>`coalesce(${copyCounts.totalCopies}, 0)`,
       availableCopies: sql<number>`coalesce(${copyCounts.availableCopies}, 0)`,
     })
@@ -330,7 +330,7 @@ function toDiscoverItem(
     deweyCode: row.deweyCode,
     materialType: row.materialType,
     pageCount: row.pageCount,
-    coverDataUrl: row.coverDataUrl ?? null,
+    ...coverFields(row.coverVersion),
     availableCopies: row.availableCopies,
     totalCopies: row.totalCopies,
     reasonLabel,
@@ -532,7 +532,7 @@ export async function lookupStudentIsbn(
       deweyCode: catalogRecords.deweyCode,
       materialType: catalogRecords.materialType,
       pageCount: catalogRecords.pageCount,
-      coverDataUrl: schoolMaterials.coverDataUrl,
+      coverVersion: schoolMaterials.coverVersion,
       totalCopies: sql<number>`count(${copies.id})::int`,
       availableCopies: sql<number>`count(*) filter (where ${copies.id} is not null and ${copies.loanStatus} = 'available')::int`,
     })
@@ -559,7 +559,7 @@ export async function lookupStudentIsbn(
     )
     .groupBy(
       schoolMaterials.id,
-      schoolMaterials.coverDataUrl,
+      schoolMaterials.coverVersion,
       catalogRecords.title,
       catalogRecords.author,
       catalogRecords.deweyCode,
@@ -584,7 +584,7 @@ export async function lookupStudentIsbn(
       deweyCode: match.deweyCode,
       materialType: match.materialType,
       pageCount: match.pageCount,
-      coverDataUrl: match.coverDataUrl ?? null,
+      ...coverFields(match.coverVersion),
       availableCopies: Number(match.availableCopies ?? 0),
       totalCopies: Number(match.totalCopies ?? 0),
     },

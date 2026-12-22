@@ -7,6 +7,7 @@ import {
 } from "@farabi/shared";
 import { formatApiError } from "../lib/api-client";
 import { createReadingEntry, lookupStudentIsbn } from "../lib/reading-api";
+import { materialCoverUrl } from "../lib/cover-url";
 import { BookCover } from "./BookCover";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 import { CameraIcon, CloseIcon } from "./Icons";
@@ -301,7 +302,7 @@ export default function AddPersonalBookModal({
                     author={matchedMaterial.author}
                     deweyCode={matchedMaterial.deweyCode}
                     materialType={matchedMaterial.materialType}
-                    coverDataUrl={matchedMaterial.coverDataUrl}
+                    coverUrl={materialCoverUrl(matchedMaterial.id, matchedMaterial)}
                     size="sm"
                   />
                   <div className="min-w-0 space-y-0.5">

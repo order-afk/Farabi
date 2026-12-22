@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DiscoverBookItemDto, ReadingDiscoverDto } from "@farabi/shared";
 import { fetchReadingDiscover } from "../lib/reading-api";
+import { materialCoverUrl } from "../lib/cover-url";
 import { BookCover } from "./BookCover";
 
 interface StudentDiscoverSectionProps {
@@ -36,7 +37,7 @@ function DiscoverCard({
         author={book.author}
         deweyCode={book.deweyCode}
         materialType={book.materialType}
-        coverDataUrl={book.coverDataUrl}
+        coverUrl={materialCoverUrl(book.materialId, book)}
         size="md"
       />
       <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">

@@ -1,7 +1,16 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  inArray,
+  isNull,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import type {
   CopyDetailDto,
+  MaterialCoverResponse,
   MaterialShelfSummaryItem,
   MaterialSummaryDto,
 } from "@farabi/shared";
@@ -60,6 +69,19 @@ export function isPgConcurrencyConflict(err: unknown): boolean {
 
 export function escapeIlikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+/**
+ * LIKE that ignores letter case the Turkish way, whatever locale PostgreSQL runs with: İ, I, ı and i are
+ * one letter, and Ç/ç, Ğ/ğ, Ö/ö, Ş/ş and Ü/ü are pairs. ILIKE leaves this to the operating system.
+ */
+export function searchMatches(column: AnyColumn, pattern: string): SQL {
+  return sql`farabi_search_key(${column}) LIKE farabi_search_key(${pattern})`;
+}
+
+/** How a title's cover is described wherever the title is listed; the image has its own endpoint. */
+export function coverFields(coverVersion: string | null): MaterialCoverResponse {
+  return { hasCover: coverVersion !== null, coverVersion };
 }
 
 export async function writeAuditLog(
@@ -213,7 +235,7 @@ export interface MaterialJoinedRow {
   language: string;
   pageCount: number | null;
   isLoanable: boolean;
-  coverDataUrl: string | null;
+  coverVersion: string | null;
   createdAt: Date;
 }
 
@@ -236,7 +258,7 @@ export function mapMaterialSummaryDto(
     language: row.language,
     pageCount: row.pageCount ?? null,
     isLoanable: row.isLoanable,
-    coverDataUrl: row.coverDataUrl ?? null,
+    ...coverFields(row.coverVersion),
     totalCopies: counts?.totalCopies ?? 0,
     availableCopies: counts?.availableCopies ?? 0,
     loanedCopies: counts?.loanedCopies ?? 0,
@@ -339,6 +361,6 @@ export const MATERIAL_SUMMARY_SELECT_FIELDS = {
   language: catalogRecords.language,
   pageCount: catalogRecords.pageCount,
   isLoanable: schoolMaterials.isLoanable,
-  coverDataUrl: schoolMaterials.coverDataUrl,
+  coverVersion: schoolMaterials.coverVersion,
   createdAt: schoolMaterials.createdAt,
 } as const;

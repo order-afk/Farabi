@@ -8,6 +8,7 @@ import {
 } from "@farabi/shared";
 import { createMaterial, searchCatalog } from "../lib/inventory-client";
 import { getDeweyBadgeInfo } from "../lib/dewey-badge";
+import { materialCoverUrl } from "../lib/cover-url";
 import { BookCover } from "./BookCover";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
 import { CameraIcon, CatalogIcon, SearchIcon } from "./Icons";
@@ -643,7 +644,7 @@ export default function CatalogPage({
                       author={item.author}
                       deweyCode={item.deweyCode}
                       materialType={item.materialType}
-                      coverDataUrl={item.coverDataUrl}
+                      coverUrl={materialCoverUrl(item.schoolMaterialId, item)}
                       size="md"
                     />
 

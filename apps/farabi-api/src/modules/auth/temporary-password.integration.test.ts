@@ -31,6 +31,7 @@ const OPEN_WITH_TEMPORARY_PASSWORD = [
   "POST /api/v1/auth/refresh",
   "GET /api/v1/kiosk/:schoolCode/overview",
   "GET /api/v1/kiosk/:schoolCode/search",
+  "GET /api/v1/kiosk/:schoolCode/materials/:materialId/cover",
 ];
 
 describe("Temporary passwords must be changed (PostgreSQL 16)", () => {

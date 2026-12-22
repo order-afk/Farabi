@@ -24,14 +24,17 @@ import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
   COPY_DETAIL_SELECT_FIELDS,
   MATERIAL_SUMMARY_SELECT_FIELDS,
+  coverFields,
   escapeIlikePattern,
   getCopyCountsByMaterialIds,
   getShelfSummariesByMaterialIds,
   mapCopyDetailDto,
   mapMaterialSummaryDto,
   parseUuidParam,
+  searchMatches,
   writeAuditLog,
 } from "../inventory-helpers";
+import { sendCover } from "./cover-image";
 
 interface RegisterCatalogRoutesDeps {
   db: FarabiDatabase;
@@ -69,7 +72,7 @@ export async function registerCatalogRoutes(
 
       if (query.deweyCode) {
         conditions.push(
-          ilike(
+          searchMatches(
             catalogRecords.deweyCode,
             `${escapeIlikePattern(query.deweyCode)}%`,
           ),
@@ -82,10 +85,10 @@ export async function registerCatalogRoutes(
         const prefixPattern = `${escaped}%`;
         const compactIsbn = escapeIlikePattern(query.q.replace(/[\s-]+/g, ""));
         const searchCondition = or(
-          ilike(catalogRecords.title, containsPattern),
-          ilike(catalogRecords.author, containsPattern),
+          searchMatches(catalogRecords.title, containsPattern),
+          searchMatches(catalogRecords.author, containsPattern),
           ilike(catalogRecords.isbn, `%${compactIsbn}%`),
-          ilike(catalogRecords.deweyCode, prefixPattern),
+          searchMatches(catalogRecords.deweyCode, prefixPattern),
         );
         if (searchCondition) {
           conditions.push(searchCondition);
@@ -233,6 +236,22 @@ export async function registerCatalogRoutes(
     },
   );
 
+  app.get<{ Params: { id: string }; Querystring: { v?: string } }>(
+    "/api/v1/materials/:id/cover",
+    {
+      preHandler: [guards.requireAuth],
+    },
+    async (req, reply) => {
+      const materialId = parseUuidParam(req.params.id, "materyal");
+      // Titles taken out of the library stay on students' reading lists, and so do their covers.
+      return sendCover(db, req, reply, {
+        schoolId: req.auth!.schoolId,
+        materialId,
+        includeRemovedTitles: true,
+      });
+    },
+  );
+
   app.post(
     "/api/v1/materials",
     {
@@ -316,7 +335,7 @@ export async function registerCatalogRoutes(
           language: catalog.language,
           pageCount: catalog.pageCount,
           isLoanable: material.isLoanable,
-          coverDataUrl: material.coverDataUrl ?? null,
+          coverVersion: material.coverVersion,
           createdAt: material.createdAt,
         });
       });
@@ -652,7 +671,7 @@ export async function registerCatalogRoutes(
           )
           .returning({
             id: schoolMaterials.id,
-            coverDataUrl: schoolMaterials.coverDataUrl,
+            coverVersion: schoolMaterials.coverVersion,
           });
 
         if (!updated) {
@@ -673,7 +692,7 @@ export async function registerCatalogRoutes(
           },
         });
 
-        return { coverDataUrl: updated.coverDataUrl ?? null };
+        return coverFields(updated.coverVersion);
       });
 
       return reply.code(200).send(result);
@@ -722,7 +741,7 @@ export async function registerCatalogRoutes(
         });
       });
 
-      return reply.code(200).send({ coverDataUrl: null });
+      return reply.code(200).send(coverFields(null));
     },
   );
 
@@ -963,7 +982,7 @@ export async function registerCatalogRoutes(
           )
           .returning({
             id: schoolMaterials.id,
-            coverDataUrl: schoolMaterials.coverDataUrl,
+            coverVersion: schoolMaterials.coverVersion,
           });
 
         if (!updated) {
@@ -985,7 +1004,7 @@ export async function registerCatalogRoutes(
           },
         });
 
-        return { coverDataUrl: updated.coverDataUrl ?? null };
+        return coverFields(updated.coverVersion);
       });
 
       return reply.code(200).send(result);

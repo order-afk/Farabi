@@ -1,17 +1,27 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { MATERIAL_TYPE_LABELS_TR, type MaterialType } from "@farabi/shared";
+import { authorizedFetch } from "../lib/auth-client";
 import { getDeweyBadgeInfo } from "../lib/dewey-badge";
 
 export type BookCoverSize = "sm" | "md" | "lg";
 
-interface BookCoverProps {
+interface BookProps {
   title: string;
   author?: string | null;
   deweyCode?: string | null;
   materialType?: MaterialType;
-  coverDataUrl?: string | null;
   size?: BookCoverSize;
   className?: string;
 }
+
+interface BookCoverProps extends BookProps {
+  coverUrl?: string | null;
+  /** The URL needs no sign-in (kiosk), so the browser can load it by itself. */
+  publicCover?: boolean;
+}
+
+/** How far below the screen a cover starts loading. */
+const LOAD_MARGIN = "200px";
 
 const SIZE_STYLES: Record<
   BookCoverSize,
@@ -137,20 +147,122 @@ function CoverOrnament({ variant }: { variant: number }) {
 }
 
 /**
- * Zero-network 2:3 editorial cloth-bound typographic book cover.
- * Renders an uploaded tenant-scoped cover image when provided, otherwise falls back to Dewey typography
- * with deterministic per-title visual variety so books in the same Dewey band remain distinct.
+ * 2:3 editorial book cover: the title's own cover image, or a typographic one in the Dewey colours when it
+ * has none, and until the image is there.
  * Decorative companion to visible heading text (aria-hidden="true").
  */
-export function BookCover({
+export function BookCover({ coverUrl, publicCover, ...book }: BookCoverProps) {
+  return coverUrl ? (
+    // The key starts afresh when the cover is replaced.
+    <ImageCover
+      key={coverUrl}
+      {...book}
+      coverUrl={coverUrl}
+      publicCover={publicCover}
+    />
+  ) : (
+    <TypographicCover {...book} />
+  );
+}
+
+/** Loads the image once the cover is about to scroll into view. */
+function ImageCover({
+  coverUrl,
+  publicCover = false,
+  ...book
+}: BookProps & { coverUrl: string; publicCover?: boolean }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [src, setSrc] = useState(publicCover ? coverUrl : null);
+
+  // An <img> cannot send the access token, so the image is fetched here. The browser's HTTP cache applies.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (publicCover || !box) return;
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+
+    const load = async () => {
+      const res = await authorizedFetch(coverUrl, { signal: controller.signal });
+      if (!res.ok) return;
+      const image = await res.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(image);
+      setSrc(objectUrl);
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        // Without the image the typographic cover simply stays.
+        load().catch(() => undefined);
+      },
+      { rootMargin: LOAD_MARGIN },
+    );
+    observer.observe(box);
+
+    return () => {
+      observer.disconnect();
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [coverUrl, publicCover]);
+
+  if (!src) {
+    return <TypographicCover {...book} boxRef={boxRef} />;
+  }
+
+  const { deweyCode, size = "md", className = "" } = book;
+  const dewey = getDeweyBadgeInfo(deweyCode);
+  const styles = SIZE_STYLES[size];
+
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="book-cover"
+      data-cover-size={size}
+      data-has-image="true"
+      className={`relative shrink-0 overflow-hidden rounded-l-[2px] rounded-r-[5px] border select-none ${styles.box} ${className}`}
+      style={{
+        borderColor: "var(--farabi-border)",
+        backgroundColor: "var(--farabi-surface-subtle)",
+      }}
+    >
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setSrc(null)}
+        className="h-full w-full object-cover"
+        data-testid="book-cover-image"
+      />
+      {/* Subtle left cloth-bound spine crease */}
+      <span className="farabi-cover-spine absolute inset-y-0 left-0 w-1.5 border-r border-black/15 pointer-events-none" />
+      {dewey.label !== "—" && (
+        <span
+          className={`absolute bottom-1 right-1 rounded px-1 py-0.5 font-mono font-bold tabular-nums leading-none pointer-events-none ${styles.stamp}`}
+          style={{
+            backgroundColor: "var(--farabi-surface)",
+            color: "var(--farabi-text)",
+            border: "1px solid var(--farabi-border)",
+          }}
+        >
+          {dewey.label}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function TypographicCover({
   title,
   author,
   deweyCode,
   materialType,
-  coverDataUrl,
   size = "md",
   className = "",
-}: BookCoverProps) {
+  boxRef,
+}: BookProps & { boxRef?: RefObject<HTMLDivElement | null> }) {
   const dewey = getDeweyBadgeInfo(deweyCode);
   const paletteClass = getPaletteClass(dewey.className);
   const variant = hashTitleVariant(title, author);
@@ -161,45 +273,9 @@ export function BookCover({
   const displayStamp =
     dewey.label !== "—" ? dewey.label : displayType ? displayType.slice(0, 3).toUpperCase() : "FRB";
 
-  if (coverDataUrl) {
-    return (
-      <div
-        aria-hidden="true"
-        data-testid="book-cover"
-        data-cover-size={size}
-        data-has-image="true"
-        className={`relative shrink-0 overflow-hidden rounded-l-[2px] rounded-r-[5px] border select-none ${styles.box} ${className}`}
-        style={{
-          borderColor: "var(--farabi-border)",
-          backgroundColor: "var(--farabi-surface-subtle)",
-        }}
-      >
-        <img
-          src={coverDataUrl}
-          alt=""
-          className="h-full w-full object-cover"
-          data-testid="book-cover-image"
-        />
-        {/* Subtle left cloth-bound spine crease */}
-        <span className="farabi-cover-spine absolute inset-y-0 left-0 w-1.5 border-r border-black/15 pointer-events-none" />
-        {dewey.label !== "—" && (
-          <span
-            className={`absolute bottom-1 right-1 rounded px-1 py-0.5 font-mono font-bold tabular-nums leading-none pointer-events-none ${styles.stamp}`}
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              color: "var(--farabi-text)",
-              border: "1px solid var(--farabi-border)",
-            }}
-          >
-            {dewey.label}
-          </span>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div
+      ref={boxRef}
       aria-hidden="true"
       data-testid="book-cover"
       data-cover-size={size}

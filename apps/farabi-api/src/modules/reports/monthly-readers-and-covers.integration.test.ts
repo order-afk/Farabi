@@ -380,9 +380,10 @@ describe("v2.1-b: Tenant-scoped Book Covers, Copy Donor Attribution & Monthly Re
       payload: { dataUrl: TINY_PNG_DATA_URL },
     });
     expect(okRes.statusCode).toBe(200);
-    expect(okRes.json<{ coverDataUrl: string | null }>().coverDataUrl).toBe(
-      TINY_PNG_DATA_URL,
-    );
+    expect(okRes.json()).toEqual({
+      hasCover: true,
+      coverVersion: expect.stringMatching(/^[0-9a-f]{32}$/),
+    });
 
     // School B sharing the same catalogRecordId MUST NOT see School A's cover
     const matBRes = await app.inject({
@@ -391,7 +392,7 @@ describe("v2.1-b: Tenant-scoped Book Covers, Copy Donor Attribution & Monthly Re
       headers: { authorization: `Bearer ${adminBToken}` },
     });
     expect(matBRes.statusCode).toBe(200);
-    expect(matBRes.json<{ coverDataUrl: string | null }>().coverDataUrl).toBeNull();
+    expect(matBRes.json()).toMatchObject({ hasCover: false, coverVersion: null });
 
     // School B cannot overwrite School A's material cover
     const crossRes = await app.inject({
@@ -418,7 +419,7 @@ describe("v2.1-b: Tenant-scoped Book Covers, Copy Donor Attribution & Monthly Re
       headers: { authorization: `Bearer ${adminAToken}` },
     });
     expect(delRes.statusCode).toBe(200);
-    expect(delRes.json<{ coverDataUrl: string | null }>().coverDataUrl).toBeNull();
+    expect(delRes.json()).toEqual({ hasCover: false, coverVersion: null });
   });
 
   it("persists copy donorNote and returns accurate monthly readers report + valid A4 PDF + non-PII student dashboard badge", async () => {

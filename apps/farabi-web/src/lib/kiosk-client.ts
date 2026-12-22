@@ -1,10 +1,12 @@
 import {
   kioskOverviewDtoSchema,
   kioskSearchResponseSchema,
+  type KioskMaterialItem,
   type KioskOverviewDto,
   type KioskSearchResponse,
 } from "@farabi/shared";
 import { toQueryString } from "./api-client";
+import { coverUrl } from "./cover-url";
 
 const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || "";
@@ -71,4 +73,14 @@ export async function searchKioskMaterials(
   }
   const data = await res.json();
   return kioskSearchResponseSchema.parse(data);
+}
+
+export function kioskCoverUrl(
+  schoolCode: string,
+  item: KioskMaterialItem,
+): string | null {
+  return coverUrl(
+    `${API_BASE}/api/v1/kiosk/${encodeURIComponent(schoolCode.trim())}/materials/${encodeURIComponent(item.materialId)}`,
+    item,
+  );
 }
