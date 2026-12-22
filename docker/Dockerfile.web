@@ -18,6 +18,7 @@ RUN pnpm --filter @farabi/web build
 
 FROM nginx:1.27-alpine AS runtime
 COPY docker/nginx.lan.conf /etc/nginx/conf.d/default.conf
+COPY docker/nginx/security-headers.conf /etc/nginx/farabi/security-headers.conf
 COPY --from=build /app/apps/farabi-web/dist /usr/share/nginx/html
 
 EXPOSE 80

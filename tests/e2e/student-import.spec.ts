@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const SYNTHETIC_LIBRARIAN_USERNAME = "synthetic.librarian";
 const SYNTHETIC_DEV_PASSWORD =

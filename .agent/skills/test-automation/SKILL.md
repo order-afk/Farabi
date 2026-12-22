@@ -10,6 +10,7 @@ This skill governs automated testing across `packages/farabi-shared`, `apps/fara
 ## 1. Test Stack
 - **Vitest:** Unit tests for shared Zod schemas, barcode parsers, MEB Excel validation, and Fastify + PostgreSQL integration tests (against a real PostgreSQL 16 test database, not mocked SQL).
 - **Playwright:** End-to-end Web tests, including **USB HID scanner timing simulation** (dispatching rapid `< 50 ms` keystrokes + `Enter` to verify focus-resilient scanning without breaking normal form inputs).
+  - Import `test` and `expect` from `tests/e2e/fixtures.ts`, never from `@playwright/test`: it fails a test on any Content-Security-Policy violation.
 - **Maestro:** Android UI & barcode flow tests on emulator (`tests/android/`).
 
 ## 2. Mandatory Regression Test Suite

@@ -218,7 +218,52 @@ describe("upgrade and restore drills (PostgreSQL 16)", { timeout: 60_000 }, () =
   });
 
   describe("setup-pardus.sh", () => {
-    it("creates the schema before it starts the API on a new server", async () => {
+    it("turns on Secure cookies with --with-tls, and only then", () => {
+    installMigrations(repoMigrations);
+    rmSync(path.join(project, ".env.lan"));
+    writeFileSync(
+      path.join(project, ".env.lan.example"),
+      readFileSync(path.join(REPO_ROOT, ".env.lan.example"), "utf8")
+        .replace(/^POSTGRES_DB=.*$/m, `POSTGRES_DB=${database}`)
+        .replace(
+          /^POSTGRES_USER=.*$/m,
+          `POSTGRES_USER=${decodeURIComponent(serverUrl.username)}`,
+        ),
+    );
+    const env = () => readFileSync(path.join(project, ".env.lan"), "utf8");
+
+    const plain = setup();
+    expect(plain.status, plain.output).toBe(0);
+    expect(env()).toMatch(/^COOKIE_SECURE=false$/m);
+    expect(env()).not.toContain("https://");
+    expect(plain.output).not.toContain("COOKIE_SECURE");
+    expect(existsSync(path.join(project, "docker/tls"))).toBe(false);
+
+    const envBefore = env();
+    const withTls = run("bash", ["scripts/ops/setup-pardus.sh", "--with-tls"]);
+    expect(withTls.status, withTls.output).toBe(0);
+    expect(env()).toMatch(/^COOKIE_SECURE=true$/m);
+    const unrelated = (text: string) =>
+      text.split("\n").filter((line) => !/^(COOKIE_SECURE|CORS_ORIGINS)=/.test(line));
+    expect(unrelated(env())).toEqual(unrelated(envBefore));
+
+    // Forgetting --with-tls at the next upgrade would sign everybody out at each reload.
+    const forgotten = setup();
+    expect(forgotten.status, forgotten.output).toBe(0);
+    expect(forgotten.stderr).toContain("setup-pardus.sh --with-tls");
+    expect(env()).toMatch(/^COOKIE_SECURE=true$/m);
+  });
+
+  it("does not start the HTTPS profile without Secure cookies", () => {
+    installMigrations(repoMigrations);
+    writeFileSync(path.join(project, "scripts/ops/setup-lan-tls.sh"), "exit 0\n");
+    const result = run("bash", ["scripts/ops/setup-pardus.sh", "--with-tls"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("COOKIE_SECURE=true");
+    expect(dockerSteps().join("\n")).not.toMatch(/build|up -d/);
+  });
+
+  it("creates the schema before it starts the API on a new server", async () => {
       installMigrations(repoMigrations);
       const result = setup();
       expect(result.status, result.output).toBe(0);

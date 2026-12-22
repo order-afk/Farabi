@@ -108,7 +108,18 @@ export async function buildApp(
   }
 
   await app.register(helmet, {
-    contentSecurityPolicy: false,
+    // The API serves data only; nothing it returns may run or be framed. The policy of the web
+    // pages is in docker/nginx/security-headers.conf.
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    frameguard: { action: "deny" },
   });
 
   const allowedOrigins = new Set(config.corsOrigins);

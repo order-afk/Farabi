@@ -141,42 +141,45 @@ else
   echo "==> Mevcut sunucu sertifikası güncel (${LAN_IP}): ${SERVER_CRT}"
 fi
 
-# 3. Idempotently update CORS_ORIGINS in .env.lan if present
-append_cors_origin() {
-  local origin="$1"
-  if [[ ! -f "${ENV_FILE}" ]]; then
-    return 0
-  fi
-  if ! grep -q '^CORS_ORIGINS=' "${ENV_FILE}"; then
-    printf '\nCORS_ORIGINS=%s\n' "${origin}" >> "${ENV_FILE}"
-    return 0
-  fi
-  local line
-  line="$(awk -F= '/^CORS_ORIGINS=/{sub(/^CORS_ORIGINS=/,""); print; exit}' "${ENV_FILE}" || true)"
-  if [[ -n "${line}" && ",${line}," == *",${origin},"* ]]; then
-    return 0
-  fi
-  local updated
-  if [[ -z "${line}" ]]; then
-    updated="${origin}"
-  else
-    updated="${line},${origin}"
-  fi
-  local tmp_file
+# 3. Idempotently update .env.lan if present: HTTPS origins and Secure session cookies
+# Sets KEY=VALUE once, in place of the first active line for KEY; later duplicates would win
+# over it and are dropped. Comments and all other lines stay as they are.
+set_env_value() {
+  local key="$1" value="$2" tmp_file
   tmp_file="$(mktemp)"
-  awk -v val="${updated}" '
-    BEGIN { done = 0 }
-    /^CORS_ORIGINS=/ && !done { print "CORS_ORIGINS=" val; done = 1; next }
+  KEY="${key}" VALUE="${value}" awk '
+    $0 ~ "^[ \t]*(export[ \t]+)?" ENVIRON["KEY"] "[ \t]*=" {
+      if (!done) print ENVIRON["KEY"] "=" ENVIRON["VALUE"]
+      done = 1
+      next
+    }
     { print }
+    END { if (!done) print ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
   ' "${ENV_FILE}" > "${tmp_file}"
+  if cmp -s "${tmp_file}" "${ENV_FILE}"; then
+    rm -f "${tmp_file}"
+    return 0
+  fi
   chmod 600 "${tmp_file}"
   mv "${tmp_file}" "${ENV_FILE}"
+}
+
+append_cors_origin() {
+  local origin="$1" line
+  line="$(awk '/^CORS_ORIGINS=/{sub(/^CORS_ORIGINS=/,""); print; exit}' "${ENV_FILE}")"
+  if [[ ",${line}," != *",${origin},"* ]]; then
+    set_env_value CORS_ORIGINS "${line:+${line},}${origin}"
+  fi
 }
 
 if [[ -f "${ENV_FILE}" ]]; then
   append_cors_origin "https://${LAN_IP}:${TLS_PORT}"
   append_cors_origin "https://localhost:${TLS_PORT}"
   echo "==> .env.lan içindeki CORS_ORIGINS HTTPS adresleri için güncellendi."
+  set_env_value COOKIE_SECURE true
+  echo "==> .env.lan içinde COOKIE_SECURE=true: oturum çerezleri yalnızca HTTPS üzerinden gönderilir."
+else
+  echo "UYARI: ${ENV_FILE} bulunamadı; COOKIE_SECURE=true ayarlanamadı. Kurulumu setup-pardus.sh --with-tls ile tamamlayın." >&2
 fi
 
 echo ""

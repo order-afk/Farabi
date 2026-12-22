@@ -3,7 +3,12 @@ services:
     ports:
       - "${FARABI_PORT:-8080}:80"
       - "${FARABI_TLS_PORT:-8443}:443"
+    environment:
+      FARABI_TLS_PORT: ${FARABI_TLS_PORT:-8443}
+      # Only our own variables are filled in; nginx has its own $names.
+      NGINX_ENVSUBST_FILTER: ^FARABI_
     volumes:
-      - ./docker/nginx/default.tls.conf:/etc/nginx/conf.d/default.conf:ro
+      # nginx fills in the template at start and writes it over conf.d/default.conf.
+      - ./docker/nginx/default.tls.conf:/etc/nginx/templates/default.conf.template:ro
       - ./docker/tls/farabi-lan.crt:/etc/nginx/tls/farabi-lan.crt:ro
       - ./docker/tls/farabi-lan.key:/etc/nginx/tls/farabi-lan.key:ro

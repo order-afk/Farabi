@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Turning on the LAN HTTPS profile (`--with-tls`) now sets `COOKIE_SECURE=true`, and pages opened at `http://<LAN_IP>:8080` move to the HTTPS address. Install the school's root certificate on every computer that uses FARABİ, not only on phones. Kiosk links, printed shelf QR codes and `http://127.0.0.1` on the server keep working over HTTP; a browser that has already used HTTPS opens the kiosk over HTTPS, so that it can end a staff session left open. Nothing changes without `--with-tls`.
+- All ten pop-up dialogs share one wrapper. They take the keyboard focus, keep Tab inside, close on `Esc` and return the focus to the button that opened them. `Esc` waits while a dialog is saving.
 - **Breaking (API):** catalog, kiosk, discovery, reading-list, ISBN-lookup and cover-update responses no longer contain the cover image (`coverDataUrl`). They carry `hasCover` and `coverVersion`; the image is at `GET /api/v1/materials/:id/cover?v=<coverVersion>`, or `GET /api/v1/kiosk/:schoolCode/materials/:materialId/cover` for the kiosk. A page of 25 titles is now about 17 KB instead of several MB. Covers load as they scroll into view, and browsers keep them until they change.
 - Migration `0009` rewrites the `school_materials` table once, covers included. While the upgrade runs, the server needs free disk space of about the size of that table, besides the backup.
 - Upgrades with `setup-pardus.sh` back up the database first, apply all new migrations in one transaction and only then start the new version. If a migration fails, nothing is changed and the old version is started again.
@@ -32,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Every page is sent with a strict Content-Security-Policy: only FARABİ's own files run, and inline scripts, `eval`, framing and other sites are blocked. API responses carry a policy that allows nothing.
+- `setup-pardus.sh` refuses to start HTTPS without `COOKIE_SECURE=true`, and warns when it is `true` but HTTPS was not started.
 - When a different user signs in in another tab, the first user's screen closes at once with a notice. A tab never sends or repeats a request as anyone but the user it shows.
 - Withdrawing consent for the reading feed now works while the school has the feature switched off, and switching it on again does not bring the consent back. Giving and withdrawing consent are both recorded in the audit log.
 - Logging out also closes a session whose last renewal never reached the browser.
@@ -46,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Text on the login booklet and on the inactive step of the circulation desk now has WCAG AA contrast in all 24 theme combinations.
+- Fields in the progress and reading-journal dialogs have labels that screen readers can announce.
 - Catalog and kiosk search now ignore letter case the Turkish way whatever system PostgreSQL runs on: `ışık` finds `IŞIK`, `ÇALIKUŞU` finds `Çalıkuşu`, `istanbul` finds `İSTANBUL`. `İ`, `I`, `ı` and `i` count as one letter, so that foreign titles are still found. Searches use an index, so they stay fast in large catalogues.
 - Reloading a page while its session was being renewed no longer signs the user out on every device. The same renewal can be repeated for 15 seconds; any older token, or a later repeat, still ends all of the user's sessions at that school.
 - When a student with a book held for them borrows another copy of the same title, the held copy now goes to the next active student in the queue, or back to the shelf. Before, it stayed "Rezerve" with no owner.

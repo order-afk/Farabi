@@ -1,0 +1,94 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "./fixtures";
+
+const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "FarabiDev2026!";
+const SURFACES = ["paper", "night", "amoled"];
+const ACCENTS = [
+  "terracotta",
+  "blue",
+  "green",
+  "red",
+  "brown",
+  "petrol",
+  "plum",
+  "graphite",
+];
+
+/** Text below WCAG AA contrast on the current screen, in the given themes. */
+async function lowContrastText(page: Page, accents: string[]): Promise<string[]> {
+  const found: string[] = [];
+  for (const surface of SURFACES) {
+    for (const accent of accents) {
+      await page.evaluate(
+        ([surface, accent]) => {
+          const root = document.documentElement;
+          root.dataset.surface = surface;
+          root.dataset.accent = accent;
+          root.dataset.theme = surface === "paper" ? "light" : "dark";
+          root.classList.toggle("dark", surface !== "paper");
+        },
+        [surface, accent],
+      );
+      const { violations, incomplete } = await new AxeBuilder({ page })
+        .withRules(["color-contrast"])
+        .analyze();
+      // axe leaves single characters, such as a step number, undecided but measures them.
+      const undecided = incomplete
+        .flatMap((v) => v.nodes)
+        .filter(({ any: [check] }) => {
+          return (
+            check?.data?.messageKey === "shortTextContent" &&
+            check.data.contrastRatio < 4.5
+          );
+        });
+      for (const node of [...violations.flatMap((v) => v.nodes), ...undecided]) {
+        const { contrastRatio } = node.any[0]?.data ?? {};
+        found.push(`${surface}/${accent}: ${contrastRatio}:1 ${node.html}`);
+      }
+    }
+  }
+  return found;
+}
+
+test.describe("Text contrast in all themes (WCAG AA)", () => {
+  test("login screen, with the booklet closed and open", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await page.getByTestId("login-username").fill("synthetic.librarian");
+    await page.getByTestId("login-password").fill("YanlisSifre999!");
+    await page.getByTestId("login-submit").click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect(await lowContrastText(page, ACCENTS)).toEqual([]);
+
+    await page.getByTestId("welcome-book-open-btn").click();
+    await expect(page.getByTestId("welcome-book-cover")).toBeHidden();
+    // The pages fade in; measured half-way, every colour is too pale.
+    await expect(page.locator(".farabi-book-spread-wrap")).toHaveCSS("opacity", "1");
+    expect(await lowContrastText(page, ["terracotta"])).toEqual([]);
+  });
+
+  test("circulation desk, in every step of a checkout and a return", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await page.getByTestId("login-username").fill("synthetic.librarian");
+    await page.getByTestId("login-password").fill(PASSWORD);
+    await page.getByTestId("login-submit").click();
+    await page.getByTestId("nav-circulation").click();
+    await expect(page.getByTestId("desk-student-input")).toBeVisible();
+    expect(await lowContrastText(page, ACCENTS)).toEqual([]);
+
+    await page.getByTestId("desk-student-input").fill("SYN-0901");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("desk-selected-student")).toBeVisible();
+    await page.getByTestId("desk-copy-input").fill("FRB-999999");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("desk-feedback")).toBeVisible();
+    expect(await lowContrastText(page, ["terracotta", "graphite"])).toEqual([]);
+
+    await page.getByTestId("desk-mode-return").click();
+    await expect(page.getByTestId("desk-return-camera-button")).toBeVisible();
+    expect(await lowContrastText(page, ["terracotta", "graphite"])).toEqual([]);
+  });
+});

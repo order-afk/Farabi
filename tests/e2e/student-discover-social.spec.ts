@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const SYNTHETIC_STUDENT_USERNAME = "synthetic.student";
 const SYNTHETIC_ADMIN_USERNAME = "synthetic.school.admin";

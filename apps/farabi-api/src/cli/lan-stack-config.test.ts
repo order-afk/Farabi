@@ -53,8 +53,73 @@ describe.each(["docker/nginx.lan.conf", "docker/nginx/default.tls.conf"])(
         countMatches(conf, /^ {8}error_log \/var\/log\/nginx\/error\.log emerg;/gm),
       ).toBe(serverCount);
     });
+
+    it("sends the security headers from every location", () => {
+      const include = "include /etc/nginx/farabi/security-headers.conf;";
+      expect(countMatches(conf, /^ {4}include \/etc\/nginx\/farabi\/security-headers\.conf;$/gm)).toBe(
+        serverCount,
+      );
+      // An add_header of its own makes a location lose the inherited ones.
+      const locations = [...conf.matchAll(/^ {4}location [\s\S]*?^ {4}\}/gm)].map((m) => m[0]);
+      expect(locations.length).toBeGreaterThan(serverCount * 3);
+      for (const location of locations) {
+        if (location.includes("add_header")) {
+          expect(location).toContain(include);
+        }
+      }
+    });
   },
 );
+
+describe("Content-Security-Policy of the web app", () => {
+  const policy =
+    /^add_header Content-Security-Policy "([^"]+)" always;$/m.exec(
+      readRepoFile("docker/nginx/security-headers.conf"),
+    )?.[1] ?? "";
+
+  it("allows our own files, and images from data: and blob: only", () => {
+    expect(Object.fromEntries(
+      policy.split("; ").map((directive) => {
+        const [name, ...sources] = directive.split(" ");
+        return [name, sources.join(" ")];
+      }),
+    )).toEqual({
+      "default-src": "'none'",
+      "script-src": "'self'",
+      "style-src": "'self'",
+      "img-src": "'self' data: blob:",
+      "connect-src": "'self'",
+      "base-uri": "'none'",
+      "form-action": "'none'",
+      "frame-ancestors": "'none'",
+    });
+  });
+
+  it("is not undermined by inline code in index.html", () => {
+    const html = readRepoFile("apps/farabi-web/index.html");
+    expect(html).not.toMatch(/<script(?![^>]*\ssrc=)|<style|\sstyle=|\son\w+=/i);
+  });
+
+  it("is part of the web image", () => {
+    expect(readRepoFile("docker/Dockerfile.web")).toContain(
+      "COPY docker/nginx/security-headers.conf /etc/nginx/farabi/security-headers.conf",
+    );
+  });
+});
+
+describe("HTTP next to HTTPS", () => {
+  it("moves pages to HTTPS only in the TLS profile", () => {
+    expect(readRepoFile("docker/nginx.lan.conf")).not.toContain("https://");
+    const tls = readRepoFile("docker/nginx/default.tls.conf");
+    expect(countMatches(tls, /return 302 https:/g)).toBe(1);
+    expect(tls).toContain("return 302 https://$host:${FARABI_TLS_PORT}$request_uri;");
+    // Redirected files would be blocked by the policy of a kiosk page that stays on HTTP.
+    expect(tls).toMatch(/location \/ \{\s+try_files \$uri @page;/);
+    expect(readRepoFile("docker-compose.lan.tls.yml")).toContain(
+      "./docker/nginx/default.tls.conf:/etc/nginx/templates/default.conf.template:ro",
+    );
+  });
+});
 
 describe("docker-compose.lan.yml", () => {
   const compose = readRepoFile("docker-compose.lan.yml");
@@ -75,5 +140,13 @@ describe("docker-compose.lan.yml", () => {
 
   it("stops PostgreSQL from logging row values in error details", () => {
     expect(compose).toContain("log_error_verbosity=terse");
+  });
+
+  it("opens the kiosk over HTTPS where a staff session may be open there", () => {
+    const tls = readRepoFile("docker/nginx/default.tls.conf");
+    const [http, https] = tls.split("listen 443 ssl;");
+    expect(http).toContain('map "$host|$cookie_farabi_https|$arg_kiosk" $farabi_to_https {');
+    expect(http).not.toContain("Set-Cookie");
+    expect(https).toMatch(/add_header Set-Cookie "farabi_https=1; (?!.*Secure)/);
   });
 });

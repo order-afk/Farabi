@@ -46,4 +46,16 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ["tests/e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          name: "@playwright/test",
+          message: 'Import from "./fixtures", which also checks the Content-Security-Policy.',
+        },
+      ],
+    },
+  },
 );

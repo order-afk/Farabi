@@ -108,6 +108,11 @@ FARABI_TLS_PORT="${FARABI_TLS_PORT:-8443}"
 POSTGRES_DB="${POSTGRES_DB:-farabi}"
 POSTGRES_USER="${POSTGRES_USER:-farabi}"
 
+if [[ "${WITH_TLS}" == "true" && "${COOKIE_SECURE:-}" != "true" ]]; then
+  echo "HATA: HTTPS için ${ENV_FILE} içinde COOKIE_SECURE=true olmalıdır. FARABİ başlatılmadı." >&2
+  exit 1
+fi
+
 compose_cmd=(docker compose)
 if [[ -n "${COMPOSE_PROJECT_NAME:-}" ]]; then
   compose_cmd+=(-p "${COMPOSE_PROJECT_NAME}")
@@ -167,5 +172,14 @@ echo "Okul ağı URL : http://${DISPLAY_LAN_IP}:${FARABI_PORT}"
 if [[ "${WITH_TLS}" == "true" ]]; then
   echo "HTTPS URL    : https://${DISPLAY_LAN_IP}:${FARABI_TLS_PORT}"
   echo "Kök CA yolu  : ${REPO_ROOT}/docker/tls/farabi-lan-ca.crt"
+fi
+if [[ "${WITH_TLS}" != "true" && "${COOKIE_SECURE:-}" == "true" ]]; then
+  cat >&2 <<'EOF'
+UYARI: COOKIE_SECURE=true, ancak yerel HTTPS profili başlatılmadı. http:// adresinden giriş
+yapanların oturumu sayfa yenilenince kapanır.
+  - Yerel HTTPS kullanıyorsanız: bash scripts/ops/setup-pardus.sh --with-tls
+  - Yalnızca HTTP kullanacaksanız: .env.lan içinde COOKIE_SECURE=false yapıp bu betiği yeniden çalıştırın.
+  - HTTPS bağlantısını başka bir sunucu sağlıyorsa bir şey yapmanız gerekmez.
+EOF
 fi
 echo "Not: Günlük yedekleme için crontab'a scripts/ops/backup-db.sh eklemeyi unutmayın."

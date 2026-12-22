@@ -857,7 +857,6 @@ export default function CirculationDeskPage({
                   : {
                       backgroundColor: "var(--farabi-surface-subtle)",
                       border: "1px solid var(--farabi-border)",
-                      opacity: 0.85,
                     }
               }
             >
@@ -973,7 +972,6 @@ export default function CirculationDeskPage({
                   : {
                       backgroundColor: "var(--farabi-surface-subtle)",
                       border: "1px solid var(--farabi-border)",
-                      opacity: 0.78,
                     }
               }
             >
@@ -988,8 +986,8 @@ export default function CirculationDeskPage({
                             color: "var(--farabi-on-primary)",
                           }
                         : {
-                            backgroundColor: "var(--farabi-border-strong)",
-                            color: "var(--farabi-surface)",
+                            border: "1px solid var(--farabi-border-strong)",
+                            color: "var(--farabi-text-muted)",
                           }
                     }
                   >
