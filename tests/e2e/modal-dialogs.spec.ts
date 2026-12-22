@@ -198,13 +198,17 @@ test.describe("Every modal dialog takes, keeps and returns the keyboard focus", 
     await expect(addDialog).toHaveCount(0);
     await expect(add).toBeFocused();
 
+    // Books other specs lent to this student are listed too, and the new one goes in front of them.
+    const newBook = page
+      .getByRole("article")
+      .filter({ hasText: "Sentetik Odak Kitabı" });
     await checkDialog(page, {
       name: "İlerleme Güncelle",
-      trigger: page.getByTestId("update-progress-btn").first(),
+      trigger: newBook.getByTestId("update-progress-btn"),
     });
     await checkDialog(page, {
       name: "Günlük Notu Ekle",
-      trigger: page.getByTestId("add-journal-note-btn").first(),
+      trigger: newBook.getByTestId("add-journal-note-btn"),
     });
 
     await page.getByTestId("nav-my-library").click();

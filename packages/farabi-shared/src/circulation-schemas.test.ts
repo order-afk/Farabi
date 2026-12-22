@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkoutRequestSchema,
   checkoutResponseSchema,
+  closeLoanAsLostRequestSchema,
   createReservationSchema,
   loansListQuerySchema,
   renewLoanRequestSchema,
@@ -191,6 +192,7 @@ describe("renewLoanRequestSchema, loansListQuerySchema, and reservation schemas"
       loanedAt: "2026-12-01T08:00:00.000Z",
       dueAt: "2026-12-16T08:00:00.000Z",
       returnedAt: null,
+      lostAt: null,
       renewalCount: 0,
       status: "active" as const,
       isOverdue: false,
@@ -209,6 +211,7 @@ describe("renewLoanRequestSchema, loansListQuerySchema, and reservation schemas"
         ...sampleLoan,
         returnedTo: SAMPLE_UUID_1,
         returnedAt: "2026-12-10T09:00:00.000Z",
+        lostAt: null,
         status: "returned",
       },
       copy: {
@@ -238,5 +241,18 @@ describe("renewLoanRequestSchema, loansListQuerySchema, and reservation schemas"
       },
     });
     expect(returned.promotedReservation?.status).toBe("ready");
+  });
+
+  it("refuses a lost-loan note with an ID or phone number, but not one with an ISBN", () => {
+    const accepts = (notes: string) =>
+      closeLoanAsLostRequestSchema.safeParse({ notes }).success;
+    for (const note of ["12345678901", "Tel:05555555555", "0555 555 55-55"]) {
+      expect(accepts(note), note).toBe(false);
+    }
+    for (const note of ["9789750718533", "978-975-07-1853-3", "21.12.2026, 9/A"]) {
+      expect(accepts(note), note).toBe(true);
+    }
+    expect(closeLoanAsLostRequestSchema.parse(undefined)).toEqual({});
+    expect(closeLoanAsLostRequestSchema.parse({ notes: "  " }).notes).toBeUndefined();
   });
 });

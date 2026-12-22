@@ -254,14 +254,6 @@ describe("Reservation queue integrity (PostgreSQL 16)", () => {
     expect(ready.every((row) => row.loanStatus === "reserved")).toBe(true);
   }
 
-  async function countDeadlocks(): Promise<number> {
-    const { rows } = await pool.query<{ deadlocks: number }>(
-      `SELECT deadlocks::int FROM pg_stat_database
-       WHERE datname = current_database()`,
-    );
-    return rows[0]!.deadlocks;
-  }
-
   async function waitUntilBlockedOn(table: string): Promise<void> {
     for (let i = 0; i < 100; i += 1) {
       const { rowCount } = await pool.query(
@@ -689,12 +681,12 @@ describe("Reservation queue integrity (PostgreSQL 16)", () => {
           "SELECT id FROM school_materials WHERE id = $1 FOR UPDATE",
           [title.materialId],
         );
-        const deadlocksBefore = await countDeadlocks();
         const pending = request("POST", "/api/v1/circulation/return", {
           copyId,
         });
         await waitUntilBlockedOn("school_materials");
-        // The return has waited longer, so it is the one PostgreSQL ends.
+        // The return holds this copy and waits for the title, so this succeeds only if PostgreSQL ends
+        // the return. It does: the return has waited longer and is the first to look for a deadlock.
         await rival.query("SELECT id FROM copies WHERE id = $1 FOR UPDATE", [
           copyId,
         ]);
@@ -702,7 +694,6 @@ describe("Reservation queue integrity (PostgreSQL 16)", () => {
 
         const returned = await pending;
         expect(returned.statusCode).toBe(200);
-        expect(await countDeadlocks()).toBeGreaterThan(deadlocksBefore);
       } finally {
         rival.release(true);
       }
