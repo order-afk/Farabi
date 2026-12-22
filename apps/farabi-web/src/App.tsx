@@ -7,6 +7,7 @@ import {
   isLogoutPending,
   logoutSession,
   onLogoutInOtherTab,
+  onSessionExpired,
   restoreSession,
 } from "./lib/auth-client";
 
@@ -51,6 +52,8 @@ export function App() {
   const [logoutFailure, setLogoutFailure] = useState<{
     kiosk: KioskRouteState | null;
   } | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const signedIn = user !== null;
 
   /**
    * The only way into the kiosk: it opens after the server confirms that no session is left.
@@ -93,6 +96,15 @@ export function App() {
   useEffect(() => onLogoutInOtherTab(() => setUser(null)), []);
 
   useEffect(() => {
+    // Without a signed-in user a refused refresh is just a first visit.
+    if (!signedIn) return;
+    return onSessionExpired(() => {
+      setSessionExpired(true);
+      setUser(null);
+    });
+  }, [signedIn]);
+
+  useEffect(() => {
     // The Back button can bring back a frozen page with a signed-in screen; load it afresh instead.
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) window.location.reload();
@@ -105,6 +117,7 @@ export function App() {
     // A refused kiosk visit leaves its parameters behind; a reload must not end this new session.
     writeKioskParamsToUrl(null);
     setLogoutFailure(null);
+    setSessionExpired(false);
     setUser(loggedInUser);
   };
 
@@ -144,6 +157,7 @@ export function App() {
       <LoginPage
         onLoginSuccess={handleLoginSuccess}
         onOpenKiosk={handleOpenKiosk}
+        sessionExpired={sessionExpired}
         logoutFailure={
           logoutFailure && {
             blockedKiosk: logoutFailure.kiosk !== null,

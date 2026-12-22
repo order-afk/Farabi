@@ -59,8 +59,14 @@ export function onLogoutInOtherTab(callback: () => void): () => void {
   return () => window.removeEventListener("storage", listener);
 }
 
-export function getAccessToken(): string | null {
-  return inMemoryAccessToken;
+const sessionExpiredListeners = new Set<() => void>();
+
+/** Calls back when the server refuses to renew the session, so only a new sign-in can continue it. */
+export function onSessionExpired(callback: () => void): () => void {
+  sessionExpiredListeners.add(callback);
+  return () => {
+    sessionExpiredListeners.delete(callback);
+  };
 }
 
 async function parseErrorMessage(
@@ -226,6 +232,10 @@ export function restoreSession(): Promise<AuthUser | null> {
 
       if (!res.ok) {
         inMemoryAccessToken = null;
+        // Any other status is a server problem; the session may still be good, so a later call tries again.
+        if (res.status === 401 && !isLogoutPending()) {
+          for (const listener of sessionExpiredListeners) listener();
+        }
         return null;
       }
 
@@ -277,21 +287,54 @@ export function logoutSession(): Promise<void> {
   return inflightLogoutPromise;
 }
 
+/**
+ * Fetches an authenticated endpoint using the in-memory Bearer token
+ * and performs at most one silent refresh retry on 401.
+ */
+export async function authorizedFetch(
+  url: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const buildHeaders = (): Headers => {
+    const headers = new Headers(init.headers);
+    if (inMemoryAccessToken) {
+      headers.set("authorization", `Bearer ${inMemoryAccessToken}`);
+    }
+    if (
+      init.body !== undefined &&
+      !(init.body instanceof FormData) &&
+      !headers.has("content-type")
+    ) {
+      headers.set("content-type", "application/json");
+    }
+    return headers;
+  };
+
+  let res = await fetch(url, {
+    ...init,
+    credentials: "include",
+    headers: buildHeaders(),
+  });
+
+  if (res.status === 401) {
+    const refreshedUser = await restoreSession();
+    if (refreshedUser && inMemoryAccessToken) {
+      res = await fetch(url, {
+        ...init,
+        credentials: "include",
+        headers: buildHeaders(),
+      });
+    }
+  }
+
+  return res;
+}
+
 export async function changePassword(
   input: ChangePasswordRequest,
 ): Promise<AuthUser> {
-  const token = getAccessToken();
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-  };
-  if (token) {
-    headers.authorization = `Bearer ${token}`;
-  }
-
-  const res = await fetch("/api/v1/auth/change-password", {
+  const res = await authorizedFetch("/api/v1/auth/change-password", {
     method: "POST",
-    credentials: "include",
-    headers,
     body: JSON.stringify(input),
   });
 

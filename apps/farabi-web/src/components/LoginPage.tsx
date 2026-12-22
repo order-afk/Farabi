@@ -8,6 +8,8 @@ import { ThemeToggle } from "./ThemeToggle";
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
   onOpenKiosk?: (schoolCode: string) => Promise<void>;
+  /** The user was signed out because the session could not be renewed. */
+  sessionExpired?: boolean;
   /** The previous session could not be closed on the server. */
   logoutFailure?: {
     readonly blockedKiosk: boolean;
@@ -18,6 +20,7 @@ interface LoginPageProps {
 export function LoginPage({
   onLoginSuccess,
   onOpenKiosk,
+  sessionExpired = false,
   logoutFailure,
 }: LoginPageProps) {
   const [retryingLogout, setRetryingLogout] = useState(false);
@@ -166,6 +169,25 @@ export function LoginPage({
                 Okul Kütüphanesi Yönetim ve Öğrenci Platformu
               </p>
             </div>
+
+            {sessionExpired && !logoutFailure && (
+              <div
+                role="alert"
+                data-testid="session-expired-notice"
+                className="mb-4 rounded border px-3 py-2.5 text-sm space-y-1"
+                style={{
+                  backgroundColor: "var(--warning-bg)",
+                  borderColor: "var(--warning-border)",
+                  color: "var(--warning-fg)",
+                }}
+              >
+                <p className="font-bold">Oturumunuzun süresi doldu.</p>
+                <p>
+                  Devam etmek için yeniden giriş yapın. Son işleminiz
+                  kaydedilmemiş olabilir; girişten sonra kontrol edin.
+                </p>
+              </div>
+            )}
 
             {logoutFailure && (
               <div

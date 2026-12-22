@@ -1,5 +1,7 @@
 import { apiErrorEnvelopeSchema } from "@farabi/shared";
-import { getAccessToken, restoreSession } from "./auth-client";
+import { authorizedFetch } from "./auth-client";
+
+export { authorizedFetch };
 
 export interface ParseableSchema<T> {
   parse(data: unknown): T;
@@ -35,50 +37,6 @@ export async function extractError(
     // Ignore malformed JSON responses and fall back to Turkish message.
   }
   return new ApiClientError(res.status, "REQUEST_FAILED", fallbackMessage);
-}
-
-/**
- * Fetches an authenticated endpoint using the in-memory Bearer token
- * and performs at most one silent refresh retry on 401.
- */
-export async function authorizedFetch(
-  url: string,
-  init: RequestInit = {},
-): Promise<Response> {
-  const buildHeaders = (): Headers => {
-    const headers = new Headers(init.headers);
-    const token = getAccessToken();
-    if (token) {
-      headers.set("authorization", `Bearer ${token}`);
-    }
-    if (
-      init.body !== undefined &&
-      !(init.body instanceof FormData) &&
-      !headers.has("content-type")
-    ) {
-      headers.set("content-type", "application/json");
-    }
-    return headers;
-  };
-
-  let res = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers: buildHeaders(),
-  });
-
-  if (res.status === 401) {
-    const refreshedUser = await restoreSession();
-    if (refreshedUser && getAccessToken()) {
-      res = await fetch(url, {
-        ...init,
-        credentials: "include",
-        headers: buildHeaders(),
-      });
-    }
-  }
-
-  return res;
 }
 
 export async function requestJson<T>(

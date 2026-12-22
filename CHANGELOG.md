@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opening the kiosk (`/?kiosk=…`), from any screen or by scanning a shelf QR code, now signs out whoever is logged in on that browser. Leaving the kiosk always shows the login form.
 - Logging out in one browser tab also closes the signed-in screen in the others.
 - Student assistants get a "Barkod Sorgu" page for scans in place of the catalog, loans and reservations pages.
+- Circulation desk: choosing a student moves the cursor to the book field, a student card can be scanned there to switch students, and `Esc` returns to the student field.
+- The desk fields are emptied as soon as a code is submitted. If the server refuses it, the message names the code.
 
 ### Security
 
@@ -31,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A scan made while a checkout or return is still running is no longer dropped silently. The desk lists it as not saved until it is scanned again or the warning is closed.
+- The return condition goes back to "İyi" after every return, so "Hasarlı" no longer carries over to the next book.
+- The desk no longer accepts ISBNs or asset codes as a school number.
+- When a session can no longer be renewed, the user is returned to the login form with an explanation instead of staying on a screen where every action fails. Changing the password also renews an expired session first.
 - Scanning a shelf QR code in the top-bar lookup now shows its result; before, nothing appeared.
 - Two student imports that collide now return `409 STUDENT_IMPORT_CONFLICT` instead of `500`; nothing from the losing import is saved.
 - `GET /api/v1/reading/discover` no longer loads every book cover in the school into memory. Titles are ranked in PostgreSQL and covers are read only for the titles returned, which stops the API running out of memory when a class opens the catalog together.
