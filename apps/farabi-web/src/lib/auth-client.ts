@@ -1,6 +1,7 @@
 import {
   apiErrorEnvelopeSchema,
   authResponseSchema,
+  PASSWORD_CHANGE_REQUIRED,
   type AuthResponse,
   type AuthUser,
   type ChangePasswordRequest,
@@ -11,6 +12,15 @@ import {
  * Access token is held strictly in JavaScript memory (never localStorage or sessionStorage).
  */
 let inMemoryAccessToken: string | null = null;
+
+/**
+ * Whose screen this tab shows, or null while nobody is signed in here. All tabs share one refresh
+ * cookie, so a refresh can answer with a user who signed in elsewhere; this is what it is checked against.
+ */
+let sessionIdentity: string | null = null;
+/** The identity that signed in last in this browser (ids only), for the other tabs. */
+const SESSION_IDENTITY_STORAGE_KEY = "farabi_session_identity";
+
 let inflightRefreshPromise: Promise<AuthUser | null> | null = null;
 
 let inflightLogoutPromise: Promise<void> | null = null;
@@ -52,6 +62,7 @@ export function onLogoutInOtherTab(callback: () => void): () => void {
   const listener = (event: StorageEvent) => {
     if (event.key === LOGOUT_PENDING_STORAGE_KEY && event.newValue !== null) {
       inMemoryAccessToken = null;
+      sessionIdentity = null;
       callback();
     }
   };
@@ -59,14 +70,68 @@ export function onLogoutInOtherTab(callback: () => void): () => void {
   return () => window.removeEventListener("storage", listener);
 }
 
-const sessionExpiredListeners = new Set<() => void>();
+/** `expired`: the server refused to renew the session. `user_changed`: someone else signed in in another tab. */
+export type SessionEndReason = "expired" | "user_changed";
 
-/** Calls back when the server refuses to renew the session, so only a new sign-in can continue it. */
-export function onSessionExpired(callback: () => void): () => void {
-  sessionExpiredListeners.add(callback);
-  return () => {
-    sessionExpiredListeners.delete(callback);
+const sessionEndListeners = new Set<(reason: SessionEndReason) => void>();
+
+/** Calls back when this tab's session is over, so its screen must close and only a new sign-in can continue. */
+export function onSessionEnded(
+  callback: (reason: SessionEndReason) => void,
+): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SESSION_IDENTITY_STORAGE_KEY) endIfUserChanged();
   };
+  sessionEndListeners.add(callback);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    sessionEndListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+const passwordChangeListeners = new Set<() => void>();
+
+/** Calls back when the server refuses this user's requests until a temporary password is changed. */
+export function onPasswordChangeRequired(callback: () => void): () => void {
+  passwordChangeListeners.add(callback);
+  return () => {
+    passwordChangeListeners.delete(callback);
+  };
+}
+
+function identityOf(user: AuthUser): string {
+  return `${user.id}:${user.schoolId}`;
+}
+
+function adoptSession(data: AuthResponse): AuthUser {
+  inMemoryAccessToken = data.accessToken;
+  sessionIdentity = identityOf(data.user);
+  try {
+    window.localStorage.setItem(SESSION_IDENTITY_STORAGE_KEY, sessionIdentity);
+  } catch {
+    // Without storage the other tabs notice at their next refresh.
+  }
+  return data.user;
+}
+
+function endSessionHere(reason: SessionEndReason): void {
+  inMemoryAccessToken = null;
+  sessionIdentity = null;
+  for (const listener of sessionEndListeners) listener(reason);
+}
+
+/** Closes this tab's session if another user has signed in since. */
+function endIfUserChanged(): boolean {
+  if (sessionIdentity === null) return false;
+  try {
+    const latest = window.localStorage.getItem(SESSION_IDENTITY_STORAGE_KEY);
+    if (latest === null || latest === sessionIdentity) return false;
+  } catch {
+    return false;
+  }
+  endSessionHere("user_changed");
+  return true;
 }
 
 async function parseErrorMessage(
@@ -109,9 +174,8 @@ export async function loginWithPassword(
   }
 
   const data: AuthResponse = authResponseSchema.parse(await res.json());
-  inMemoryAccessToken = data.accessToken;
   setLogoutPending(false);
-  return data.user;
+  return adoptSession(data);
 }
 
 const REFRESH_LOCK_NAME = "farabi-auth-refresh";
@@ -210,6 +274,7 @@ async function runWithCrossTabRefreshLock<T>(task: () => Promise<T>): Promise<T>
  * Restores an authenticated session via the HttpOnly refresh cookie.
  * Deduplicates concurrent calls in-tab and serializes across tabs so cookie rotation never triggers reuse detection.
  * If an earlier logout is still unconfirmed it is retried instead, and nobody is signed in either way.
+ * A tab that already shows a user never continues as a different one: its session ends instead.
  */
 export function restoreSession(): Promise<AuthUser | null> {
   if (isLogoutPending()) {
@@ -223,31 +288,34 @@ export function restoreSession(): Promise<AuthUser | null> {
     return inflightRefreshPromise;
   }
 
+  const startedAs = sessionIdentity;
   inflightRefreshPromise = runWithCrossTabRefreshLock(async () => {
     try {
       const res = await fetch("/api/v1/auth/refresh", {
         method: "POST",
         credentials: "include",
       });
+      const data: AuthResponse | null = res.ok
+        ? authResponseSchema.parse(await res.json())
+        : null;
 
-      if (!res.ok) {
+      // The user logged out, or this tab's session ended, while this refresh was on its way.
+      if (isLogoutPending() || sessionIdentity !== startedAs) {
+        return null;
+      }
+      if (!data) {
         inMemoryAccessToken = null;
         // Any other status is a server problem; the session may still be good, so a later call tries again.
-        if (res.status === 401 && !isLogoutPending()) {
-          for (const listener of sessionExpiredListeners) listener();
-        }
+        if (res.status === 401) endSessionHere("expired");
         return null;
       }
-
-      const data: AuthResponse = authResponseSchema.parse(await res.json());
-      if (isLogoutPending()) {
-        // The user logged out while this refresh was on its way.
+      if (startedAs !== null && identityOf(data.user) !== startedAs) {
+        endSessionHere("user_changed");
         return null;
       }
-      inMemoryAccessToken = data.accessToken;
-      return data.user;
+      return adoptSession(data);
     } catch {
-      inMemoryAccessToken = null;
+      if (sessionIdentity === startedAs) inMemoryAccessToken = null;
       return null;
     }
   }).finally(() => {
@@ -264,6 +332,7 @@ export function restoreSession(): Promise<AuthUser | null> {
  */
 export function logoutSession(): Promise<void> {
   inMemoryAccessToken = null;
+  sessionIdentity = null;
   if (inflightLogoutPromise) {
     return inflightLogoutPromise;
   }
@@ -289,7 +358,8 @@ export function logoutSession(): Promise<void> {
 
 /**
  * Fetches an authenticated endpoint using the in-memory Bearer token
- * and performs at most one silent refresh retry on 401.
+ * and performs at most one silent refresh retry on 401. The request is only ever sent as the user whose
+ * screen started it.
  */
 export async function authorizedFetch(
   url: string,
@@ -310,20 +380,48 @@ export async function authorizedFetch(
     return headers;
   };
 
+  if (endIfUserChanged()) {
+    return Response.json(
+      {
+        error: {
+          code: "SESSION_USER_CHANGED",
+          message: "Başka bir kullanıcı giriş yaptığı için işlem gönderilmedi.",
+        },
+      },
+      { status: 401 },
+    );
+  }
+
+  const startedAs = sessionIdentity;
+  const isSameSession = () =>
+    startedAs !== null && sessionIdentity === startedAs;
+
   let res = await fetch(url, {
     ...init,
     credentials: "include",
     headers: buildHeaders(),
   });
 
-  if (res.status === 401) {
+  if (res.status === 401 && isSameSession()) {
     const refreshedUser = await restoreSession();
-    if (refreshedUser && inMemoryAccessToken) {
+    if (refreshedUser && isSameSession()) {
       res = await fetch(url, {
         ...init,
         credentials: "include",
         headers: buildHeaders(),
       });
+    }
+  }
+
+  if (res.status === 403 && isSameSession()) {
+    const body = apiErrorEnvelopeSchema.safeParse(
+      await res
+        .clone()
+        .json()
+        .catch(() => null),
+    );
+    if (body.data?.error.code === PASSWORD_CHANGE_REQUIRED) {
+      for (const listener of passwordChangeListeners) listener();
     }
   }
 
@@ -347,6 +445,5 @@ export async function changePassword(
   }
 
   const data: AuthResponse = authResponseSchema.parse(await res.json());
-  inMemoryAccessToken = data.accessToken;
-  return data.user;
+  return adoptSession(data);
 }

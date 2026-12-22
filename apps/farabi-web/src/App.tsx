@@ -3,12 +3,15 @@ import type { AuthUser } from "@farabi/shared";
 import { AppShell } from "./components/AppShell";
 import { KioskPage } from "./components/KioskPage";
 import { LoginPage } from "./components/LoginPage";
+import { TemporaryPasswordPage } from "./components/TemporaryPasswordPage";
 import {
   isLogoutPending,
   logoutSession,
   onLogoutInOtherTab,
-  onSessionExpired,
+  onPasswordChangeRequired,
+  onSessionEnded,
   restoreSession,
+  type SessionEndReason,
 } from "./lib/auth-client";
 
 interface KioskRouteState {
@@ -52,7 +55,8 @@ export function App() {
   const [logoutFailure, setLogoutFailure] = useState<{
     kiosk: KioskRouteState | null;
   } | null>(null);
-  const [sessionExpired, setSessionExpired] = useState(false);
+  const [sessionEndReason, setSessionEndReason] =
+    useState<SessionEndReason | null>(null);
   const signedIn = user !== null;
 
   /**
@@ -98,11 +102,19 @@ export function App() {
   useEffect(() => {
     // Without a signed-in user a refused refresh is just a first visit.
     if (!signedIn) return;
-    return onSessionExpired(() => {
-      setSessionExpired(true);
+    return onSessionEnded((reason) => {
+      setSessionEndReason(reason);
       setUser(null);
     });
   }, [signedIn]);
+
+  useEffect(
+    () =>
+      onPasswordChangeRequired(() =>
+        setUser((prev) => prev && { ...prev, mustChangePassword: true }),
+      ),
+    [],
+  );
 
   useEffect(() => {
     // The Back button can bring back a frozen page with a signed-in screen; load it afresh instead.
@@ -117,7 +129,7 @@ export function App() {
     // A refused kiosk visit leaves its parameters behind; a reload must not end this new session.
     writeKioskParamsToUrl(null);
     setLogoutFailure(null);
-    setSessionExpired(false);
+    setSessionEndReason(null);
     setUser(loggedInUser);
   };
 
@@ -157,13 +169,23 @@ export function App() {
       <LoginPage
         onLoginSuccess={handleLoginSuccess}
         onOpenKiosk={handleOpenKiosk}
-        sessionExpired={sessionExpired}
+        sessionEndReason={sessionEndReason}
         logoutFailure={
           logoutFailure && {
             blockedKiosk: logoutFailure.kiosk !== null,
             onRetry: () => endSession(logoutFailure.kiosk),
           }
         }
+      />
+    );
+  }
+
+  if (user.mustChangePassword) {
+    return (
+      <TemporaryPasswordPage
+        user={user}
+        onChanged={setUser}
+        onLogout={() => endSession(null)}
       />
     );
   }

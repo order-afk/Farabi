@@ -20,9 +20,12 @@ import {
 import { AppError, zodErrorToAppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
+  deriveSuccessorToken,
   generateRefreshToken,
+  generateRotationSalt,
   hashPassword,
   hashRefreshToken,
+  REFRESH_RETRY_WINDOW_MS,
   REFRESH_TOKEN_TTL_MS,
   REFRESH_TOKEN_TTL_SECONDS,
   signAccessToken,
@@ -128,6 +131,7 @@ export async function registerAuthRoutes(
             passwordHash: users.passwordHash,
             fullName: users.fullName,
             isActive: users.isActive,
+            mustChangePassword: users.mustChangePassword,
           })
           .from(users)
           .where(eq(users.username, username))
@@ -245,6 +249,7 @@ export async function registerAuthRoutes(
           schoolLogoDataUrl: targetMembership.schoolLogoDataUrl ?? null,
           role: targetMembership.role,
           permissions: { ...(targetMembership.permissionsJson ?? {}) },
+          mustChangePassword: userRow.mustChangePassword,
         },
       });
 
@@ -292,6 +297,7 @@ export async function registerAuthRoutes(
               userId: refreshTokens.userId,
               expiresAt: refreshTokens.expiresAt,
               revokedAt: refreshTokens.revokedAt,
+              rotationSalt: refreshTokens.rotationSalt,
             })
             .from(refreshTokens)
             .where(eq(refreshTokens.tokenHash, presentedHash))
@@ -309,8 +315,41 @@ export async function registerAuthRoutes(
 
           const now = new Date();
 
+          // A browser that lost the answer to a refresh still holds the token before the current one.
+          // For a few seconds it gets that same current token again; nothing new is issued.
+          let retriedSuccessor: string | null = null;
+          if (tokenRow.revokedAt !== null && tokenRow.rotationSalt !== null) {
+            const age = now.getTime() - tokenRow.revokedAt.getTime();
+            if (age >= 0 && age <= REFRESH_RETRY_WINDOW_MS) {
+              const successor = deriveSuccessorToken(
+                rawCookie,
+                tokenRow.rotationSalt,
+                deps.config.jwtRefreshSecret,
+              );
+              // Rotated again, logged out or revoked: then this was not the immediately previous
+              // token of a live session.
+              const [current] = await tx
+                .select({ id: refreshTokens.id })
+                .from(refreshTokens)
+                .where(
+                  and(
+                    eq(
+                      refreshTokens.tokenHash,
+                      hashRefreshToken(successor, deps.config.jwtRefreshSecret),
+                    ),
+                    eq(refreshTokens.userId, tokenRow.userId),
+                    eq(refreshTokens.schoolId, tokenRow.schoolId),
+                    isNull(refreshTokens.revokedAt),
+                  ),
+                )
+                .for("update")
+                .limit(1);
+              retriedSuccessor = current ? successor : null;
+            }
+          }
+
           // Reuse detection: a previously rotated/revoked token was replayed.
-          if (tokenRow.revokedAt !== null) {
+          if (tokenRow.revokedAt !== null && retriedSuccessor === null) {
             await tx
               .update(refreshTokens)
               .set({ revokedAt: now })
@@ -360,6 +399,7 @@ export async function registerAuthRoutes(
               username: users.username,
               fullName: users.fullName,
               userActive: users.isActive,
+              mustChangePassword: users.mustChangePassword,
               schoolId: schools.id,
               schoolCode: schools.code,
               schoolName: schools.name,
@@ -399,25 +439,39 @@ export async function registerAuthRoutes(
             };
           }
 
-          // Atomic rotation: revoke consumed token and insert a fresh hashed token.
-          await tx
-            .update(refreshTokens)
-            .set({ revokedAt: now })
-            .where(eq(refreshTokens.id, tokenRow.id));
-
-          const nextRawRefreshToken = generateRefreshToken();
-          const nextHash = hashRefreshToken(
-            nextRawRefreshToken,
-            deps.config.jwtRefreshSecret,
-          );
-          const nextExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_TTL_MS);
-
-          await tx.insert(refreshTokens).values({
-            schoolId: member.schoolId,
-            userId: member.userId,
-            tokenHash: nextHash,
-            expiresAt: nextExpiresAt,
-          });
+          let nextRawRefreshToken: string;
+          if (retriedSuccessor !== null) {
+            nextRawRefreshToken = retriedSuccessor;
+            await tx.insert(auditLogs).values({
+              schoolId: tokenRow.schoolId,
+              actorUserId: tokenRow.userId,
+              action: "AUTH_REFRESH_RETRIED",
+              entityType: "session",
+              entityId: tokenRow.id,
+              metadataJson: {},
+            });
+          } else {
+            // Atomic rotation: revoke consumed token and insert its hashed successor.
+            const rotationSalt = generateRotationSalt();
+            nextRawRefreshToken = deriveSuccessorToken(
+              rawCookie,
+              rotationSalt,
+              deps.config.jwtRefreshSecret,
+            );
+            await tx
+              .update(refreshTokens)
+              .set({ revokedAt: now, rotationSalt })
+              .where(eq(refreshTokens.id, tokenRow.id));
+            await tx.insert(refreshTokens).values({
+              schoolId: member.schoolId,
+              userId: member.userId,
+              tokenHash: hashRefreshToken(
+                nextRawRefreshToken,
+                deps.config.jwtRefreshSecret,
+              ),
+              expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+            });
+          }
 
           const nextAccessToken = await signAccessToken(
             {
@@ -442,6 +496,7 @@ export async function registerAuthRoutes(
               schoolLogoDataUrl: member.schoolLogoDataUrl ?? null,
               role: member.role,
               permissions: { ...(member.permissionsJson ?? {}) },
+              mustChangePassword: member.mustChangePassword,
             },
           };
         },
@@ -485,6 +540,7 @@ export async function registerAuthRoutes(
             schoolId: refreshTokens.schoolId,
             userId: refreshTokens.userId,
             revokedAt: refreshTokens.revokedAt,
+            rotationSalt: refreshTokens.rotationSalt,
           })
           .from(refreshTokens)
           .where(eq(refreshTokens.tokenHash, tokenHash))
@@ -501,6 +557,27 @@ export async function registerAuthRoutes(
             .update(refreshTokens)
             .set({ revokedAt: new Date() })
             .where(eq(refreshTokens.id, tokenRow.id));
+        } else if (tokenRow.rotationSalt !== null) {
+          // The browser never got the answer to its last refresh; close the session that opened.
+          const successor = deriveSuccessorToken(
+            rawCookie,
+            tokenRow.rotationSalt,
+            deps.config.jwtRefreshSecret,
+          );
+          await tx
+            .update(refreshTokens)
+            .set({ revokedAt: new Date() })
+            .where(
+              and(
+                eq(
+                  refreshTokens.tokenHash,
+                  hashRefreshToken(successor, deps.config.jwtRefreshSecret),
+                ),
+                eq(refreshTokens.userId, tokenRow.userId),
+                eq(refreshTokens.schoolId, tokenRow.schoolId),
+                isNull(refreshTokens.revokedAt),
+              ),
+            );
         }
 
         await tx.insert(auditLogs).values({
@@ -583,12 +660,10 @@ export async function registerAuthRoutes(
         currentPassword,
       );
 
+      const invalidCurrentPassword = () =>
+        new AppError(400, "INVALID_CURRENT_PASSWORD", "Mevcut parola hatalı.");
       if (!userRow || !userRow.isActive || !currentValid) {
-        throw new AppError(
-          400,
-          "INVALID_CURRENT_PASSWORD",
-          "Mevcut parola hatalı.",
-        );
+        throw invalidCurrentPassword();
       }
 
       const newPasswordHash = await hashPassword(newPassword);
@@ -601,13 +676,24 @@ export async function registerAuthRoutes(
       const nextExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_TTL_MS);
 
       await deps.db.transaction(async (tx) => {
-        await tx
+        // Only over the password checked above: staff may have reset it in the meantime.
+        const updated = await tx
           .update(users)
           .set({
             passwordHash: newPasswordHash,
+            mustChangePassword: false,
             updatedAt: now,
           })
-          .where(eq(users.id, userId));
+          .where(
+            and(
+              eq(users.id, userId),
+              eq(users.passwordHash, userRow.passwordHash),
+            ),
+          )
+          .returning({ id: users.id });
+        if (updated.length === 0) {
+          throw invalidCurrentPassword();
+        }
 
         // Revoke all previous refresh tokens across sessions/devices.
         await tx
@@ -645,7 +731,7 @@ export async function registerAuthRoutes(
 
       const payload = authResponseSchema.parse({
         accessToken: nextAccessToken,
-        user: req.authUser,
+        user: { ...req.authUser, mustChangePassword: false },
       });
 
       reply.setCookie(

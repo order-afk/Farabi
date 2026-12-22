@@ -38,6 +38,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import { writeAuditLog } from "../inventory-helpers";
 import type { ReadingActor } from "./service";
 
 interface MaterialCatalogSummaryRow {
@@ -695,13 +696,14 @@ export async function getSocialStatus(
   };
 }
 
+/** Withdrawing consent always works; giving it needs the school to have the feature switched on. */
 export async function updateSocialOptIn(
   db: FarabiDatabase,
   actor: ReadingActor,
   socialOptIn: boolean,
 ): Promise<SocialStatusDto> {
-  const schoolEnabled = await getSchoolSocialEnabled(db, actor.schoolId);
-  if (!schoolEnabled) {
+  const schoolSocialEnabled = await getSchoolSocialEnabled(db, actor.schoolId);
+  if (socialOptIn && !schoolSocialEnabled) {
     throw new AppError(
       403,
       "SOCIAL_DISABLED_BY_SCHOOL",
@@ -709,22 +711,35 @@ export async function updateSocialOptIn(
     );
   }
 
-  const now = new Date();
-  await db
-    .insert(readingSocialProfiles)
-    .values({
-      schoolId: actor.schoolId,
-      userId: actor.userId,
-      socialOptIn,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: [readingSocialProfiles.schoolId, readingSocialProfiles.userId],
-      set: {
+  await db.transaction(async (tx) => {
+    const changed = await tx
+      .insert(readingSocialProfiles)
+      .values({
+        schoolId: actor.schoolId,
+        userId: actor.userId,
         socialOptIn,
-        updatedAt: now,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: [readingSocialProfiles.schoolId, readingSocialProfiles.userId],
+        set: { socialOptIn, updatedAt: new Date() },
+        setWhere: ne(readingSocialProfiles.socialOptIn, socialOptIn),
+      })
+      .returning({ userId: readingSocialProfiles.userId });
+
+    // Repeating the current choice changes no row and needs no record.
+    if (changed.length > 0) {
+      await writeAuditLog(tx, {
+        schoolId: actor.schoolId,
+        actorUserId: actor.userId,
+        action: socialOptIn
+          ? "SOCIAL_CONSENT_GRANTED"
+          : "SOCIAL_CONSENT_WITHDRAWN",
+        entityType: "user",
+        entityId: actor.userId,
+        metadataJson: { schoolSocialEnabled },
+      });
+    }
+  });
 
   return getSocialStatus(db, actor);
 }

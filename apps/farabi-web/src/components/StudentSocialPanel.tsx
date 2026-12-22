@@ -147,8 +147,59 @@ export default function StudentSocialPanel() {
     setAppliedPeerQuery(peerQuery.trim());
   };
 
-  if (loadingStatus || !status || !status.schoolSocialEnabled) {
+  if (loadingStatus || !status) {
     return null;
+  }
+
+  if (!status.schoolSocialEnabled) {
+    // The feed is off, but a consent given earlier must stay withdrawable.
+    if (!status.socialOptIn) return null;
+    return (
+      <section
+        aria-label="Arkadaş Okuma Akışı"
+        data-testid="social-disabled-consent"
+        className="rounded-lg border p-4 space-y-3 min-w-0"
+        style={{
+          backgroundColor: "var(--farabi-surface-subtle)",
+          borderColor: "var(--farabi-border)",
+        }}
+      >
+        <h2 className="font-editorial text-base font-bold">
+          Arkadaş Okuma Akışı kapalı
+        </h2>
+        <p
+          className="text-xs sm:text-sm leading-relaxed"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
+          Okulun bu özelliği kapattı; okumalarını şu anda arkadaşların göremiyor.
+          Katılım onayın ise kayıtlı: özellik yeniden açılırsa paylaşım devam
+          eder. İstersen onayını şimdi geri çekebilirsin.
+        </p>
+        {errorMessage && (
+          <p
+            role="alert"
+            className="text-xs"
+            style={{ color: "var(--farabi-danger-text)" }}
+          >
+            {errorMessage}
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={togglingOptIn}
+          onClick={() => void handleToggleOptIn(false)}
+          data-testid="social-optout-btn"
+          className="rounded border px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 disabled:opacity-60"
+          style={{
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border-strong)",
+            color: "var(--farabi-text)",
+          }}
+        >
+          {togglingOptIn ? "Geri çekiliyor..." : "Onayımı Geri Çek"}
+        </button>
+      </section>
+    );
   }
 
   if (!status.socialOptIn) {

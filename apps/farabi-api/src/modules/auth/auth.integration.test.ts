@@ -10,7 +10,7 @@ import {
   refreshTokens,
   type FarabiDatabase,
 } from "../../db/index";
-import { hashRefreshToken } from "./crypto";
+import { hashRefreshToken, REFRESH_RETRY_WINDOW_MS } from "./crypto";
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from "./routes";
 
 const TEST_ACCESS_SECRET = "test-jwt-access-secret-minimum-32-characters!!";
@@ -282,7 +282,13 @@ describe("Fastify 5 Auth & RBAC integration against PostgreSQL 16", () => {
     ).value;
     expect(token2).not.toBe(token1);
 
-    // 2. Replay already-rotated token1 -> triggers reuse detection (401 + revokes token2!)
+    // 2. Replay already-rotated token1 after the retry window -> triggers reuse detection (401 + revokes token2!)
+    await db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date(Date.now() - REFRESH_RETRY_WINDOW_MS - 1_000) })
+      .where(
+        eq(refreshTokens.tokenHash, hashRefreshToken(token1, TEST_REFRESH_SECRET)),
+      );
     const replayRes = await app.inject({
       method: "POST",
       url: "/api/v1/auth/refresh",

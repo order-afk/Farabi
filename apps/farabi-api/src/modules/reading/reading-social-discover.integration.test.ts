@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { buildApp } from "../../app";
@@ -706,5 +706,88 @@ describe("Offline Discover, ISBN Lookup & Opt-In Peer Social Integration (Postgr
       enableRes.json<{ policy: { socialFeedEnabled: boolean } }>().policy
         .socialFeedEnabled,
     ).toBe(true);
+  });
+
+  it("always accepts an opt-out, never revives consent, and audits each change", async () => {
+    const setPolicy = async (socialFeedEnabled: boolean) => {
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/ops/policy",
+        headers: { authorization: `Bearer ${schoolAdminTokenA}` },
+        payload: { socialFeedEnabled },
+      });
+      expect(res.statusCode).toBe(200);
+    };
+    const choose = async (socialOptIn: boolean) => {
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/reading/social/opt-in",
+        headers: { authorization: `Bearer ${studentAToken}` },
+        payload: { socialOptIn },
+      });
+      return { status: res.statusCode, body: res.json<Record<string, unknown>>() };
+    };
+    const consentAudit = async () =>
+      (
+        await db
+          .select()
+          .from(auditLogs)
+          .where(
+            and(
+              eq(auditLogs.actorUserId, studentAUserId),
+              inArray(auditLogs.action, [
+                "SOCIAL_CONSENT_GRANTED",
+                "SOCIAL_CONSENT_WITHDRAWN",
+              ]),
+            ),
+          )
+          .orderBy(auditLogs.createdAt)
+      ).map((row) => ({
+        action: row.action,
+        schoolId: row.schoolId,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        metadata: row.metadataJson,
+      }));
+    const entry = (action: string, schoolSocialEnabled: boolean) => ({
+      action,
+      schoolId: schoolAId,
+      entityType: "user",
+      entityId: studentAUserId,
+      metadata: { schoolSocialEnabled },
+    });
+
+    await choose(false);
+    await db.delete(auditLogs).where(eq(auditLogs.actorUserId, studentAUserId));
+
+    expect((await choose(true)).status).toBe(200);
+    // Repeating a choice changes nothing, so it leaves no second record.
+    expect((await choose(true)).status).toBe(200);
+    expect(await consentAudit()).toEqual([entry("SOCIAL_CONSENT_GRANTED", true)]);
+
+    await setPolicy(false);
+    try {
+      expect(await choose(false)).toMatchObject({
+        status: 200,
+        body: { socialOptIn: false, schoolSocialEnabled: false },
+      });
+      expect((await choose(true)).status).toBe(403);
+    } finally {
+      await setPolicy(true);
+    }
+
+    const status = await app.inject({
+      method: "GET",
+      url: "/api/v1/reading/social/status",
+      headers: { authorization: `Bearer ${studentAToken}` },
+    });
+    expect(status.json()).toMatchObject({
+      schoolSocialEnabled: true,
+      socialOptIn: false,
+    });
+    expect(await consentAudit()).toEqual([
+      entry("SOCIAL_CONSENT_GRANTED", true),
+      entry("SOCIAL_CONSENT_WITHDRAWN", false),
+    ]);
   });
 });

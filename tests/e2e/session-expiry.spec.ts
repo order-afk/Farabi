@@ -113,4 +113,29 @@ test.describe("FARABİ expired session E2E", () => {
     await page.getByTestId("nav-loans").click();
     await expect(page.getByTestId("loans-table")).toBeVisible();
   });
+
+  test("a refresh whose answer got lost does not sign the user out on reload", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.goto("/");
+    await login(page);
+
+    // The server renews the session, but the browser never sees the new cookie.
+    const cookie = (await context.cookies(`${baseURL}/api/v1/auth`)).find(
+      (c) => c.name === "farabi_refresh_token",
+    )!;
+    const lost = await fetch(`${baseURL}/api/v1/auth/refresh`, {
+      method: "POST",
+      headers: { cookie: `${cookie.name}=${cookie.value}` },
+    });
+    expect(lost.status).toBe(200);
+
+    await page.reload();
+    await expect(page.getByTestId("nav-librarian-mode")).toBeVisible();
+    // And the renewed session carries on from there.
+    await page.reload();
+    await expect(page.getByTestId("nav-librarian-mode")).toBeVisible();
+  });
 });

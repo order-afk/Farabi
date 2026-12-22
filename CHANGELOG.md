@@ -23,12 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Returned titles skip inactive students in the reservation queue.
 - Opening the kiosk (`/?kiosk=…`), from any screen or by scanning a shelf QR code, now signs out whoever is logged in on that browser. Leaving the kiosk always shows the login form.
 - Logging out in one browser tab also closes the signed-in screen in the others.
+- A temporary password handed out by staff now has to be changed at the first login. Until then the API answers every other request with `403 PASSWORD_CHANGE_REQUIRED` and the web app shows only the password form. Temporary passwords issued before this version are not affected.
 - Student assistants get a "Barkod Sorgu" page for scans in place of the catalog, loans and reservations pages.
 - Circulation desk: choosing a student moves the cursor to the book field, a student card can be scanned there to switch students, and `Esc` returns to the student field.
 - The desk fields are emptied as soon as a code is submitted. If the server refuses it, the message names the code.
 
 ### Security
 
+- When a different user signs in in another tab, the first user's screen closes at once with a notice. A tab never sends or repeats a request as anyone but the user it shows.
+- Withdrawing consent for the reading feed now works while the school has the feature switched off, and switching it on again does not bring the consent back. Giving and withdrawing consent are both recorded in the audit log.
+- Logging out also closes a session whose last renewal never reached the browser.
+- A password change can no longer overwrite a reset made by staff at the same moment.
 - PostgreSQL itself now refuses to link a copy to another school's shelf, or a shelf to another school's unit.
 - **Breaking (API):** `student_assistant` may now call only checkout, return, barcode lookup and its own account endpoints; every other authenticated route returns `403`, including routes added later. Its responses leave out `donorNote`, copy notes, grade and section, and a return names neither the borrower nor the next student in the queue.
 - A logout the server does not confirm is no longer ignored. The user is warned, and the browser will not restore that session, even after a reload, until a retry succeeds or someone signs in.
@@ -39,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reloading a page while its session was being renewed no longer signs the user out on every device. The same renewal can be repeated for 15 seconds; any older token, or a later repeat, still ends all of the user's sessions at that school.
 - When a student with a book held for them borrows another copy of the same title, the held copy now goes to the next active student in the queue, or back to the shelf. Before, it stayed "Rezerve" with no owner.
 - New copies, copies imported from a MEB file and copies restored from lost, withdrawn, damaged or repair status are now held for the first active student in the queue. Before, anyone could borrow them first.
 - Adding or importing copies of a title while it is being borrowed no longer fails with a database deadlock (`500`).

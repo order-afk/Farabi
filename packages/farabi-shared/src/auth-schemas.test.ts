@@ -52,6 +52,7 @@ describe("auth-schemas", () => {
       schoolName: "Farabi Anadolu Lisesi",
       role: "librarian" as const,
       permissions: { canManageCatalog: true },
+      mustChangePassword: false,
     };
 
     expect(authUserSchema.parse(user)).toEqual(user);

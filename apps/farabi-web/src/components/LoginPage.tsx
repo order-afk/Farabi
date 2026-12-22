@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { loginRequestSchema, type AuthUser } from "@farabi/shared";
-import { loginWithPassword } from "../lib/auth-client";
+import { loginWithPassword, type SessionEndReason } from "../lib/auth-client";
 import { FarabiMarkIcon } from "./Icons";
 import { FarabiWelcomeBook } from "./FarabiWelcomeBook";
 import { ThemeToggle } from "./ThemeToggle";
@@ -8,8 +8,8 @@ import { ThemeToggle } from "./ThemeToggle";
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
   onOpenKiosk?: (schoolCode: string) => Promise<void>;
-  /** The user was signed out because the session could not be renewed. */
-  sessionExpired?: boolean;
+  /** Why the user was signed out without asking for it. */
+  sessionEndReason?: SessionEndReason | null;
   /** The previous session could not be closed on the server. */
   logoutFailure?: {
     readonly blockedKiosk: boolean;
@@ -20,7 +20,7 @@ interface LoginPageProps {
 export function LoginPage({
   onLoginSuccess,
   onOpenKiosk,
-  sessionExpired = false,
+  sessionEndReason = null,
   logoutFailure,
 }: LoginPageProps) {
   const [retryingLogout, setRetryingLogout] = useState(false);
@@ -170,7 +170,29 @@ export function LoginPage({
               </p>
             </div>
 
-            {sessionExpired && !logoutFailure && (
+            {sessionEndReason === "user_changed" && !logoutFailure && (
+              <div
+                role="alert"
+                data-testid="user-changed-notice"
+                className="mb-4 rounded border px-3 py-2.5 text-sm space-y-1"
+                style={{
+                  backgroundColor: "var(--warning-bg)",
+                  borderColor: "var(--warning-border)",
+                  color: "var(--warning-fg)",
+                }}
+              >
+                <p className="font-bold">
+                  Bu tarayıcıda başka bir kullanıcı giriş yaptı.
+                </p>
+                <p>
+                  Önceki kullanıcının ekranı kapatıldı; son işlemi
+                  kaydedilmemiş olabilir. Buradan giriş yaparsanız diğer
+                  sekmedeki kullanıcının ekranı kapanır.
+                </p>
+              </div>
+            )}
+
+            {sessionEndReason === "expired" && !logoutFailure && (
               <div
                 role="alert"
                 data-testid="session-expired-notice"
