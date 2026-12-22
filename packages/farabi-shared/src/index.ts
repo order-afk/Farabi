@@ -9,6 +9,7 @@ export * from "./inventory-schemas";
 export * from "./circulation-schemas";
 export * from "./transfer-schemas";
 export * from "./student-schemas";
+export * from "./teacher-schemas";
 export * from "./student-import-schemas";
 export * from "./reports-schemas";
 export * from "./reading-schemas";

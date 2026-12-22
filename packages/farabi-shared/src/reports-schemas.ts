@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { USER_ROLES } from "./constants";
+import { MEB_DEFAULT_SETTINGS, USER_ROLES } from "./constants";
+import { maxTeacherLoansSchema } from "./schemas";
 
 export const REPORTS_PERIODS = ["30d", "90d", "180d", "365d", "all"] as const;
 export type ReportsPeriod = (typeof REPORTS_PERIODS)[number];
@@ -48,6 +49,7 @@ export const SCHOOL_BACKUP_SCHEMA_VERSION = "farabi.school-backup.v1" as const;
 
 export const DEFAULT_SCHOOL_POLICY = {
   maxActiveLoans: 3,
+  maxTeacherLoans: MEB_DEFAULT_SETTINGS.maxTeacherLoans,
   loanPeriodDays: 14,
   maxRenewals: 1,
   reservationHoldHours: 48,
@@ -85,6 +87,10 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   SHELF_STICKERS_PDF_GENERATED: "Raf QR Sticker PDF Üretildi",
   STUDENT_CREATED: "Öğrenci Kaydı",
   STUDENT_UPDATED: "Öğrenci Güncelleme",
+  TEACHER_CREATED: "Öğretmen Hesabı Oluşturma",
+  TEACHER_DEACTIVATED: "Öğretmen Hesabını Pasife Alma",
+  TEACHER_REACTIVATED: "Öğretmen Hesabını Yeniden Etkinleştirme",
+  TEACHER_PASSWORD_RESET: "Öğretmen Parola Sıfırlama",
   STUDENT_BULK_IMPORT: "Toplu Öğrenci İçe Aktarım",
   LIBRARY_CARD_ISSUED: "Kütüphane Kartı Üretimi",
   LIBRARY_CARD_REVOKED: "Kütüphane Kartı İptali",
@@ -195,6 +201,7 @@ export const schoolPolicySchema = z.object({
     .int("Maksimum aktif ödünç sayısı tam sayı olmalıdır.")
     .min(1, "Maksimum aktif ödünç sayısı en az 1 olmalıdır.")
     .max(10, "Maksimum aktif ödünç sayısı en fazla 10 olabilir."),
+  maxTeacherLoans: maxTeacherLoansSchema,
   loanPeriodDays: z
     .number({ error: "Ödünç süresi sayı olmalıdır." })
     .int("Ödünç süresi tam sayı olmalıdır.")

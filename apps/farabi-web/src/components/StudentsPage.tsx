@@ -22,6 +22,7 @@ import {
 import { triggerBrowserDownload } from "../lib/transfer-client";
 import { MoreHorizontalIcon } from "./Icons";
 import { ModalDialog } from "./ModalDialog";
+import { OneTimeCredentials } from "./OneTimeCredentials";
 import StudentBulkImportPanel from "./StudentBulkImportPanel";
 
 const PAGE_SIZE = 25;
@@ -111,7 +112,6 @@ export default function StudentsPage() {
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetResult, setResetResult] =
     useState<StudentPasswordResetResponse | null>(null);
-  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
   // Synchronous action locks to prevent double-submit on slow HDD/legacy PCs
   const createLockRef = useRef(false);
@@ -124,7 +124,6 @@ export default function StudentsPage() {
     setResetTarget(null);
     setResetResult(null);
     setResetError(null);
-    setCopyFeedback(null);
     setResetSubmitting(false);
   }, []);
 
@@ -354,7 +353,6 @@ export default function StudentsPage() {
     setResetTarget(student);
     setResetResult(null);
     setResetError(null);
-    setCopyFeedback(null);
   };
 
   const handleConfirmResetPassword = async () => {
@@ -364,7 +362,6 @@ export default function StudentsPage() {
     resetLockRef.current = true;
     setResetSubmitting(true);
     setResetError(null);
-    setCopyFeedback(null);
     try {
       const response = await resetStudentPassword(resetTarget.id);
       setResetResult(response);
@@ -373,23 +370,6 @@ export default function StudentsPage() {
     } finally {
       resetLockRef.current = false;
       setResetSubmitting(false);
-    }
-  };
-
-  const handleCopyCredentials = async () => {
-    if (!resetResult) {
-      return;
-    }
-    const text = `Okul Kodu: ${resetResult.schoolCode}\nKullanıcı Adı: ${resetResult.username}\nGeçici Parola: ${resetResult.temporaryPassword}`;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        setCopyFeedback("Bilgiler panoya kopyalandı.");
-      } else {
-        setCopyFeedback("Otomatik kopyalama desteklenmiyor; lütfen manuel seçip kopyalayın.");
-      }
-    } catch {
-      setCopyFeedback("Panoya kopyalanamadı; lütfen manuel seçip kopyalayın.");
     }
   };
 
@@ -1435,85 +1415,12 @@ export default function StudentsPage() {
                 </p>
               )}
 
-              <dl
-                className="rounded border p-3 space-y-2 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-page)",
-                  borderColor: "var(--border-default)",
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <dt style={{ color: "var(--text-secondary)" }}>
-                    Okul Kodu
-                  </dt>
-                  <dd
-                    className="font-mono font-bold"
-                    data-testid="reset-school-code"
-                  >
-                    {resetResult.schoolCode}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt style={{ color: "var(--text-secondary)" }}>
-                    Kullanıcı Adı
-                  </dt>
-                  <dd
-                    className="font-mono font-bold break-all"
-                    data-testid="reset-username"
-                  >
-                    {resetResult.username}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt style={{ color: "var(--text-secondary)" }}>
-                    Geçici Parola
-                  </dt>
-                  <dd
-                    className="font-mono font-bold select-all"
-                    data-testid="reset-temp-password"
-                  >
-                    {resetResult.temporaryPassword}
-                  </dd>
-                </div>
-              </dl>
-
-              {copyFeedback && (
-                <p
-                  role="status"
-                  data-testid="reset-copy-feedback"
-                  className="text-xs font-medium"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  {copyFeedback}
-                </p>
-              )}
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyCredentials()}
-                  data-testid="copy-reset-credentials-btn"
-                  className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--surface-page)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
-                >
-                  Kopyala
-                </button>
-                <button
-                  type="button"
-                  onClick={closeResetModal}
-                  className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--brand-bg)",
-                    color: "var(--brand-fg)",
-                  }}
-                >
-                  Tamam, Kapat
-                </button>
-              </div>
+              <OneTimeCredentials
+                schoolCode={resetResult.schoolCode}
+                username={resetResult.username}
+                temporaryPassword={resetResult.temporaryPassword}
+                onClose={closeResetModal}
+              />
             </div>
           )}
         </ModalDialog>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { USER_ROLES, type UserRole } from "./constants";
+import { containsPersonalNumber } from "./personal-number";
 
 /**
  * Turkish user-facing role labels used across web and mobile shells.
@@ -116,6 +117,20 @@ export function isStrongPassword(password: string): boolean {
 
   return hasUpper && hasLower && hasDigit && hasSymbol;
 }
+
+/** The name a new account signs in with. */
+export const newUsernameSchema = z
+  .string({ error: "Kullanıcı adı zorunludur." })
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9][a-z0-9._-]{2,63}$/,
+    "Kullanıcı adı 3-64 karakter olmalı; yalnızca İngilizce harf, rakam, nokta, tire ve alt çizgi içerebilir.",
+  )
+  .refine(
+    (value) => !containsPersonalNumber(value),
+    "Kullanıcı adında T.C. kimlik numarası veya telefon numarası kullanılamaz.",
+  );
 
 export const strongPasswordSchema = z
   .string({ error: "Parola zorunludur." })

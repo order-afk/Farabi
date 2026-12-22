@@ -10,6 +10,7 @@ import type {
   PaginatedLoansResponse,
   PaginatedTeachersResponse,
   ReportsOverviewResponse,
+  SchoolPolicyResponse,
   UserRole,
 } from "@farabi/shared";
 import { buildApp } from "../../app";
@@ -32,6 +33,8 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { hashPassword } from "../auth/crypto";
+import { getSchoolPolicy } from "../ops/service";
+import { resolveSchoolPolicy } from "./service";
 
 const PASSWORD = "FarabiOgretmen2026!";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -375,6 +378,90 @@ describe("Loans to teachers (PostgreSQL 16)", () => {
         statuses.push(res.statusCode);
       }
       expect(statuses).toEqual([201, 201, 201, 201, 201, 409]);
+    });
+
+    it("follows the limit an administrator sets in the settings from the next loan on", async () => {
+      const setLimit = (maxTeacherLoans: number, token = admin.token) =>
+        app.inject({
+          method: "PATCH",
+          url: "/api/v1/ops/policy",
+          headers: { authorization: `Bearer ${token}` },
+          payload: { maxTeacherLoans },
+        });
+      const readLimits = async (token: string) => {
+        const res = await request(token, "GET", "/api/v1/ops/policy");
+        return res.json<SchoolPolicyResponse>().policy;
+      };
+      const admin = await createSignedIn("school_admin");
+      const assistant = await createSignedIn("student_assistant");
+      const teacher = await createAccount("teacher");
+      const lend = async () =>
+        checkout({ copyId: (await createCopy()).id, teacherUserId: teacher.id });
+      const before = await readLimits(librarian.token);
+      expect(before.maxTeacherLoans).toBe(2);
+      expect((await readLimits(otherLibrarian.token)).maxTeacherLoans).toBe(5);
+
+      for (const token of [librarian.token, assistant.token]) {
+        expect((await setLimit(1, token)).statusCode).toBe(403);
+      }
+      for (const invalid of [0, 101, 2.5]) {
+        expect((await setLimit(invalid)).statusCode).toBe(400);
+      }
+      expect(await readLimits(librarian.token)).toEqual(before);
+
+      try {
+        expect((await setLimit(3)).json<SchoolPolicyResponse>().policy).toEqual({
+          ...before,
+          maxTeacherLoans: 3,
+        });
+        expect([await lend(), await lend(), await lend()].map((r) => r.statusCode)).toEqual(
+          [201, 201, 201],
+        );
+        expect((await lend()).json()).toMatchObject({
+          error: { message: "Öğretmen aynı anda en fazla 3 kitap ödünç alabilir." },
+        });
+
+        // Lowering it takes no book back, but lends no more either.
+        expect((await setLimit(1)).statusCode).toBe(200);
+        expect((await lend()).json()).toMatchObject({
+          error: { message: "Öğretmen aynı anda en fazla 1 kitap ödünç alabilir." },
+        });
+        expect((await readLimits(otherLibrarian.token)).maxTeacherLoans).toBe(5);
+      } finally {
+        await setLimit(2);
+      }
+    });
+
+    it("lends as many books as the settings page shows, whatever is stored", async () => {
+      const [school] = await db
+        .insert(schools)
+        .values({
+          code: `OGR-C-${suffix}`,
+          name: "Sentetik Öğretmen Okulu C",
+          city: "Düzce",
+          district: "Merkez",
+        })
+        .returning({ id: schools.id });
+      try {
+        for (const [stored, effective] of [
+          [250, 100],
+          [2.9, 2],
+          [0, 5],
+          ["7", 5],
+        ]) {
+          await db
+            .update(schools)
+            .set({ settingsJson: { maxTeacherLoans: stored } as never })
+            .where(eq(schools.id, school!.id));
+          const lending = await resolveSchoolPolicy(db, school!.id);
+          expect(lending.maxTeacherLoans, String(stored)).toBe(effective);
+          expect((await getSchoolPolicy(db, school!.id)).policy.maxTeacherLoans).toBe(
+            effective,
+          );
+        }
+      } finally {
+        await db.delete(schools).where(eq(schools.id, school!.id));
+      }
     });
 
     it("keeps the limit when several desks lend at the same moment", async () => {

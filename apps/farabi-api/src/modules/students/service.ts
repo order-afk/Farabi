@@ -43,6 +43,7 @@ import {
 import { transactionWithDeadlockRetry } from "../../db/transaction";
 import { AppError } from "../../errors";
 import { generateTemporaryPassword, hashPassword } from "../auth/crypto";
+import { setLoginActiveInTx } from "../auth/login-access";
 import { cancelStudentReservationsInTx } from "../circulation/service";
 import {
   escapeIlikePattern,
@@ -452,22 +453,20 @@ export async function getStudentProfile(
 /** Roles whose login follows the student record; staff accounts are never switched from here. */
 const STUDENT_LOGIN_ROLES: readonly UserRole[] = ["student", "student_assistant"];
 
-/**
- * Opens or closes the login linked to a student at this school. The global user account is
- * switched off only when the person has no active membership at another school.
- */
+/** Opens or closes the login linked to a student at this school. */
 async function setStudentLoginActive(
   tx: DbOrTx,
   params: { schoolId: string; userId: string; isActive: boolean; now: Date },
 ): Promise<void> {
-  const membershipAtSchool = and(
-    eq(memberships.schoolId, params.schoolId),
-    eq(memberships.userId, params.userId),
-  );
   const [membership] = await tx
     .select({ role: memberships.role })
     .from(memberships)
-    .where(membershipAtSchool)
+    .where(
+      and(
+        eq(memberships.schoolId, params.schoolId),
+        eq(memberships.userId, params.userId),
+      ),
+    )
     .for("update")
     .limit(1);
 
@@ -482,42 +481,7 @@ async function setStudentLoginActive(
     );
   }
 
-  await tx
-    .update(memberships)
-    .set({ isActive: params.isActive })
-    .where(membershipAtSchool);
-
-  if (!params.isActive) {
-    await tx
-      .update(refreshTokens)
-      .set({ revokedAt: params.now })
-      .where(
-        and(
-          eq(refreshTokens.schoolId, params.schoolId),
-          eq(refreshTokens.userId, params.userId),
-          isNull(refreshTokens.revokedAt),
-        ),
-      );
-
-    const [otherMembership] = await tx
-      .select({ id: memberships.id })
-      .from(memberships)
-      .where(
-        and(
-          eq(memberships.userId, params.userId),
-          eq(memberships.isActive, true),
-        ),
-      )
-      .limit(1);
-    if (otherMembership) {
-      return;
-    }
-  }
-
-  await tx
-    .update(users)
-    .set({ isActive: params.isActive, updatedAt: params.now })
-    .where(eq(users.id, params.userId));
+  await setLoginActiveInTx(tx, params);
 }
 
 export async function updateStudent(

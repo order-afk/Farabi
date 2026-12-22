@@ -11,6 +11,7 @@ This skill defines non-negotiable security and privacy controls for **FARABİ**.
 - **Zero `T.C. Kimlik No`:** Never request, accept, store, index, or log Turkish National ID numbers anywhere in the database, API payloads, Excel imports, or logs.
 - **Minimal Student Fields:** Store only `school_number`, `first_name`, `last_name`, `grade`, `section`, and `is_active` / `deleted_at`.
 - **Synthetic Data Only:** All database seeds, test fixtures, screenshots, and CI examples must use clearly synthetic student names and IDs until formal school approval. Never commit real student or staff records.
+- **Teacher Accounts:** Store only the full name and username. Refuse an eleven-digit number in either. Usernames are unique across schools, so a conflict says only that the name is taken. Names, usernames and temporary passwords never go to logs or `audit_logs`.
 
 ## 2. Authentication & Session Lifecycle
 - **Password Hashing:** Hash all user passwords with **Argon2id** (`argon2` or `@node-rs/argon2`). Never use MD5, SHA, or plain bcrypt without strong cost parameters.
