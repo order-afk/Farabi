@@ -5,6 +5,17 @@ All notable changes to **FARABİ (Bilgiyle Geleceğe)** will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- One-time `create-school-admin` ops command that creates the first school and its administrator inside the production `farabi-api` container (see `docs/lan-deployment.md`). It refuses to run once any school administrator exists.
+
+### Fixed
+
+- `GET /api/v1/reading/discover` no longer loads every book cover in the school into memory. Titles are ranked in PostgreSQL and covers are read only for the titles returned, which stops the API running out of memory when a class opens the catalog together.
+- The documented backup cron entry now logs to `backups/farabi-backup.log` inside the project folder, so it runs for non-root users.
+
 ## [2.2.0] - 2026-12-21
 
 Physical Shelves, Vector QR Stickers, Break-Time Kiosk Mode & UX Polish release spanning Phases A–B.

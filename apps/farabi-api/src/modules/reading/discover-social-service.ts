@@ -48,8 +48,6 @@ interface MaterialCatalogSummaryRow {
   materialType: MaterialType;
   pageCount: number | null;
   coverDataUrl: string | null;
-  isbn: string | null;
-  createdAt: Date;
   availableCopies: number;
   totalCopies: number;
 }
@@ -86,10 +84,201 @@ function extractDewey1(deweyCode: string | null | undefined): string | null {
   return first >= "0" && first <= "9" ? first : null;
 }
 
-async function fetchSchoolMaterialsWithAvailability(
+const DISCOVER_SHELF_SIZE = 6;
+
+interface AuthorMatch {
+  readonly tier: 3 | 4;
+  readonly weight: number;
+  readonly reasonLabel: string;
+}
+
+async function fetchDistinctSchoolAuthors(
   db: FarabiDatabase,
   schoolId: string,
-): Promise<MaterialCatalogSummaryRow[]> {
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ author: catalogRecords.author })
+    .from(schoolMaterials)
+    .innerJoin(
+      catalogRecords,
+      eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+    )
+    .where(
+      and(
+        eq(schoolMaterials.schoolId, schoolId),
+        isNull(schoolMaterials.deletedAt),
+        isNotNull(catalogRecords.author),
+      ),
+    );
+  return rows.flatMap((r) => (r.author ? [r.author] : []));
+}
+
+/**
+ * Top available titles the actor has not listed yet, ordered by match tier
+ * (author, similar author, Dewey section, Dewey class, none), weight and recency.
+ */
+async function rankPersonalizedMaterialIds(
+  db: FarabiDatabase,
+  actor: ReadingActor,
+  preferences: {
+    readonly authorMatches: ReadonlyMap<string, AuthorMatch>;
+    readonly preferredDewey3: ReadonlyMap<string, number>;
+    readonly preferredDewey1: ReadonlyMap<string, number>;
+  },
+): Promise<string[]> {
+  const matches = [
+    ...[...preferences.authorMatches].map(([key, m]) => ({
+      kind: "author",
+      key,
+      tier: m.tier as number,
+      weight: m.weight,
+    })),
+    ...[...preferences.preferredDewey3].map(([key, weight]) => ({
+      kind: "dewey3",
+      key,
+      tier: 2,
+      weight,
+    })),
+    ...[...preferences.preferredDewey1].map(([key, weight]) => ({
+      kind: "dewey1",
+      key,
+      tier: 1,
+      weight,
+    })),
+  ];
+
+  const result = await db.execute<{ id: string }>(sql`
+    WITH preference AS (
+      SELECT kind, key, tier, weight
+      FROM jsonb_to_recordset(${JSON.stringify(matches)}::jsonb)
+        AS p(kind text, key text, tier int, weight int)
+    )
+    SELECT ${schoolMaterials.id} AS id
+    FROM ${schoolMaterials}
+    JOIN ${catalogRecords}
+      ON ${catalogRecords.id} = ${schoolMaterials.catalogRecordId}
+    LEFT JOIN preference author_match
+      ON author_match.kind = 'author'
+      AND author_match.key = ${catalogRecords.author}
+    LEFT JOIN preference dewey3_match
+      ON dewey3_match.kind = 'dewey3'
+      AND dewey3_match.key = substring(${catalogRecords.deweyCode} from '^\\s*([0-9]{3})')
+    LEFT JOIN preference dewey1_match
+      ON dewey1_match.kind = 'dewey1'
+      AND dewey1_match.key = substring(${catalogRecords.deweyCode} from '^\\s*([0-9])')
+    WHERE ${schoolMaterials.schoolId} = ${actor.schoolId}
+      AND ${schoolMaterials.deletedAt} IS NULL
+      AND EXISTS (
+        SELECT 1 FROM ${copies}
+        WHERE ${copies.schoolId} = ${actor.schoolId}
+          AND ${copies.schoolMaterialId} = ${schoolMaterials.id}
+          AND ${copies.loanStatus} = 'available'
+          AND ${copies.deletedAt} IS NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM ${readingEntries}
+        WHERE ${readingEntries.schoolId} = ${actor.schoolId}
+          AND ${readingEntries.userId} = ${actor.userId}
+          AND ${readingEntries.schoolMaterialId} = ${schoolMaterials.id}
+      )
+    ORDER BY
+      coalesce(author_match.tier, dewey3_match.tier, dewey1_match.tier, 0) DESC,
+      coalesce(author_match.weight, dewey3_match.weight, dewey1_match.weight, 0) DESC,
+      ${schoolMaterials.createdAt} DESC,
+      ${schoolMaterials.id}
+    LIMIT ${DISCOVER_SHELF_SIZE}
+  `);
+  return result.rows.map((r) => r.id);
+}
+
+/** Most active titles: recent loans plus reading entries, as anonymous totals. */
+async function rankPopularMaterials(
+  db: FarabiDatabase,
+  schoolId: string,
+  loanedSince: Date,
+): Promise<Array<{ schoolMaterialId: string; count: number }>> {
+  const result = await db.execute<{ id: string; count: number }>(sql`
+    WITH activity AS (
+      SELECT ${copies.schoolMaterialId} AS material_id
+      FROM ${loans}
+      JOIN ${copies}
+        ON ${copies.schoolId} = ${loans.schoolId}
+        AND ${copies.id} = ${loans.copyId}
+      WHERE ${loans.schoolId} = ${schoolId}
+        AND ${loans.loanedAt} >= ${loanedSince.toISOString()}::timestamptz
+      UNION ALL
+      SELECT ${readingEntries.schoolMaterialId}
+      FROM ${readingEntries}
+      WHERE ${readingEntries.schoolId} = ${schoolId}
+        AND ${readingEntries.schoolMaterialId} IS NOT NULL
+    ),
+    totals AS (
+      SELECT material_id, count(*)::int AS total
+      FROM activity
+      GROUP BY material_id
+    )
+    SELECT ${schoolMaterials.id} AS id, totals.total AS count
+    FROM totals
+    JOIN ${schoolMaterials} ON ${schoolMaterials.id} = totals.material_id
+    WHERE ${schoolMaterials.schoolId} = ${schoolId}
+      AND ${schoolMaterials.deletedAt} IS NULL
+    ORDER BY totals.total DESC, ${schoolMaterials.createdAt} DESC, ${schoolMaterials.id}
+    LIMIT ${DISCOVER_SHELF_SIZE}
+  `);
+  return result.rows.map((r) => ({
+    schoolMaterialId: r.id,
+    count: Number(r.count),
+  }));
+}
+
+async function rankRecentMaterialIds(
+  db: FarabiDatabase,
+  schoolId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: schoolMaterials.id })
+    .from(schoolMaterials)
+    .where(
+      and(
+        eq(schoolMaterials.schoolId, schoolId),
+        isNull(schoolMaterials.deletedAt),
+      ),
+    )
+    .orderBy(desc(schoolMaterials.createdAt), schoolMaterials.id)
+    .limit(DISCOVER_SHELF_SIZE);
+  return rows.map((r) => r.id);
+}
+
+/** Full details (including covers) for the few titles that will be shown. */
+async function fetchDiscoverMaterialsByIds(
+  db: FarabiDatabase,
+  schoolId: string,
+  materialIds: ReadonlyArray<string>,
+): Promise<Map<string, MaterialCatalogSummaryRow>> {
+  if (materialIds.length === 0) {
+    return new Map();
+  }
+
+  const copyCounts = db
+    .select({
+      schoolMaterialId: copies.schoolMaterialId,
+      totalCopies: sql<number>`count(*)::int`.as("total_copies"),
+      availableCopies:
+        sql<number>`count(*) filter (where ${copies.loanStatus} = 'available')::int`.as(
+          "available_copies",
+        ),
+    })
+    .from(copies)
+    .where(
+      and(
+        eq(copies.schoolId, schoolId),
+        inArray(copies.schoolMaterialId, [...materialIds]),
+        isNull(copies.deletedAt),
+      ),
+    )
+    .groupBy(copies.schoolMaterialId)
+    .as("copy_counts");
+
   const rows = await db
     .select({
       schoolMaterialId: schoolMaterials.id,
@@ -99,47 +288,33 @@ async function fetchSchoolMaterialsWithAvailability(
       materialType: catalogRecords.materialType,
       pageCount: catalogRecords.pageCount,
       coverDataUrl: schoolMaterials.coverDataUrl,
-      isbn: catalogRecords.isbn,
-      createdAt: schoolMaterials.createdAt,
-      totalCopies: sql<number>`count(${copies.id})::int`,
-      availableCopies: sql<number>`count(*) filter (where ${copies.id} is not null and ${copies.loanStatus} = 'available')::int`,
+      totalCopies: sql<number>`coalesce(${copyCounts.totalCopies}, 0)`,
+      availableCopies: sql<number>`coalesce(${copyCounts.availableCopies}, 0)`,
     })
     .from(schoolMaterials)
     .innerJoin(
       catalogRecords,
       eq(catalogRecords.id, schoolMaterials.catalogRecordId),
     )
-    .leftJoin(
-      copies,
-      and(
-        eq(copies.schoolId, schoolMaterials.schoolId),
-        eq(copies.schoolMaterialId, schoolMaterials.id),
-        isNull(copies.deletedAt),
-      ),
-    )
+    .leftJoin(copyCounts, eq(copyCounts.schoolMaterialId, schoolMaterials.id))
     .where(
       and(
         eq(schoolMaterials.schoolId, schoolId),
+        inArray(schoolMaterials.id, [...materialIds]),
         isNull(schoolMaterials.deletedAt),
       ),
-    )
-    .groupBy(
-      schoolMaterials.id,
-      schoolMaterials.coverDataUrl,
-      catalogRecords.title,
-      catalogRecords.author,
-      catalogRecords.deweyCode,
-      catalogRecords.materialType,
-      catalogRecords.pageCount,
-      catalogRecords.isbn,
-      schoolMaterials.createdAt,
     );
 
-  return rows.map((r) => ({
-    ...r,
-    availableCopies: Number(r.availableCopies ?? 0),
-    totalCopies: Number(r.totalCopies ?? 0),
-  }));
+  return new Map(
+    rows.map((r) => [
+      r.schoolMaterialId,
+      {
+        ...r,
+        totalCopies: Number(r.totalCopies),
+        availableCopies: Number(r.availableCopies),
+      },
+    ]),
+  );
 }
 
 function toDiscoverItem(
@@ -172,79 +347,40 @@ export async function getReadingDiscover(
 ): Promise<ReadingDiscoverDto> {
   const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
 
-  const [materials, userEntries, recentLoanCounts, readingEntryCounts] =
-    await Promise.all([
-      fetchSchoolMaterialsWithAvailability(db, actor.schoolId),
-      db
-        .select({
-          schoolMaterialId: readingEntries.schoolMaterialId,
-          shelf: readingEntries.shelf,
-          rating: readingEntries.rating,
-          customAuthor: readingEntries.customAuthor,
-          materialAuthor: catalogRecords.author,
-          materialDeweyCode: catalogRecords.deweyCode,
-        })
-        .from(readingEntries)
-        .leftJoin(
-          schoolMaterials,
-          and(
-            eq(schoolMaterials.schoolId, readingEntries.schoolId),
-            eq(schoolMaterials.id, readingEntries.schoolMaterialId),
-          ),
-        )
-        .leftJoin(
-          catalogRecords,
-          eq(catalogRecords.id, schoolMaterials.catalogRecordId),
-        )
-        .where(
-          and(
-            eq(readingEntries.schoolId, actor.schoolId),
-            eq(readingEntries.userId, actor.userId),
-          ),
-        ),
-      db
-        .select({
-          schoolMaterialId: copies.schoolMaterialId,
-          cnt: sql<number>`count(*)::int`,
-        })
-        .from(loans)
-        .innerJoin(
-          copies,
-          and(eq(copies.schoolId, loans.schoolId), eq(copies.id, loans.copyId)),
-        )
-        .where(
-          and(
-            eq(loans.schoolId, actor.schoolId),
-            gte(loans.loanedAt, ninetyDaysAgo),
-          ),
-        )
-        .groupBy(copies.schoolMaterialId),
-      db
-        .select({
-          schoolMaterialId: readingEntries.schoolMaterialId,
-          cnt: sql<number>`count(*)::int`,
-        })
-        .from(readingEntries)
-        .where(
-          and(
-            eq(readingEntries.schoolId, actor.schoolId),
-            isNotNull(readingEntries.schoolMaterialId),
-          ),
-        )
-        .groupBy(readingEntries.schoolMaterialId),
-    ]);
+  const userEntries = await db
+    .select({
+      shelf: readingEntries.shelf,
+      rating: readingEntries.rating,
+      customAuthor: readingEntries.customAuthor,
+      materialAuthor: catalogRecords.author,
+      materialDeweyCode: catalogRecords.deweyCode,
+    })
+    .from(readingEntries)
+    .leftJoin(
+      schoolMaterials,
+      and(
+        eq(schoolMaterials.schoolId, readingEntries.schoolId),
+        eq(schoolMaterials.id, readingEntries.schoolMaterialId),
+      ),
+    )
+    .leftJoin(
+      catalogRecords,
+      eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+    )
+    .where(
+      and(
+        eq(readingEntries.schoolId, actor.schoolId),
+        eq(readingEntries.userId, actor.userId),
+      ),
+    );
 
   // 1. Build personalized preferences from user's own reading history
-  const excludedMaterialIds = new Set<string>();
   const preferredAuthors = new Map<string, number>();
   const likedAuthorNamesByKey = new Map<string, { name: string; weight: number }>();
   const preferredDewey3 = new Map<string, number>();
   const preferredDewey1 = new Map<string, number>();
 
   for (const entry of userEntries) {
-    if (entry.schoolMaterialId) {
-      excludedMaterialIds.add(entry.schoolMaterialId);
-    }
     const weight =
       entry.rating !== null && entry.rating >= 4
         ? 4
@@ -283,139 +419,90 @@ export async function getReadingDiscover(
     .sort((a, b) => b.weight - a.weight)
     .map((item) => item.name);
 
-  const hasPreferences =
-    preferredAuthors.size > 0 ||
-    preferredDewey3.size > 0 ||
-    preferredDewey1.size > 0;
-
-  // Score available school books not already in user's reading list
-  const rankedPersonalized: Array<{
-    row: MaterialCatalogSummaryRow;
-    tier: number;
-    weight: number;
-    reasonLabel: string;
-  }> = [];
-
-  for (const mat of materials) {
-    if (excludedMaterialIds.has(mat.schoolMaterialId)) {
-      continue;
-    }
-    if (mat.availableCopies <= 0) {
-      continue;
-    }
-    const authorKey = normalizeTextKey(mat.author);
-    const d3 = extractDewey3(mat.deweyCode);
-    const d1 = extractDewey1(mat.deweyCode);
-
-    if (hasPreferences) {
+  // Turkish-aware author matching stays in TypeScript, but only over the
+  // school's distinct author names; the result feeds the SQL ranking below.
+  const authorMatches = new Map<string, AuthorMatch>();
+  if (preferredAuthors.size > 0) {
+    for (const author of await fetchDistinctSchoolAuthors(db, actor.schoolId)) {
+      const authorKey = normalizeTextKey(author);
       if (authorKey && preferredAuthors.has(authorKey)) {
-        rankedPersonalized.push({
-          row: mat,
+        authorMatches.set(author, {
           tier: 4,
           weight: preferredAuthors.get(authorKey) ?? 1,
           reasonLabel: "Aynı yazardan",
         });
-      } else {
-        const similarMatch = findSimilarAuthorMatch(
-          mat.author,
-          likedAuthorsOrdered,
-        );
-        if (similarMatch) {
-          const matchedKey = normalizeTextKey(similarMatch.matchedLikedAuthor);
-          rankedPersonalized.push({
-            row: mat,
-            tier: 3,
-            weight: preferredAuthors.get(matchedKey) ?? 1,
-            reasonLabel: `Benzer yazar · ${similarMatch.matchedLikedAuthor} sevenlere`,
-          });
-        } else if (d3 && preferredDewey3.has(d3)) {
-          rankedPersonalized.push({
-            row: mat,
-            tier: 2,
-            weight: preferredDewey3.get(d3) ?? 1,
-            reasonLabel: `Dewey ${d3} · Benzer tür`,
-          });
-        } else if (d1 && preferredDewey1.has(d1)) {
-          rankedPersonalized.push({
-            row: mat,
-            tier: 1,
-            weight: preferredDewey1.get(d1) ?? 1,
-            reasonLabel: "Sevdiğin türden",
-          });
-        } else {
-          rankedPersonalized.push({
-            row: mat,
-            tier: 0,
-            weight: 0,
-            reasonLabel: "Rafta seni bekliyor",
-          });
-        }
+        continue;
       }
-    } else {
-      rankedPersonalized.push({
-        row: mat,
-        tier: 0,
-        weight: 0,
-        reasonLabel: "Rafta seni bekliyor",
-      });
+      const similarMatch = findSimilarAuthorMatch(author, likedAuthorsOrdered);
+      if (similarMatch) {
+        const matchedKey = normalizeTextKey(similarMatch.matchedLikedAuthor);
+        authorMatches.set(author, {
+          tier: 3,
+          weight: preferredAuthors.get(matchedKey) ?? 1,
+          reasonLabel: `Benzer yazar · ${similarMatch.matchedLikedAuthor} sevenlere`,
+        });
+      }
     }
   }
 
-  rankedPersonalized.sort((a, b) => {
-    if (b.tier !== a.tier) return b.tier - a.tier;
-    if (b.weight !== a.weight) return b.weight - a.weight;
-    return b.row.createdAt.getTime() - a.row.createdAt.getTime();
-  });
+  // Ranking queries return ids only. Covers are loaded afterwards, for the
+  // (at most 18) selected titles, so memory use does not grow with the catalog.
+  const [personalizedIds, popularRows, recentIds] = await Promise.all([
+    rankPersonalizedMaterialIds(db, actor, {
+      authorMatches,
+      preferredDewey3,
+      preferredDewey1,
+    }),
+    rankPopularMaterials(db, actor.schoolId, ninetyDaysAgo),
+    rankRecentMaterialIds(db, actor.schoolId),
+  ]);
 
-  const personalized = rankedPersonalized
-    .slice(0, 6)
-    .map((item) => toDiscoverItem(item.row, item.reasonLabel));
+  const materialsById = await fetchDiscoverMaterialsByIds(db, actor.schoolId, [
+    ...new Set([
+      ...personalizedIds,
+      ...popularRows.map((r) => r.schoolMaterialId),
+      ...recentIds,
+    ]),
+  ]);
 
-  // 2. Popular in school (anonymized aggregate loan + reading_entries counts)
-  const activityByMaterial = new Map<string, number>();
-  for (const r of recentLoanCounts) {
-    activityByMaterial.set(
-      r.schoolMaterialId,
-      (activityByMaterial.get(r.schoolMaterialId) ?? 0) + Number(r.cnt ?? 0),
-    );
-  }
-  for (const r of readingEntryCounts) {
-    if (!r.schoolMaterialId) continue;
-    activityByMaterial.set(
-      r.schoolMaterialId,
-      (activityByMaterial.get(r.schoolMaterialId) ?? 0) + Number(r.cnt ?? 0),
-    );
-  }
-
-  const popularInSchool = [...materials]
-    .map((row) => ({
-      row,
-      count: activityByMaterial.get(row.schoolMaterialId) ?? 0,
-    }))
-    .filter((entry) => entry.count > 0)
-    .sort((a, b) => {
-      if (b.count !== a.count) return b.count - a.count;
-      return b.row.createdAt.getTime() - a.row.createdAt.getTime();
-    })
-    .slice(0, 6)
-    .map((entry) =>
-      toDiscoverItem(
-        entry.row,
-        entry.count >= 2 ? "Okulda çok ilgi görüyor" : "Okulda okunuyor",
-        entry.count,
-      ),
-    );
-
-  // 3. Recently added active school materials
-  const recentlyAdded = [...materials]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(0, 6)
-    .map((row) => toDiscoverItem(row, "Yeni eklendi"));
+  const personalizedReason = (row: MaterialCatalogSummaryRow): string => {
+    const authorMatch = authorMatches.get(row.author ?? "");
+    if (authorMatch) {
+      return authorMatch.reasonLabel;
+    }
+    const d3 = extractDewey3(row.deweyCode);
+    if (d3 && preferredDewey3.has(d3)) {
+      return `Dewey ${d3} · Benzer tür`;
+    }
+    const d1 = extractDewey1(row.deweyCode);
+    if (d1 && preferredDewey1.has(d1)) {
+      return "Sevdiğin türden";
+    }
+    return "Rafta seni bekliyor";
+  };
 
   return {
-    personalized,
-    popularInSchool,
-    recentlyAdded,
+    personalized: personalizedIds.flatMap((id) => {
+      const row = materialsById.get(id);
+      return row ? [toDiscoverItem(row, personalizedReason(row))] : [];
+    }),
+    // Anonymized aggregate loan + reading_entries counts
+    popularInSchool: popularRows.flatMap(({ schoolMaterialId, count }) => {
+      const row = materialsById.get(schoolMaterialId);
+      return row
+        ? [
+            toDiscoverItem(
+              row,
+              count >= 2 ? "Okulda çok ilgi görüyor" : "Okulda okunuyor",
+              count,
+            ),
+          ]
+        : [];
+    }),
+    recentlyAdded: recentIds.flatMap((id) => {
+      const row = materialsById.get(id);
+      return row ? [toDiscoverItem(row, "Yeni eklendi")] : [];
+    }),
   };
 }
 
