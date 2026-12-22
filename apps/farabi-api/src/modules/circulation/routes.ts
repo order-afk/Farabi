@@ -4,10 +4,12 @@ import {
   loansListQuerySchema,
   renewLoanRequestSchema,
   returnRequestSchema,
+  teachersListQuerySchema,
 } from "@farabi/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { FarabiDatabase } from "../../db/index";
+import { AppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
   toAssistantCheckoutView,
@@ -17,6 +19,7 @@ import {
   checkoutCopy,
   closeLoanAsLost,
   listLoans,
+  listTeachers,
   renewLoan,
   returnCopy,
 } from "./service";
@@ -47,6 +50,13 @@ export async function registerCirculationRoutes(
     async (req, reply) => {
       const auth = req.auth!;
       const body = checkoutRequestSchema.parse(req.body);
+      if (body.teacherUserId !== undefined && auth.role === "student_assistant") {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Öğretmenlere ödünç verme işlemini yalnızca kütüphaneci veya yönetici yapabilir.",
+        );
+      }
       const result = await checkoutCopy(deps.db, auth, body);
       return reply
         .code(201)
@@ -117,6 +127,21 @@ export async function registerCirculationRoutes(
       const params = loanIdParamSchema.parse(req.params);
       const body = closeLoanAsLostRequestSchema.parse(req.body);
       const result = await closeLoanAsLost(deps.db, req.auth!, params.id, body);
+      return reply.code(200).send(result);
+    },
+  );
+
+  app.get(
+    "/api/v1/circulation/teachers",
+    {
+      preHandler: [
+        deps.guards.requireAuth,
+        deps.guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const query = teachersListQuerySchema.parse(req.query);
+      const result = await listTeachers(deps.db, req.auth!.schoolId, query);
       return reply.code(200).send(result);
     },
   );

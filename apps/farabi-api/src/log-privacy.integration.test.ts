@@ -206,6 +206,13 @@ describe("Log privacy (PostgreSQL 16)", () => {
         headers: authorized(),
       });
       expect(loanSearch.statusCode).toBe(200);
+
+      const teacherSearch = await app.inject({
+        method: "GET",
+        url: `/api/v1/circulation/teachers?q=${q}`,
+        headers: authorized(),
+      });
+      expect(teacherSearch.statusCode).toBe(200);
     }
 
     // Another import holds the same school number uncommitted, then commits first.
@@ -243,6 +250,7 @@ describe("Log privacy (PostgreSQL 16)", () => {
 
     expect(logText()).toContain('"url":"/api/v1/barcode/lookup"');
     expect(logText()).toContain('"url":"/api/v1/students"');
+    expect(logText()).toContain('"url":"/api/v1/circulation/teachers"');
     expect(logText()).toContain('"url":"/api/v1/students/import/commit"');
     expectNoPersonalData();
   });

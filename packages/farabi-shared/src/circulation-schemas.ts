@@ -79,6 +79,11 @@ const optionalAssetNumberSchema = z
     return val.toUpperCase();
   });
 
+const optionalTeacherUserIdSchema = z.preprocess(
+  preprocessOptionalTrimmedString,
+  z.string().uuid("Geçersiz öğretmen kimliği.").optional(),
+);
+
 const optionalStudentCardCodeSchema = z
   .preprocess(
     preprocessOptionalTrimmedString,
@@ -117,6 +122,7 @@ export const checkoutRequestSchema = z
         .max(64, "Okul numarası en fazla 64 karakter olabilir.")
         .optional(),
     ),
+    teacherUserId: optionalTeacherUserIdSchema,
     copyId: z.preprocess(
       preprocessOptionalTrimmedString,
       z.string().uuid("Geçersiz nüsha kimliği.").optional(),
@@ -125,25 +131,26 @@ export const checkoutRequestSchema = z
     notes: optionalNotesSchema,
   })
   .superRefine((data, ctx) => {
-    const studentIdentifiers = [
+    const borrowerIdentifiers = [
       data.studentId,
       data.studentCardCode,
       data.schoolNumber,
+      data.teacherUserId,
     ].filter((val) => val !== undefined);
 
-    if (studentIdentifiers.length === 0) {
+    if (borrowerIdentifiers.length === 0) {
       ctx.addIssue({
         code: "custom",
         path: ["studentId"],
         message:
-          "Öğrenci kimliği, öğrenci kart kodu veya okul numarası belirtilmelidir.",
+          "Öğrenci kimliği, öğrenci kart kodu, okul numarası veya öğretmen kimliği belirtilmelidir.",
       });
-    } else if (studentIdentifiers.length > 1) {
+    } else if (borrowerIdentifiers.length > 1) {
       ctx.addIssue({
         code: "custom",
         path: ["studentId"],
         message:
-          "Öğrenci seçimi için yalnızca tek bir tanımlayıcı (studentId, studentCardCode veya schoolNumber) gönderilmelidir.",
+          "Ödünç alan için yalnızca tek bir tanımlayıcı (studentId, studentCardCode, schoolNumber veya teacherUserId) gönderilmelidir.",
       });
     }
 
@@ -241,6 +248,14 @@ export type CloseLoanAsLostRequestParsed = z.infer<
   typeof closeLoanAsLostRequestSchema
 >;
 
+const optionalSearchSchema = z.preprocess(
+  preprocessOptionalTrimmedString,
+  z
+    .string({ error: "Arama metni geçerli bir metin olmalıdır." })
+    .max(200, "Arama metni en fazla 200 karakter olabilir.")
+    .optional(),
+);
+
 export const loansListQuerySchema = paginationQuerySchema.extend({
   status: z.preprocess(
     preprocessOptionalTrimmedString,
@@ -252,16 +267,18 @@ export const loansListQuerySchema = paginationQuerySchema.extend({
     preprocessOptionalTrimmedString,
     z.string().uuid("Geçersiz öğrenci kimliği.").optional(),
   ),
-  q: z.preprocess(
-    preprocessOptionalTrimmedString,
-    z
-      .string({ error: "Arama metni geçerli bir metin olmalıdır." })
-      .max(200, "Arama metni en fazla 200 karakter olabilir.")
-      .optional(),
-  ),
+  teacherUserId: optionalTeacherUserIdSchema,
+  q: optionalSearchSchema,
 });
 
 export type LoansListQuery = z.infer<typeof loansListQuerySchema>;
+
+/** Teachers a book can be lent to. */
+export const teachersListQuerySchema = paginationQuerySchema.extend({
+  q: optionalSearchSchema,
+});
+
+export type TeachersListQuery = z.infer<typeof teachersListQuerySchema>;
 
 // ============================================================================
 // Reservations Requests
@@ -318,6 +335,9 @@ export const loanDetailDtoSchema = z.object({
   studentSchoolNumber: z.string().nullable(),
   studentGrade: z.string().nullable(),
   studentSection: z.string().nullable(),
+  /** Set instead of the student fields when the borrower is a teacher. */
+  teacherUserId: z.string().uuid().nullable(),
+  teacherFullName: z.string().nullable(),
   checkedOutBy: z.string().uuid(),
   returnedTo: z.string().uuid().nullable(),
   academicYear: z.string(),
@@ -341,6 +361,8 @@ export const deskLoanDtoSchema = loanDetailDtoSchema.partial({
   studentSchoolNumber: true,
   studentGrade: true,
   studentSection: true,
+  teacherUserId: true,
+  teacherFullName: true,
   checkedOutBy: true,
   returnedTo: true,
 });
@@ -409,6 +431,24 @@ export const closeLoanAsLostResponseSchema = z.object({
 
 export type CloseLoanAsLostResponse = z.infer<
   typeof closeLoanAsLostResponseSchema
+>;
+
+/** The username tells teachers of the same name apart. */
+export const teacherSummaryDtoSchema = z.object({
+  userId: z.string().uuid(),
+  fullName: z.string(),
+  username: z.string(),
+});
+
+export type TeacherSummaryDto = z.infer<typeof teacherSummaryDtoSchema>;
+
+export const paginatedTeachersResponseSchema = z.object({
+  items: z.array(teacherSummaryDtoSchema),
+  meta: paginatedMetaSchema,
+});
+
+export type PaginatedTeachersResponse = z.infer<
+  typeof paginatedTeachersResponseSchema
 >;
 
 export const paginatedLoansResponseSchema = z.object({

@@ -167,6 +167,7 @@ export const reportsOverdueItemSchema = z.object({
   schoolNumber: z.string().nullable(),
   grade: z.string().nullable(),
   section: z.string().nullable(),
+  teacherFullName: z.string().nullable(),
   title: z.string(),
   assetNumber: z.string(),
   dueAt: z.string(),

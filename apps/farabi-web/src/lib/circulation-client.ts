@@ -5,6 +5,7 @@ import {
   createReservationResponseSchema,
   paginatedLoansResponseSchema,
   paginatedReservationsResponseSchema,
+  paginatedTeachersResponseSchema,
   renewLoanResponseSchema,
   returnResponseSchema,
   type CancelReservationResponse,
@@ -17,6 +18,7 @@ import {
   type LoanListStatus,
   type PaginatedLoansResponse,
   type PaginatedReservationsResponse,
+  type PaginatedTeachersResponse,
   type RenewLoanRequestInput,
   type RenewLoanResponse,
   type ReservationStatus,
@@ -88,6 +90,7 @@ export function listLoans(query: {
   limit?: number;
   status?: LoanListStatus;
   studentId?: string;
+  teacherUserId?: string;
   q?: string;
 } = {}): Promise<PaginatedLoansResponse> {
   const qs = toQueryString(query);
@@ -95,6 +98,18 @@ export function listLoans(query: {
     `/api/v1/circulation/loans${qs}`,
     paginatedLoansResponseSchema,
     "Ödünç kayıtları yüklenemedi.",
+  );
+}
+
+export function listTeachers(query: {
+  limit?: number;
+  q?: string;
+} = {}): Promise<PaginatedTeachersResponse> {
+  const qs = toQueryString(query);
+  return requestJson(
+    `/api/v1/circulation/teachers${qs}`,
+    paginatedTeachersResponseSchema,
+    "Öğretmen listesi yüklenemedi.",
   );
 }
 

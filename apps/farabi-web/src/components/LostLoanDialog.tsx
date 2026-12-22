@@ -2,6 +2,7 @@ import { useState, type RefObject } from "react";
 import { LOAN_NOTE_MAX_LENGTH, type LoanDetailDto } from "@farabi/shared";
 import { ApiClientError, formatApiError } from "../lib/api-client";
 import { closeLoanAsLost } from "../lib/circulation-client";
+import { describeBorrower } from "../lib/loan-borrower";
 import { ModalDialog } from "./ModalDialog";
 
 interface LostLoanDialogProps {
@@ -24,6 +25,8 @@ export function LostLoanDialog({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const borrower = describeBorrower(loan);
 
   const handleConfirm = async () => {
     setSaving(true);
@@ -58,13 +61,12 @@ export function LostLoanDialog({
           <span className="font-mono">({loan.assetNumber})</span>
         </p>
         <p style={{ color: "var(--farabi-text-muted)" }}>
-          {loan.studentFullName ?? "Öğrenci"}
-          {loan.studentSchoolNumber ? ` • ${loan.studentSchoolNumber}` : ""}
+          {borrower.name} • {borrower.detail}
         </p>
       </div>
 
       <p className="text-sm">
-        Kitap öğrencinin üzerinden düşülür ve nüsha “Kayıp” olarak işaretlenir.
+        Kitap ödünç alanın üzerinden düşülür, nüsha “Kayıp” olarak işaretlenir.
         Kapatılan ödünç kaydı yeniden açılamaz; kitap bulunursa materyal
         sayfasındaki “Bulundu” düğmesiyle yeniden kullanıma alınır.
       </p>

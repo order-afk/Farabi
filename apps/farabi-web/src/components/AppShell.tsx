@@ -515,7 +515,7 @@ export function AppShell({
     }
 
     if (activeSection === "circulation" && isLibrarianMode) {
-      return <CirculationDeskPage canViewLoans={canMutateInventory} />;
+      return <CirculationDeskPage isLibraryStaff={canMutateInventory} />;
     }
 
     if (activeSection === "scan") {

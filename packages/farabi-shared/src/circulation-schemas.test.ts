@@ -89,6 +89,22 @@ describe("checkoutRequestSchema", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("accepts a teacher instead of a student, never both", () => {
+    const assetNumber = "FRB-000001";
+    expect(
+      checkoutRequestSchema.parse({ teacherUserId: SAMPLE_UUID_1, assetNumber }),
+    ).toMatchObject({ teacherUserId: SAMPLE_UUID_1 });
+    for (const borrower of [
+      { teacherUserId: "öğretmen" },
+      { teacherUserId: SAMPLE_UUID_1, studentId: SAMPLE_UUID_2 },
+      { teacherUserId: SAMPLE_UUID_1, schoolNumber: "1042" },
+    ]) {
+      expect(
+        checkoutRequestSchema.safeParse({ ...borrower, assetNumber }).success,
+      ).toBe(false);
+    }
+  });
 });
 
 describe("returnRequestSchema", () => {
@@ -186,6 +202,8 @@ describe("renewLoanRequestSchema, loansListQuerySchema, and reservation schemas"
       studentSchoolNumber: "1042",
       studentGrade: "10",
       studentSection: "A",
+      teacherUserId: null,
+      teacherFullName: null,
       checkedOutBy: SAMPLE_UUID_1,
       returnedTo: null,
       academicYear: "2026-2027",

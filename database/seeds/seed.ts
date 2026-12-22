@@ -60,6 +60,12 @@ const SYNTHETIC_ACCOUNTS: ReadonlyArray<{
     role: "librarian",
   },
   {
+    username: "synthetic.teacher",
+    email: null,
+    fullName: "Sentetik Öğretmen (Demo)",
+    role: "teacher",
+  },
+  {
     username: "synthetic.student.assistant",
     email: null,
     fullName: "Sentetik Nöbetçi Öğrenci (Demo)",
