@@ -20,6 +20,7 @@ import {
   schoolPolicySchema,
   updateSchoolPolicySchema,
 } from "./reports-schemas";
+import { schoolSettingsSchema } from "./schemas";
 
 describe("reports-schemas", () => {
   it("defaults overview query period to 90d and accepts valid periods", () => {
@@ -96,6 +97,25 @@ describe("reports-schemas", () => {
         monthlyTrend: validPayload.monthlyTrend.slice(0, 5),
       }).success,
     ).toBe(false);
+  });
+
+  it("accepts 1 to 100 loans for a teacher, as the stored school settings do", () => {
+    expect(DEFAULT_SCHOOL_POLICY.maxTeacherLoans).toBe(5);
+    for (const [maxTeacherLoans, accepted] of [
+      [0, false],
+      [1, true],
+      [100, true],
+      [101, false],
+      [2.5, false],
+    ] as const) {
+      expect(
+        updateSchoolPolicySchema.safeParse({ maxTeacherLoans }).success,
+        String(maxTeacherLoans),
+      ).toBe(accepted);
+      expect(schoolSettingsSchema.safeParse({ maxTeacherLoans }).success).toBe(
+        accepted,
+      );
+    }
   });
 
   it("enforces strict bounds on schoolPolicySchema and updateSchoolPolicySchema", () => {

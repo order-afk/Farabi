@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import {
+  MAX_TEACHER_LOANS_LIMIT,
   AUDIT_ACTION_LABELS_TR,
   SCHOOL_LOGO_MAX_BYTES,
   USER_ROLE_LABELS_TR,
@@ -104,6 +105,7 @@ export default function OpsSettingsPage({
   const logoFileInputRef = useRef<HTMLInputElement>(null);
   const [policy, setPolicy] = useState<SchoolPolicy>({
     maxActiveLoans: 3,
+    maxTeacherLoans: 5,
     loanPeriodDays: 14,
     maxRenewals: 1,
     reservationHoldHours: 48,
@@ -163,6 +165,7 @@ export default function OpsSettingsPage({
     try {
       const updated = await updateSchoolPolicy({
         maxActiveLoans: Number(policy.maxActiveLoans),
+        maxTeacherLoans: Number(policy.maxTeacherLoans),
         loanPeriodDays: Number(policy.loanPeriodDays),
         maxRenewals: Number(policy.maxRenewals),
         reservationHoldHours: Number(policy.reservationHoldHours),
@@ -455,7 +458,7 @@ export default function OpsSettingsPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1 text-xs">
                 <span className="font-semibold">
-                  Maksimum Aktif Ödünç (1–10)
+                  Öğrenci Ödünç Limiti (1–10)
                 </span>
                 <input
                   type="number"
@@ -470,6 +473,34 @@ export default function OpsSettingsPage({
                     setPolicy((prev) => ({
                       ...prev,
                       maxActiveLoans: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
+                  style={{
+                    backgroundColor: "var(--farabi-bg)",
+                    borderColor: "var(--farabi-border-strong)",
+                    color: "var(--farabi-text)",
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold">
+                  Öğretmen Ödünç Limiti (1–{MAX_TEACHER_LOANS_LIMIT})
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={MAX_TEACHER_LOANS_LIMIT}
+                  step={1}
+                  required
+                  data-testid="policy-max-teacher-loans"
+                  disabled={!isSchoolAdmin || loading || savingPolicy}
+                  value={policy.maxTeacherLoans}
+                  onChange={(e) =>
+                    setPolicy((prev) => ({
+                      ...prev,
+                      maxTeacherLoans: Number(e.target.value),
                     }))
                   }
                   className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
@@ -580,7 +611,7 @@ export default function OpsSettingsPage({
                   }
                 />
                 <span>
-                  Gecikmiş kitabı bulunan öğrenciye yeni ödünç vermeyi engelle
+                  Gecikmiş kitabı bulunan öğrenciye veya öğretmene yeni ödünç vermeyi engelle
                 </span>
               </label>
 

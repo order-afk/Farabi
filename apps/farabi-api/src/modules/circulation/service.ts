@@ -1,4 +1,5 @@
 import {
+  MAX_TEACHER_LOANS_LIMIT,
   MEB_DEFAULT_SETTINGS,
   type CancelReservationResponse,
   type CheckoutRequestParsed,
@@ -126,7 +127,17 @@ async function getDbNow(executor: DbExecutor): Promise<Date> {
   return rawNow instanceof Date ? rawNow : new Date(rawNow ?? Date.now());
 }
 
-async function resolveSchoolPolicy(
+/** The teachers' limit in `schools.settings_json`, for lending and for the settings page alike. */
+export function resolveMaxTeacherLoans(
+  settings: Readonly<Record<string, unknown>>,
+): number {
+  const stored = settings.maxTeacherLoans;
+  return typeof stored === "number" && stored >= 1
+    ? Math.min(MAX_TEACHER_LOANS_LIMIT, Math.floor(stored))
+    : MEB_DEFAULT_SETTINGS.maxTeacherLoans;
+}
+
+export async function resolveSchoolPolicy(
   executor: DbExecutor,
   schoolId: string,
 ): Promise<CirculationPolicy> {
@@ -144,11 +155,6 @@ async function resolveSchoolPolicy(
       : typeof raw.maxStudentLoans === "number" && raw.maxStudentLoans >= 1
         ? Math.floor(raw.maxStudentLoans)
         : MEB_DEFAULT_SETTINGS.maxStudentLoans;
-
-  const maxTeacherLoans =
-    typeof raw.maxTeacherLoans === "number" && raw.maxTeacherLoans >= 1
-      ? Math.floor(raw.maxTeacherLoans)
-      : MEB_DEFAULT_SETTINGS.maxTeacherLoans;
 
   const loanPeriodDays =
     typeof raw.loanPeriodDays === "number" && raw.loanPeriodDays >= 1
@@ -175,7 +181,7 @@ async function resolveSchoolPolicy(
 
   return {
     maxActiveLoans,
-    maxTeacherLoans,
+    maxTeacherLoans: resolveMaxTeacherLoans(raw),
     loanPeriodDays,
     maxRenewals,
     reservationHoldHours,

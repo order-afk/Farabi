@@ -7,7 +7,7 @@
  */
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { strongPasswordSchema } from "@farabi/shared";
+import { newUsernameSchema, strongPasswordSchema } from "@farabi/shared";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -43,15 +43,6 @@ const schoolCodeSchema = z
   .regex(
     /^[A-Z0-9][A-Z0-9-]{1,63}$/,
     "Okul kodu 2-64 karakter olmalı; yalnızca İngilizce harf, rakam ve tire içerebilir.",
-  );
-
-const usernameSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(
-    /^[a-z0-9][a-z0-9._-]{2,63}$/,
-    "Kullanıcı adı 3-64 karakter olmalı; yalnızca İngilizce harf, rakam, nokta, tire ve alt çizgi içerebilir.",
   );
 
 interface BootstrapInput {
@@ -199,7 +190,7 @@ async function promptForInput(): Promise<BootstrapInput> {
     const schoolName = await prompter.ask("Okul adı", requiredText("Okul adı", 200));
     const city = await prompter.ask("İl", requiredText("İl", 100));
     const district = await prompter.ask("İlçe", requiredText("İlçe", 100));
-    const username = await prompter.ask("Yönetici kullanıcı adı", usernameSchema);
+    const username = await prompter.ask("Yönetici kullanıcı adı", newUsernameSchema);
     const fullName = await prompter.ask(
       "Yönetici adı soyadı",
       requiredText("Ad soyad", 200),

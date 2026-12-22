@@ -34,6 +34,7 @@ import {
   validateAndCanonicalizeRasterDataUrl,
   type AllowedRasterMime,
 } from "../../lib/image-data-url";
+import { resolveMaxTeacherLoans } from "../circulation/service";
 import { writeAuditLog } from "../inventory-helpers";
 
 function formatIsoDate(date: Date): string {
@@ -89,6 +90,7 @@ export function resolveMergedSchoolPolicy(
 
   return {
     maxActiveLoans,
+    maxTeacherLoans: resolveMaxTeacherLoans(raw),
     loanPeriodDays,
     maxRenewals,
     reservationHoldHours,
@@ -100,6 +102,7 @@ export function resolveMergedSchoolPolicy(
 
 const POLICY_FIELD_LABELS_TR: Readonly<Record<string, string>> = {
   maxActiveLoans: "maksimum ödünç",
+  maxTeacherLoans: "öğretmen ödünç limiti",
   loanPeriodDays: "ödünç süresi",
   maxRenewals: "süre uzatma",
   reservationHoldHours: "rezervasyon bekletme",
@@ -326,6 +329,7 @@ export async function updateSchoolPolicy(
     const nextSettingsJson = {
       ...existingSettings,
       maxActiveLoans: nextPolicy.maxActiveLoans,
+      maxTeacherLoans: nextPolicy.maxTeacherLoans,
       loanPeriodDays: nextPolicy.loanPeriodDays,
       maxRenewals: nextPolicy.maxRenewals,
       reservationHoldHours: nextPolicy.reservationHoldHours,

@@ -147,7 +147,7 @@ export function TeacherPickerDialog({
             ? ""
             : "Öğretmenler yükleniyor..."
           : teachers.length === 0
-            ? "Öğretmen bulunamadı."
+            ? "Öğretmen bulunamadı. Hesaplar “Öğretmenler” sayfasından açılır."
             : total > teachers.length
               ? `${total} öğretmenden ilk ${teachers.length} tanesi listelendi. Aradığınızı görmüyorsanız adıyla arayın.`
               : `${total} öğretmen listelendi.`}

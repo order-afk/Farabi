@@ -7,6 +7,7 @@ import {
   type ReservationStatus,
 } from "./constants";
 import { paginatedMetaSchema } from "./inventory-schemas";
+import { containsPersonalNumber } from "./personal-number";
 import { paginationQuerySchema } from "./schemas";
 import { copyShelfLocationRefSchema } from "./shelf-kiosk-schemas";
 
@@ -224,13 +225,6 @@ export const renewLoanRequestSchema = z
 
 export type RenewLoanRequestInput = z.input<typeof renewLoanRequestSchema>;
 export type RenewLoanRequestParsed = z.infer<typeof renewLoanRequestSchema>;
-
-/** Eleven digits in a row, spaced or not: a national ID or a phone number. An ISBN has thirteen. */
-function containsPersonalNumber(text: string): boolean {
-  return (text.match(/\d(?:[ -]?\d)*/g) ?? []).some(
-    (run) => run.replace(/\D/g, "").length === 11,
-  );
-}
 
 export const closeLoanAsLostRequestSchema = z
   .object({

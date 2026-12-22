@@ -70,6 +70,22 @@ export function maskCardToken(token: string): string {
 // Query & Mutation Schemas
 // ============================================================================
 
+/** Active and inactive records alike, unless the list is asked for one kind. */
+export const activeFilterSchema = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null || val === "") {
+      return "all";
+    }
+    if (typeof val === "string") {
+      return val.trim().toLowerCase();
+    }
+    return val;
+  },
+  z.enum(["true", "false", "all"], {
+    error: "Aktiflik filtresi 'true', 'false' veya 'all' olmalıdır.",
+  }),
+);
+
 export const studentsListQuerySchema = paginationQuerySchema.extend({
   q: z.preprocess(
     preprocessOptionalTrimmedString,
@@ -92,20 +108,7 @@ export const studentsListQuerySchema = paginationQuerySchema.extend({
       .max(16, "Şube filtresi en fazla 16 karakter olabilir.")
       .optional(),
   ),
-  isActive: z.preprocess(
-    (val) => {
-      if (val === undefined || val === null || val === "") {
-        return "all";
-      }
-      if (typeof val === "string") {
-        return val.trim().toLowerCase();
-      }
-      return val;
-    },
-    z.enum(["true", "false", "all"], {
-      error: "Aktiflik filtresi 'true', 'false' veya 'all' olmalıdır.",
-    }),
-  ),
+  isActive: activeFilterSchema,
 });
 
 export type StudentsListQuery = z.infer<typeof studentsListQuerySchema>;

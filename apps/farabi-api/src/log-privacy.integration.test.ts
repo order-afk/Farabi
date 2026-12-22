@@ -26,6 +26,7 @@ describe("Log privacy (PostgreSQL 16)", () => {
   let pool: pg.Pool;
   let schoolId: string;
   let userId: string;
+  let teacherId: string | undefined;
   let token: string;
   let logLines: string[] = [];
 
@@ -171,7 +172,9 @@ describe("Log privacy (PostgreSQL 16)", () => {
       await db.delete(students).where(eq(students.schoolId, schoolId));
       await db.delete(refreshTokens).where(eq(refreshTokens.schoolId, schoolId));
       await db.delete(memberships).where(eq(memberships.schoolId, schoolId));
-      await db.delete(users).where(eq(users.id, userId));
+      for (const id of [userId, teacherId]) {
+        if (id) await db.delete(users).where(eq(users.id, id));
+      }
       await db.delete(schools).where(eq(schools.id, schoolId));
     } finally {
       await pool.end();
@@ -268,6 +271,49 @@ describe("Log privacy (PostgreSQL 16)", () => {
     expect(logText()).toContain("/lost");
     expect(logText()).not.toContain("12345678901");
     expectNoPersonalData();
+  });
+
+  it("logs neither the name, the username nor the temporary password of a new teacher", async () => {
+    const payload = {
+      fullName: `${student.firstName} ${student.lastName}`,
+      username: `gizli.ogretmen.${suffix}`,
+    };
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/v1/teachers",
+      headers: authorized(),
+      payload,
+    });
+    expect(created.statusCode).toBe(201);
+    const { teacher, temporaryPassword } = created.json<{
+      teacher: { userId: string };
+      temporaryPassword: string;
+    }>();
+    teacherId = teacher.userId;
+    for (const [method, url, body, status] of [
+      ["POST", "/api/v1/teachers", payload, 409],
+      ["POST", "/api/v1/teachers", { ...payload, username: "12345678901" }, 400],
+      ["GET", `/api/v1/teachers?q=${payload.username}`, undefined, 200],
+      ["PATCH", `/api/v1/teachers/${teacherId}`, { isActive: false }, 200],
+    ] as const) {
+      const res = await app.inject({ method, url, headers: authorized(), payload: body });
+      expect(res.statusCode).toBe(status);
+    }
+
+    expect(logText()).toContain('"url":"/api/v1/teachers"');
+    for (const secret of [payload.username, temporaryPassword, "12345678901"]) {
+      expect(logText()).not.toContain(secret);
+    }
+    expectNoPersonalData();
+
+    const audit = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.entityId, teacherId));
+    expect(audit).toHaveLength(2);
+    for (const secret of [student.firstName, payload.username, temporaryPassword]) {
+      expect(JSON.stringify(audit)).not.toContain(secret);
+    }
   });
 
   it("no longer accepts card tokens in the lookup URL", async () => {

@@ -2,6 +2,18 @@ import { z } from "zod";
 import { MEB_DEFAULT_SETTINGS } from "./constants";
 import { isbn10ToIsbn13, isValidAssetCode, isValidEan13 } from "./barcode";
 
+export const MAX_TEACHER_LOANS_LIMIT = 100;
+
+/** How many books a teacher may have at once. */
+export const maxTeacherLoansSchema = z
+  .number({ error: "Öğretmen ödünç limiti sayı olmalıdır." })
+  .int("Öğretmen ödünç limiti tam sayı olmalıdır.")
+  .min(1, "Öğretmen ödünç limiti en az 1 olmalıdır.")
+  .max(
+    MAX_TEACHER_LOANS_LIMIT,
+    `Öğretmen ödünç limiti en fazla ${MAX_TEACHER_LOANS_LIMIT} olabilir.`,
+  );
+
 export const schoolSettingsSchema = z.object({
   loanDays: z
     .number()
@@ -15,12 +27,9 @@ export const schoolSettingsSchema = z.object({
     .min(1, "Öğrenci ödünç limiti en az 1 olmalıdır.")
     .max(50, "Öğrenci ödünç limiti en fazla 50 olabilir.")
     .default(MEB_DEFAULT_SETTINGS.maxStudentLoans),
-  maxTeacherLoans: z
-    .number()
-    .int("Öğretmen ödünç limiti tam sayı olmalıdır.")
-    .min(1, "Öğretmen ödünç limiti en az 1 olmalıdır.")
-    .max(100, "Öğretmen ödünç limiti en fazla 100 olabilir.")
-    .default(MEB_DEFAULT_SETTINGS.maxTeacherLoans),
+  maxTeacherLoans: maxTeacherLoansSchema.default(
+    MEB_DEFAULT_SETTINGS.maxTeacherLoans,
+  ),
   maxRenewals: z
     .number()
     .int("Uzatma hakkı tam sayı olmalıdır.")
