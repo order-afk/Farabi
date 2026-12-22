@@ -20,6 +20,7 @@ import {
   formatErrorEnvelope,
   zodErrorToAppError,
 } from "./errors";
+import { LOG_SERIALIZERS } from "./logging";
 import { registerAuthRoutes } from "./modules/auth/routes";
 import { registerBarcodeRoutes } from "./modules/barcode/routes";
 import { registerCatalogRoutes } from "./modules/catalog/routes";
@@ -42,6 +43,17 @@ export interface BuildAppOptions {
   db?: FarabiDatabase;
   pool?: pg.Pool;
   logger?: boolean;
+  /** Receives log lines instead of stdout. */
+  logStream?: { write(line: string): void };
+}
+
+/**
+ * Trusts only the peer connected to the API (the bundled nginx), so `req.ip` is the address
+ * nginx saw and never an X-Forwarded-For entry supplied by the client.
+ * Fastify treats a numeric `trustProxy` as "trust nobody", hence the function.
+ */
+function trustFirstHopOnly(_address: string, hop: number): boolean {
+  return hop === 0;
 }
 
 export async function buildApp(
@@ -64,14 +76,16 @@ export async function buildApp(
   const enableLogger = opts.logger ?? config.nodeEnv !== "test";
 
   const app = Fastify({
-    trustProxy: config.trustProxy,
+    trustProxy: config.trustProxy ? trustFirstHopOnly : false,
     logger: enableLogger
       ? {
           level: config.nodeEnv === "development" ? "debug" : "info",
+          serializers: LOG_SERIALIZERS,
           redact: {
             paths: [...LOGGER_REDACT_PATHS],
             censor: "[REDACTED]",
           },
+          ...(opts.logStream ? { stream: opts.logStream } : {}),
         }
       : false,
   });

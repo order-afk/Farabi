@@ -639,7 +639,7 @@ export type MaterialDetailDto = z.infer<typeof materialDetailDtoSchema>;
 // Unified Barcode Lookup
 // ============================================================================
 
-export const barcodeLookupQuerySchema = z.object({
+export const barcodeLookupRequestSchema = z.object({
   code: z
     .string({ error: "Barkod kodu zorunludur." })
     .trim()
@@ -647,7 +647,7 @@ export const barcodeLookupQuerySchema = z.object({
     .max(256, "Barkod kodu en fazla 256 karakter olabilir."),
 });
 
-export type BarcodeLookupQuery = z.infer<typeof barcodeLookupQuerySchema>;
+export type BarcodeLookupRequest = z.infer<typeof barcodeLookupRequestSchema>;
 
 export const studentCardDeskSummarySchema = z.object({
   id: z.string().uuid(),

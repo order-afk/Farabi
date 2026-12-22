@@ -255,11 +255,14 @@ export async function deleteCopy(id: string): Promise<void> {
 // ============================================================================
 
 export function lookupBarcode(code: string): Promise<BarcodeLookupResponse> {
-  const qs = toQueryString({ code });
   return requestJson(
-    `/api/v1/barcode/lookup${qs}`,
+    "/api/v1/barcode/lookup",
     barcodeLookupResponseSchema,
     "Barkod sorgulama başarısız oldu.",
+    {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    },
   );
 }
 

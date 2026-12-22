@@ -1,7 +1,14 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 512m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-farabi}
@@ -20,6 +27,9 @@ services:
       - maintenance_work_mem=32MB
       - -c
       - max_connections=40
+      # KVKK: the default verbosity logs row values (e.g. school numbers) with constraint errors.
+      - -c
+      - log_error_verbosity=terse
     volumes:
       - farabi_pgdata:/var/lib/postgresql/data
     networks:
@@ -36,6 +46,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.api
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 512m
     depends_on:
       postgres:
@@ -74,6 +85,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.web
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 128m
     depends_on:
       farabi-api:

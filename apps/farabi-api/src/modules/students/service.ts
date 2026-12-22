@@ -25,6 +25,7 @@ import {
   type StudentProfileResponse,
   type StudentsListQuery,
   type UpdateStudentInput,
+  type UserRole,
 } from "@farabi/shared";
 import {
   catalogRecords,
@@ -41,6 +42,7 @@ import {
 } from "../../db/index";
 import { AppError } from "../../errors";
 import { generateTemporaryPassword, hashPassword } from "../auth/crypto";
+import { cancelStudentReservationsInTx } from "../circulation/service";
 import {
   escapeIlikePattern,
   isPgUniqueViolation,
@@ -451,6 +453,77 @@ export async function getStudentProfile(
   };
 }
 
+/** Roles whose login follows the student record; staff accounts are never switched from here. */
+const STUDENT_LOGIN_ROLES: readonly UserRole[] = ["student", "student_assistant"];
+
+/**
+ * Opens or closes the login linked to a student at this school. The global user account is
+ * switched off only when the person has no active membership at another school.
+ */
+async function setStudentLoginActive(
+  tx: DbOrTx,
+  params: { schoolId: string; userId: string; isActive: boolean; now: Date },
+): Promise<void> {
+  const membershipAtSchool = and(
+    eq(memberships.schoolId, params.schoolId),
+    eq(memberships.userId, params.userId),
+  );
+  const [membership] = await tx
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(membershipAtSchool)
+    .for("update")
+    .limit(1);
+
+  if (membership && !STUDENT_LOGIN_ROLES.includes(membership.role)) {
+    if (params.isActive) {
+      return;
+    }
+    throw new AppError(
+      409,
+      "STUDENT_LINKED_TO_STAFF",
+      "Bu öğrenci kaydı bir personel hesabına bağlı olduğu için pasife alınamaz. Önce hesabın rolünü düzeltin.",
+    );
+  }
+
+  await tx
+    .update(memberships)
+    .set({ isActive: params.isActive })
+    .where(membershipAtSchool);
+
+  if (!params.isActive) {
+    await tx
+      .update(refreshTokens)
+      .set({ revokedAt: params.now })
+      .where(
+        and(
+          eq(refreshTokens.schoolId, params.schoolId),
+          eq(refreshTokens.userId, params.userId),
+          isNull(refreshTokens.revokedAt),
+        ),
+      );
+
+    const [otherMembership] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, params.userId),
+          eq(memberships.isActive, true),
+        ),
+      )
+      .limit(1);
+    if (otherMembership) {
+      return;
+    }
+  }
+
+  await tx
+    .update(users)
+    .set({ isActive: params.isActive, updatedAt: params.now })
+    .where(eq(users.id, params.userId));
+}
+
 export async function updateStudent(
   db: FarabiDatabase,
   auth: AuthContext,
@@ -462,6 +535,7 @@ export async function updateStudent(
       const [existing] = await tx
         .select({
           id: students.id,
+          userId: students.userId,
           schoolNumber: students.schoolNumber,
           firstName: students.firstName,
           lastName: students.lastName,
@@ -570,13 +644,25 @@ export async function updateStudent(
         );
       }
 
+      const isReactivated = input.isActive === true && !existing.isActive;
+      if (existing.userId && (input.isActive === false || isReactivated)) {
+        await setStudentLoginActive(tx, {
+          schoolId: auth.schoolId,
+          userId: existing.userId,
+          isActive: updated.isActive,
+          now: updateValues.updatedAt,
+        });
+      }
+
       let revokedCardsCount = 0;
+      let cancelledReservationsCount = 0;
       if (input.isActive === false) {
         const revokedRows = await tx
           .update(libraryCards)
           .set({
             status: "revoked",
             revokedAt: updateValues.updatedAt,
+            revokedBy: auth.userId,
           })
           .where(
             and(
@@ -587,6 +673,12 @@ export async function updateStudent(
           )
           .returning({ id: libraryCards.id });
         revokedCardsCount = revokedRows.length;
+
+        cancelledReservationsCount = await cancelStudentReservationsInTx(tx, {
+          schoolId: auth.schoolId,
+          actorUserId: auth.userId,
+          studentId: updated.id,
+        });
       }
 
       await writeAuditLog(tx, {
@@ -598,7 +690,9 @@ export async function updateStudent(
         metadataJson: {
           studentId: updated.id,
           changedFields,
-          ...(input.isActive === false ? { revokedCardsCount } : {}),
+          ...(input.isActive === false
+            ? { revokedCardsCount, cancelledReservationsCount }
+            : {}),
         },
       });
 

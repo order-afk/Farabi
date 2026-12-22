@@ -21,7 +21,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
-import { writeAuditLog } from "../inventory-helpers";
+import { isPgConcurrencyConflict, writeAuditLog } from "../inventory-helpers";
 import { formatIsoDate } from "../labels/pdf-helpers";
 import { sanitizeExcelFormulaCell } from "../meb-transfer/service";
 import { generateStudentCardToken, type AuthContext } from "./service";
@@ -418,140 +418,151 @@ export async function commitStudentImport(
 ): Promise<StudentImportCommitResponse> {
   const { schoolId, userId } = auth;
 
-  return db.transaction(async (tx) => {
-    const schoolNumbers = [...new Set(input.rows.map((r) => r.schoolNumber))];
+  try {
+    return await db.transaction(async (tx) => {
+      const schoolNumbers = [...new Set(input.rows.map((r) => r.schoolNumber))];
 
-    const existingRows = await tx
-      .select({
-        id: students.id,
-        schoolNumber: students.schoolNumber,
-        firstName: students.firstName,
-        lastName: students.lastName,
-        grade: students.grade,
-        section: students.section,
-        isActive: students.isActive,
-      })
-      .from(students)
-      .where(
-        and(
-          eq(students.schoolId, schoolId),
-          inArray(students.schoolNumber, schoolNumbers),
-        ),
-      );
+      const existingRows = await tx
+        .select({
+          id: students.id,
+          schoolNumber: students.schoolNumber,
+          firstName: students.firstName,
+          lastName: students.lastName,
+          grade: students.grade,
+          section: students.section,
+          isActive: students.isActive,
+        })
+        .from(students)
+        .where(
+          and(
+            eq(students.schoolId, schoolId),
+            inArray(students.schoolNumber, schoolNumbers),
+          ),
+        );
 
-    const existingMap = new Map(existingRows.map((r) => [r.schoolNumber, r]));
-    const processedNumbers = new Set<string>();
-    const now = new Date();
+      const existingMap = new Map(existingRows.map((r) => [r.schoolNumber, r]));
+      const processedNumbers = new Set<string>();
+      const now = new Date();
 
-    let createdCount = 0;
-    let updatedCount = 0;
-    let unchangedCount = 0;
-    let skippedCount = 0;
-    let cardsIssuedCount = 0;
+      let createdCount = 0;
+      let updatedCount = 0;
+      let unchangedCount = 0;
+      let skippedCount = 0;
+      let cardsIssuedCount = 0;
 
-    for (const row of input.rows) {
-      if (processedNumbers.has(row.schoolNumber)) {
-        skippedCount += 1;
-        continue;
-      }
+      for (const row of input.rows) {
+        if (processedNumbers.has(row.schoolNumber)) {
+          skippedCount += 1;
+          continue;
+        }
 
-      const gradeParts = parseGradeSection(row.gradeSection);
-      if (!gradeParts) {
-        skippedCount += 1;
-        continue;
-      }
+        const gradeParts = parseGradeSection(row.gradeSection);
+        if (!gradeParts) {
+          skippedCount += 1;
+          continue;
+        }
 
-      processedNumbers.add(row.schoolNumber);
-      const existing = existingMap.get(row.schoolNumber);
+        processedNumbers.add(row.schoolNumber);
+        const existing = existingMap.get(row.schoolNumber);
 
-      if (!existing) {
-        const [inserted] = await tx
-          .insert(students)
-          .values({
-            schoolId,
-            schoolNumber: row.schoolNumber,
+        if (!existing) {
+          const [inserted] = await tx
+            .insert(students)
+            .values({
+              schoolId,
+              schoolNumber: row.schoolNumber,
+              firstName: row.firstName,
+              lastName: row.lastName,
+              grade: gradeParts.grade,
+              section: gradeParts.section,
+              isActive: true,
+            })
+            .returning({ id: students.id });
+
+          if (!inserted) {
+            throw new AppError(
+              500,
+              "STUDENT_CREATE_FAILED",
+              "Öğrenci kaydı oluşturulamadı.",
+            );
+          }
+
+          createdCount += 1;
+
+          if (input.issueCardsForNew) {
+            const rawCardToken = generateStudentCardToken();
+            await tx.insert(libraryCards).values({
+              schoolId,
+              studentId: inserted.id,
+              cardToken: rawCardToken,
+              status: "active",
+              issuedAt: now,
+            });
+            cardsIssuedCount += 1;
+          }
+          continue;
+        }
+
+        const hasChanged =
+          existing.firstName !== row.firstName ||
+          existing.lastName !== row.lastName ||
+          existing.grade !== gradeParts.grade ||
+          existing.section !== gradeParts.section;
+
+        if (!hasChanged) {
+          unchangedCount += 1;
+          continue;
+        }
+
+        // Safe grade promotion: update identity/class fields only.
+        // Never touch isActive, active loans, or existing active library cards.
+        await tx
+          .update(students)
+          .set({
             firstName: row.firstName,
             lastName: row.lastName,
             grade: gradeParts.grade,
             section: gradeParts.section,
-            isActive: true,
+            updatedAt: now,
           })
-          .returning({ id: students.id });
+          .where(and(eq(students.id, existing.id), eq(students.schoolId, schoolId)));
 
-        if (!inserted) {
-          throw new AppError(
-            500,
-            "STUDENT_CREATE_FAILED",
-            "Öğrenci kaydı oluşturulamadı.",
-          );
-        }
-
-        createdCount += 1;
-
-        if (input.issueCardsForNew) {
-          const rawCardToken = generateStudentCardToken();
-          await tx.insert(libraryCards).values({
-            schoolId,
-            studentId: inserted.id,
-            cardToken: rawCardToken,
-            status: "active",
-            issuedAt: now,
-          });
-          cardsIssuedCount += 1;
-        }
-        continue;
+        updatedCount += 1;
       }
 
-      const hasChanged =
-        existing.firstName !== row.firstName ||
-        existing.lastName !== row.lastName ||
-        existing.grade !== gradeParts.grade ||
-        existing.section !== gradeParts.section;
+      // KVKK: log aggregate counts only — zero student names, school numbers, or card tokens.
+      await writeAuditLog(tx, {
+        schoolId,
+        actorUserId: userId,
+        action: "STUDENT_BULK_IMPORT",
+        entityType: "school",
+        entityId: schoolId,
+        metadataJson: {
+          createdCount,
+          updatedCount,
+          unchangedCount,
+          cardsIssuedCount,
+          skippedCount,
+          issueCardsForNew: input.issueCardsForNew,
+        },
+      });
 
-      if (!hasChanged) {
-        unchangedCount += 1;
-        continue;
-      }
-
-      // Safe grade promotion: update identity/class fields only.
-      // Never touch isActive, active loans, or existing active library cards.
-      await tx
-        .update(students)
-        .set({
-          firstName: row.firstName,
-          lastName: row.lastName,
-          grade: gradeParts.grade,
-          section: gradeParts.section,
-          updatedAt: now,
-        })
-        .where(and(eq(students.id, existing.id), eq(students.schoolId, schoolId)));
-
-      updatedCount += 1;
-    }
-
-    // KVKK: log aggregate counts only — zero student names, school numbers, or card tokens.
-    await writeAuditLog(tx, {
-      schoolId,
-      actorUserId: userId,
-      action: "STUDENT_BULK_IMPORT",
-      entityType: "school",
-      entityId: schoolId,
-      metadataJson: {
+      return {
         createdCount,
         updatedCount,
         unchangedCount,
-        cardsIssuedCount,
         skippedCount,
-        issueCardsForNew: input.issueCardsForNew,
-      },
+        cardsIssuedCount,
+      };
     });
-
-    return {
-      createdCount,
-      updatedCount,
-      unchangedCount,
-      skippedCount,
-      cardsIssuedCount,
-    };
-  });
+  } catch (err) {
+    if (isPgConcurrencyConflict(err)) {
+      throw new AppError(
+        409,
+        "STUDENT_IMPORT_CONFLICT",
+        "Bu öğrenciler aynı anda başka bir işlemle kaydedildi; hiçbir satır aktarılmadı. Lütfen dosyayı yeniden önizleyip tekrar deneyin.",
+      );
+    }
+    throw err;
+  }
 }
