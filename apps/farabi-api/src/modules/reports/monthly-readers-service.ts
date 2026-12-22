@@ -1,5 +1,5 @@
 import fontkit from "@pdf-lib/fontkit";
-import { and, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { PDFDocument, rgb } from "pdf-lib";
 import {
   formatGradeSection,
@@ -17,7 +17,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
-import { writeAuditLog } from "../inventory-helpers";
+import { loanWasReturned, writeAuditLog } from "../inventory-helpers";
 import {
   A4_HEIGHT_PT,
   A4_WIDTH_PT,
@@ -89,7 +89,7 @@ export async function getMonthlyReadersReport(
       .where(
         and(
           eq(loans.schoolId, schoolId),
-          isNotNull(loans.returnedAt),
+          loanWasReturned,
           gte(loans.returnedAt, monthStart),
           lt(loans.returnedAt, nextMonthStart),
         ),
@@ -115,7 +115,7 @@ export async function getMonthlyReadersReport(
       .where(
         and(
           eq(loans.schoolId, schoolId),
-          isNotNull(loans.returnedAt),
+          loanWasReturned,
           gte(loans.returnedAt, monthStart),
           lt(loans.returnedAt, nextMonthStart),
         ),
@@ -152,7 +152,7 @@ export async function getMonthlyReadersReport(
       .where(
         and(
           eq(loans.schoolId, schoolId),
-          isNotNull(loans.returnedAt),
+          loanWasReturned,
           gte(loans.returnedAt, monthStart),
           lt(loans.returnedAt, nextMonthStart),
         ),

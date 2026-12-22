@@ -22,6 +22,7 @@ import {
   schools,
   type FarabiDatabase,
 } from "../../db/index";
+import { transactionWithDeadlockRetry } from "../../db/transaction";
 import { AppError } from "../../errors";
 import {
   lockSchoolMaterialsInTx,
@@ -339,7 +340,7 @@ export async function commitMebImport(
 ): Promise<MebImportCommitResponse> {
   const { schoolId, userId } = auth;
 
-  return db.transaction(async (tx) => {
+  return transactionWithDeadlockRetry(db, async (tx) => {
     const [unit] = await tx
       .select({ id: libraryUnits.id, isActive: libraryUnits.isActive })
       .from(libraryUnits)

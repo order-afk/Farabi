@@ -4,7 +4,6 @@ import {
   eq,
   gte,
   inArray,
-  isNotNull,
   isNull,
   lt,
   sql,
@@ -37,7 +36,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
-import { coverFields } from "../inventory-helpers";
+import { coverFields, loanWasReturned } from "../inventory-helpers";
 
 export interface ReadingActor {
   readonly schoolId: string;
@@ -451,7 +450,7 @@ export async function getReadingDashboard(
         and(
           eq(loans.schoolId, actor.schoolId),
           eq(loans.studentId, studentRecord.id),
-          isNotNull(loans.returnedAt),
+          loanWasReturned,
           gte(loans.returnedAt, thirtyDaysAgo),
         ),
       )
@@ -522,7 +521,7 @@ export async function getReadingDashboard(
     .where(
       and(
         eq(loans.schoolId, actor.schoolId),
-        isNotNull(loans.returnedAt),
+        loanWasReturned,
         gte(loans.returnedAt, monthStart),
         lt(loans.returnedAt, nextMonthStart),
       ),

@@ -53,6 +53,7 @@ function toLoanWithoutPeople(loan: LoanDetailDto): DeskLoanDto {
     loanedAt: loan.loanedAt,
     dueAt: loan.dueAt,
     returnedAt: loan.returnedAt,
+    lostAt: loan.lostAt,
     renewalCount: loan.renewalCount,
     status: loan.status,
     isOverdue: loan.isOverdue,

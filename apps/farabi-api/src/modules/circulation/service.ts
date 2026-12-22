@@ -3,6 +3,8 @@ import {
   type CancelReservationResponse,
   type CheckoutRequestParsed,
   type CheckoutResponse,
+  type CloseLoanAsLostRequestParsed,
+  type CloseLoanAsLostResponse,
   type ComputedLoanStatus,
   type CreateReservationParsed,
   type CreateReservationResponse,
@@ -47,9 +49,11 @@ import {
   students,
   type FarabiDatabase,
 } from "../../db/index";
+import { transactionWithDeadlockRetry } from "../../db/transaction";
 import { AppError } from "../../errors";
 import {
   escapeIlikePattern,
+  loanWasReturned,
   searchMatches,
   studentMatches,
 } from "../inventory-helpers";
@@ -170,6 +174,7 @@ async function resolveSchoolPolicy(
 function computeLoanStatusAndOverdue(
   dueAt: Date,
   returnedAt: Date | null,
+  lostAt: Date | null,
   now: Date,
 ): {
   status: ComputedLoanStatus;
@@ -177,7 +182,8 @@ function computeLoanStatusAndOverdue(
   overdueDays: number;
 } {
   if (returnedAt !== null) {
-    return { status: "returned", isOverdue: false, overdueDays: 0 };
+    const status = lostAt !== null ? "lost" : "returned";
+    return { status, isOverdue: false, overdueDays: 0 };
   }
   const diffMs = now.getTime() - dueAt.getTime();
   if (diffMs > 0) {
@@ -217,6 +223,7 @@ async function fetchLoanDetailById(
       loanedAt: loans.loanedAt,
       dueAt: loans.dueAt,
       returnedAt: loans.returnedAt,
+      lostAt: loans.lostAt,
       renewalCount: loans.renewalCount,
     })
     .from(loans)
@@ -250,7 +257,12 @@ async function fetchLoanDetailById(
     throw new AppError(404, "LOAN_NOT_FOUND", "Ödünç kaydı bulunamadı.");
   }
 
-  const computed = computeLoanStatusAndOverdue(row.dueAt, row.returnedAt, now);
+  const computed = computeLoanStatusAndOverdue(
+    row.dueAt,
+    row.returnedAt,
+    row.lostAt,
+    now,
+  );
   const studentFullName =
     row.studentFirstName !== null && row.studentLastName !== null
       ? `${row.studentFirstName} ${row.studentLastName}`
@@ -275,6 +287,7 @@ async function fetchLoanDetailById(
     loanedAt: row.loanedAt.toISOString(),
     dueAt: row.dueAt.toISOString(),
     returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
+    lostAt: row.lostAt ? row.lostAt.toISOString() : null,
     renewalCount: row.renewalCount,
     status: computed.status,
     isOverdue: computed.isOverdue,
@@ -784,7 +797,7 @@ export async function expireStaleReadyReservations(
     assetNumber?: string;
   },
 ): Promise<number> {
-  return db.transaction(async (tx) => {
+  return transactionWithDeadlockRetry(db, async (tx) => {
     let targetCopyId = params.copyId;
     let targetMaterialId = params.schoolMaterialId;
 
@@ -843,7 +856,7 @@ export async function checkoutCopy(
   });
 
   try {
-    return await db.transaction(async (tx) => {
+    return await transactionWithDeadlockRetry(db, async (tx) => {
       const now = await getDbNow(tx);
       const policy = await resolveSchoolPolicy(tx, actor.schoolId);
 
@@ -1338,7 +1351,7 @@ export async function returnCopy(
   actor: ActorContext,
   input: ReturnRequestParsed,
 ): Promise<ReturnResponse & { loan: LoanDetailDto }> {
-  return db.transaction(async (tx) => {
+  return transactionWithDeadlockRetry(db, async (tx) => {
     const now = await getDbNow(tx);
     const policy = await resolveSchoolPolicy(tx, actor.schoolId);
 
@@ -1537,7 +1550,7 @@ export async function renewLoan(
   loanId: string,
   input: RenewLoanRequestParsed,
 ): Promise<RenewLoanResponse> {
-  return db.transaction(async (tx) => {
+  return transactionWithDeadlockRetry(db, async (tx) => {
     const now = await getDbNow(tx);
     const policy = await resolveSchoolPolicy(tx, actor.schoolId);
 
@@ -1604,7 +1617,7 @@ export async function renewLoan(
       throw new AppError(
         409,
         "LOAN_ALREADY_RETURNED",
-        "İade edilmiş bir ödünç kaydının süresi uzatılamaz.",
+        "Kapatılmış bir ödünç kaydının süresi uzatılamaz.",
       );
     }
 
@@ -1712,6 +1725,93 @@ export async function renewLoan(
   });
 }
 
+/**
+ * Closes an open loan whose book will not come back and marks the copy lost. The reservation queue
+ * is left alone: it moves on when a copy of the title becomes available, this one included.
+ */
+export async function closeLoanAsLost(
+  db: FarabiDatabase,
+  actor: ActorContext,
+  loanId: string,
+  input: CloseLoanAsLostRequestParsed,
+): Promise<CloseLoanAsLostResponse> {
+  return transactionWithDeadlockRetry(db, async (tx) => {
+    const now = await getDbNow(tx);
+    const ownLoan = and(
+      eq(loans.schoolId, actor.schoolId),
+      eq(loans.id, loanId),
+    );
+
+    const [target] = await tx
+      .select({ copyId: loans.copyId })
+      .from(loans)
+      .where(ownLoan)
+      .limit(1);
+    if (!target) {
+      throw new AppError(404, "LOAN_NOT_FOUND", "Ödünç kaydı bulunamadı.");
+    }
+
+    // Lock in canonical hierarchy: copies -> loans, like a return of the same book.
+    const ownCopy = and(
+      eq(copies.schoolId, actor.schoolId),
+      eq(copies.id, target.copyId),
+    );
+    await tx.select({ id: copies.id }).from(copies).where(ownCopy).for("update");
+    const [loan] = await tx.select().from(loans).where(ownLoan).for("update");
+    if (!loan) {
+      throw new AppError(404, "LOAN_NOT_FOUND", "Ödünç kaydı bulunamadı.");
+    }
+    if (loan.returnedAt !== null) {
+      throw new AppError(
+        409,
+        "LOAN_ALREADY_CLOSED",
+        "Bu ödünç kaydı daha önce kapatılmış.",
+      );
+    }
+
+    await tx
+      .update(loans)
+      .set({ returnedAt: now, lostAt: now, returnedTo: actor.userId })
+      .where(ownLoan);
+    const [copy] = await tx
+      .update(copies)
+      .set({ loanStatus: "lost", updatedAt: now })
+      .where(ownCopy)
+      .returning();
+    if (!copy) {
+      throw new AppError(404, "COPY_NOT_FOUND", "Kitap nüshası bulunamadı.");
+    }
+
+    await tx.insert(auditLogs).values({
+      schoolId: actor.schoolId,
+      actorUserId: actor.userId,
+      action: "LOAN_LOST",
+      entityType: "loan",
+      entityId: loan.id,
+      metadataJson: {
+        copyId: copy.id,
+        assetNumber: copy.assetNumber,
+        schoolMaterialId: copy.schoolMaterialId,
+        studentId: loan.studentId,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      },
+    });
+
+    return {
+      loan: await fetchLoanDetailById(tx, actor.schoolId, loan.id, now),
+      copy: {
+        id: copy.id,
+        schoolMaterialId: copy.schoolMaterialId,
+        unitId: copy.unitId,
+        assetNumber: copy.assetNumber,
+        loanStatus: copy.loanStatus,
+        condition: copy.condition,
+        updatedAt: copy.updatedAt.toISOString(),
+      },
+    };
+  });
+}
+
 export async function listLoans(
   db: FarabiDatabase,
   actor: ActorContext,
@@ -1750,7 +1850,9 @@ export async function listLoans(
     conditions.push(isNull(loans.returnedAt));
     conditions.push(lt(loans.dueAt, now));
   } else if (query.status === "returned") {
-    conditions.push(isNotNull(loans.returnedAt));
+    conditions.push(loanWasReturned);
+  } else if (query.status === "lost") {
+    conditions.push(isNotNull(loans.lostAt));
   }
 
   if (query.q !== undefined) {
@@ -1846,6 +1948,7 @@ export async function listLoans(
       loanedAt: loans.loanedAt,
       dueAt: loans.dueAt,
       returnedAt: loans.returnedAt,
+      lostAt: loans.lostAt,
       renewalCount: loans.renewalCount,
     })
     .from(loans)
@@ -1880,6 +1983,7 @@ export async function listLoans(
     const computed = computeLoanStatusAndOverdue(
       row.dueAt,
       row.returnedAt,
+      row.lostAt,
       now,
     );
     const studentFullName =
@@ -1906,6 +2010,7 @@ export async function listLoans(
       loanedAt: row.loanedAt.toISOString(),
       dueAt: row.dueAt.toISOString(),
       returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
+      lostAt: row.lostAt ? row.lostAt.toISOString() : null,
       renewalCount: row.renewalCount,
       status: computed.status,
       isOverdue: computed.isOverdue,
@@ -1942,7 +2047,7 @@ export async function createReservation(
   });
 
   try {
-    return await db.transaction(async (tx) => {
+    return await transactionWithDeadlockRetry(db, async (tx) => {
       const now = await getDbNow(tx);
       const policy = await resolveSchoolPolicy(tx, actor.schoolId);
 
@@ -2190,7 +2295,7 @@ export async function cancelReservation(
   actor: ActorContext,
   reservationId: string,
 ): Promise<CancelReservationResponse> {
-  return db.transaction(async (tx) => {
+  return transactionWithDeadlockRetry(db, async (tx) => {
     const now = await getDbNow(tx);
     const policy = await resolveSchoolPolicy(tx, actor.schoolId);
 

@@ -438,7 +438,10 @@ export const loans = pgTable(
       .notNull()
       .defaultNow(),
     dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    /** When the loan was closed. On its own it means the book came back; see `lostAt`. */
     returnedAt: timestamp("returned_at", { withTimezone: true }),
+    /** Set together with `returnedAt` when the loan was closed because the book is lost. */
+    lostAt: timestamp("lost_at", { withTimezone: true }),
     renewalCount: integer("renewal_count").notNull().default(0),
   },
   (t) => [
@@ -462,6 +465,10 @@ export const loans = pgTable(
     check(
       "loans_renewal_count_non_negative_chk",
       sql`${t.renewalCount} >= 0`,
+    ),
+    check(
+      "loans_lost_is_closed_chk",
+      sql`${t.lostAt} IS NULL OR ${t.returnedAt} IS NOT NULL`,
     ),
     check("loans_due_after_loaned_chk", sql`${t.dueAt} > ${t.loanedAt}`),
     index("loans_school_student_idx").on(t.schoolId, t.studentId),

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -244,6 +244,21 @@ describe("Log privacy (PostgreSQL 16)", () => {
     expect(logText()).toContain('"url":"/api/v1/barcode/lookup"');
     expect(logText()).toContain('"url":"/api/v1/students"');
     expect(logText()).toContain('"url":"/api/v1/students/import/commit"');
+    expectNoPersonalData();
+  });
+
+  it("keeps the note of a lost loan out of the logs, whether it is accepted or not", async () => {
+    for (const notes of [student.lastName, `${student.lastName} 12345678901`]) {
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/circulation/loans/${randomUUID()}/lost`,
+        headers: authorized(),
+        payload: { notes },
+      });
+      expect([400, 404]).toContain(res.statusCode);
+    }
+    expect(logText()).toContain("/lost");
+    expect(logText()).not.toContain("12345678901");
     expectNoPersonalData();
   });
 

@@ -64,6 +64,7 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   AUTH_REFRESH_REUSE_DETECTED: "Yetkisiz Oturum Yenileme Algılandı",
   LOAN_CHECKOUT: "Ödünç Verme",
   LOAN_RETURN: "İade Alma",
+  LOAN_LOST: "Ödünç Kayıp Olarak Kapatıldı",
   LOAN_RENEW: "Süre Uzatma",
   LOAN_RENEWED: "Süre Uzatma",
   RESERVATION_CREATED: "Rezervasyon Oluşturma",

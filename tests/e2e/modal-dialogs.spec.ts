@@ -90,6 +90,41 @@ test.describe("Every modal dialog takes, keeps and returns the keyboard focus", 
     });
   });
 
+  test("closing a loan as lost", async ({ page }) => {
+    await login(page, "synthetic.librarian");
+    // A loan of its own; the other specs may have none open at this moment.
+    const assetCode = `DLG-${String(Date.now()).slice(-6)}`;
+    await page.getByTestId("nav-catalog").click();
+    await page.getByTestId("new-material-button").click();
+    await page.getByTestId("material-title-input").fill("Sentetik Odak Ödüncü");
+    await page.getByTestId("material-author-input").fill("Sentetik Yazar");
+    await page.getByTestId("create-material-submit").click();
+    await page.getByTestId("copy-asset-input").fill(assetCode);
+    await page.getByTestId("add-copy-submit").click();
+    await expect(page.getByTestId("copies-table")).toContainText(assetCode);
+    await page.getByTestId("nav-circulation").click();
+    await page.getByTestId("desk-student-input").fill("SYN-1002");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("desk-selected-student")).toBeVisible();
+    await page.keyboard.type(assetCode);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("desk-feedback")).toContainText("Ödünç verildi");
+
+    await page.getByTestId("nav-loans").click();
+    await page.getByTestId("loans-search").fill(assetCode);
+    // The rows are replaced when the answer arrives; before that the button may still go away.
+    const found = page.waitForResponse((res) => res.url().includes(`q=${assetCode}`));
+    await page.getByTestId("loans-search-submit").click();
+    await found;
+    await expect(page.getByTestId("loan-lost-button")).toHaveCount(1);
+    await checkDialog(page, {
+      name: "Ödüncü Kayıp Olarak Kapat",
+      trigger: page.getByTestId("loan-lost-button"),
+    });
+    await page.getByTestId("loan-return-button").click();
+    await expect(page.getByTestId("loans-feedback")).toContainText("iade alındı");
+  });
+
   test("student password reset, opened from a menu that closes", async ({ page }) => {
     await login(page, "synthetic.librarian");
     await page.getByTestId("nav-students").click();

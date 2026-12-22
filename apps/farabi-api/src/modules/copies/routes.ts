@@ -16,6 +16,7 @@ import {
   shelfLocations,
   type FarabiDatabase,
 } from "../../db/index";
+import { transactionWithDeadlockRetry } from "../../db/transaction";
 import { AppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
 import {
@@ -258,7 +259,7 @@ export async function registerCopyRoutes(
       const { schoolId, userId } = req.auth!;
 
       try {
-        const created = await db.transaction(async (tx) => {
+        const created = await transactionWithDeadlockRetry(db, async (tx) => {
           const [material] = await tx
             .select({ id: schoolMaterials.id })
             .from(schoolMaterials)
@@ -488,7 +489,7 @@ export async function registerCopyRoutes(
         );
       }
 
-      const updated = await db.transaction(async (tx) => {
+      const updated = await transactionWithDeadlockRetry(db, async (tx) => {
         const [existing] = await tx
           .select()
           .from(copies)
