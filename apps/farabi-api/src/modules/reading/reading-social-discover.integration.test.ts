@@ -447,38 +447,6 @@ describe("Offline Discover, ISBN Lookup & Opt-In Peer Social Integration (Postgr
     expect(data.recentlyAdded.length).toBeGreaterThan(0);
   });
 
-  it("looks up student ISBN against own school catalog and handles misses cleanly", async () => {
-    const dashedIsbn = `${testIsbn.slice(0, 3)}-${testIsbn.slice(3, 6)}-${testIsbn.slice(6)}`;
-    const hitRes = await app.inject({
-      method: "GET",
-      url: `/api/v1/reading/isbn-lookup?code=${encodeURIComponent(dashedIsbn)}`,
-      headers: { authorization: `Bearer ${studentAToken}` },
-    });
-    expect(hitRes.statusCode).toBe(200);
-    const hit = hitRes.json<{
-      normalizedIsbn: string;
-      matchedMaterial: { id: string; availableCopies: number } | null;
-    }>();
-    expect(hit.normalizedIsbn).toBe(testIsbn);
-    expect(hit.matchedMaterial?.id).toBe(matReadId);
-    expect(hit.matchedMaterial?.availableCopies).toBeGreaterThanOrEqual(1);
-
-    const missRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/reading/isbn-lookup?code=9780000000000",
-      headers: { authorization: `Bearer ${studentAToken}` },
-    });
-    expect(missRes.statusCode).toBe(200);
-    expect(missRes.json<{ matchedMaterial: null }>().matchedMaterial).toBeNull();
-
-    const invalidRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/reading/isbn-lookup?code=INVALID",
-      headers: { authorization: `Bearer ${studentAToken}` },
-    });
-    expect(invalidRes.statusCode).toBe(400);
-  });
-
   it("defaults social_opt_in to false and keeps non-opted-in users invisible", async () => {
     const statusRes = await app.inject({
       method: "GET",

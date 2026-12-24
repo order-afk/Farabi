@@ -1,4 +1,5 @@
 import {
+  isbnLookupResponseSchema,
   readingDashboardDtoSchema,
   readingDiscoverDtoSchema,
   readingEntriesListResponseSchema,
@@ -9,8 +10,8 @@ import {
   socialFeedResponseSchema,
   socialPeersResponseSchema,
   socialStatusDtoSchema,
-  studentIsbnLookupDtoSchema,
   type CreateReadingEntryInput,
+  type IsbnLookupResponse,
   type CreateReadingJournalInput,
   type ReadingDashboardDto,
   type ReadingDiscoverDto,
@@ -24,7 +25,6 @@ import {
   type SocialFeedScope,
   type SocialPeersResponse,
   type SocialStatusDto,
-  type StudentIsbnLookupDto,
   type UpdateReadingEntryInput,
 } from "@farabi/shared";
 import {
@@ -153,14 +153,16 @@ export function fetchReadingDiscover(): Promise<ReadingDiscoverDto> {
   );
 }
 
-export function lookupStudentIsbn(
-  code: string,
-): Promise<StudentIsbnLookupDto> {
-  const qs = toQueryString({ code });
+/** Title, author and so on for an ISBN, from the school's catalog or, through our server, online. */
+export function lookupIsbn(isbn: string): Promise<IsbnLookupResponse> {
   return requestJson(
-    `/api/v1/reading/isbn-lookup${qs}`,
-    studentIsbnLookupDtoSchema,
+    "/api/v1/reading/isbn-lookup",
+    isbnLookupResponseSchema,
     "ISBN sorgusu yapılamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify({ isbn }),
+    },
   );
 }
 

@@ -14,8 +14,12 @@ const ACCENTS = [
   "graphite",
 ];
 
-/** Text below WCAG AA contrast on the current screen, in the given themes. */
-async function lowContrastText(page: Page, accents: string[]): Promise<string[]> {
+/** Text below WCAG AA contrast on the current screen, or in one part, in the given themes. */
+async function lowContrastText(
+  page: Page,
+  accents: string[],
+  part = "body",
+): Promise<string[]> {
   const found: string[] = [];
   for (const surface of SURFACES) {
     for (const accent of accents) {
@@ -30,6 +34,7 @@ async function lowContrastText(page: Page, accents: string[]): Promise<string[]>
         [surface, accent],
       );
       const { violations, incomplete } = await new AxeBuilder({ page })
+        .include(part)
         .withRules(["color-contrast"])
         .analyze();
       // axe leaves single characters, such as a step number, undecided but measures them.
@@ -161,5 +166,26 @@ test.describe("Text contrast in all themes (WCAG AA)", () => {
     await page.getByTestId("shelf-bulk-delete").click();
     await expect(page.getByTestId("shelf-blocked-list")).toBeVisible();
     expect(await lowContrastText(page, ["terracotta", "graphite"])).toEqual([]);
+  });
+
+  test("adding a book by ISBN: found, not found and refused", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await page.getByTestId("login-username").fill("synthetic.student");
+    await page.getByTestId("login-password").fill(PASSWORD);
+    await page.getByTestId("login-submit").click();
+    await page.getByTestId("reading-add-custom-book-btn").click();
+    const isbn = page.getByTestId("custom-book-isbn-input");
+    for (const [value, shown] of [
+      ["9789750800016", "isbn-found-notice"],
+      ["9780804429573", "isbn-miss-notice"],
+      ["9780804429570", "custom-book-isbn-feedback"],
+    ] as const) {
+      await isbn.fill(value);
+      await expect(page.getByTestId(shown)).toBeVisible();
+      expect(
+        await lowContrastText(page, ["terracotta", "graphite"], "[role=dialog]"),
+      ).toEqual([]);
+    }
   });
 });

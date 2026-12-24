@@ -28,7 +28,7 @@ const INVISIBLE_AND_WHITESPACE_RE =
   // eslint-disable-next-line no-control-regex -- Intentionally strips ASCII control characters from USB HID scanner input
   /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\uFEFF\s]+/g;
 
-function computeEan13CheckDigit(twelveDigits: string): number {
+export function computeEan13CheckDigit(twelveDigits: string): number {
   let sum = 0;
   for (let i = 0; i < 12; i += 1) {
     const digit = twelveDigits.charCodeAt(i) - 48;
@@ -47,6 +47,16 @@ export function isValidEan13(code: string): boolean {
   const expected = computeEan13CheckDigit(code.slice(0, 12));
   const actual = code.charCodeAt(12) - 48;
   return expected === actual;
+}
+
+/** The last character of an ISBN-10, computed from the nine digits before it. */
+export function computeIsbn10CheckDigit(nineDigits: string): string {
+  let sum = 0;
+  for (let i = 0; i < 9; i += 1) {
+    sum += (nineDigits.charCodeAt(i) - 48) * (10 - i);
+  }
+  const check = (11 - (sum % 11)) % 11;
+  return check === 10 ? "X" : String(check);
 }
 
 /**

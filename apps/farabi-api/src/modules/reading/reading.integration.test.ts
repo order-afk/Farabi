@@ -264,6 +264,7 @@ describe("Reading Hub, Private Journals & Goals Integration (PostgreSQL 16)", ()
       payload: {
         customTitle: "Muhteşem Gatsby",
         customAuthor: "F. Scott Fitzgerald",
+        customIsbn: "9780743273565",
         shelf: "currently_reading",
         totalPages: 232,
         currentPage: 0,
@@ -455,7 +456,7 @@ describe("Reading Hub, Private Journals & Goals Integration (PostgreSQL 16)", ()
     }>();
     expect(edited.title).toBe("Güncellenmiş Başlık");
     expect(edited.author).toBe("Güncellenmiş Yazar");
-    expect(edited.isbn).toBe("0-306-40615-2");
+    expect(edited.isbn).toBe("9780306406157");
     expect(edited.totalPages).toBe(245);
   });
 });

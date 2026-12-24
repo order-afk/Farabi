@@ -212,7 +212,7 @@ test.describe("Every modal dialog takes, keeps and returns the keyboard focus", 
 
     await page.getByTestId("custom-book-title-input").fill("Sentetik Odak Kitabı");
     await page.getByTestId("custom-book-author-input").fill("Sentetik Yazar");
-    await page.getByTestId("personal-book-no-isbn-checkbox").check();
+    await page.getByTestId("custom-book-isbn-input").fill("9780804429573");
     await page.getByTestId("custom-book-pages-input").fill("120");
     await page.getByTestId("custom-book-save-btn").click();
     await expect(addDialog).toHaveCount(0);
@@ -239,6 +239,14 @@ test.describe("Every modal dialog takes, keeps and returns the keyboard focus", 
     });
     const edit = page.getByTestId("edit-reading-entry-btn").first();
     await checkDialog(page, { name: "Kitabı Düzenle", trigger: edit });
+
+    // The edit dialog has the scanner too.
+    await edit.click();
+    await checkDialog(page, {
+      name: "Kitap ISBN Barkodunu Tara",
+      trigger: page.getByTestId("personal-book-isbn-scan-btn"),
+    });
+    await page.keyboard.press("Escape");
 
     // Saving reloads the shelf behind the dialog; the focus still returns to the same button.
     await edit.click();

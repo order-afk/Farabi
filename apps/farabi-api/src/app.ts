@@ -27,6 +27,10 @@ import {
 import { LOG_SERIALIZERS } from "./logging";
 import { registerAuthRoutes } from "./modules/auth/routes";
 import { registerBarcodeRoutes } from "./modules/barcode/routes";
+import {
+  createBookMetadataClient,
+  type BookMetadataClient,
+} from "./modules/book-metadata/client";
 import { registerCatalogRoutes } from "./modules/catalog/routes";
 import { registerCirculationRoutes } from "./modules/circulation/routes";
 import { registerCopyRoutes } from "./modules/copies/routes";
@@ -48,6 +52,8 @@ export interface BuildAppOptions {
   db?: FarabiDatabase;
   pool?: pg.Pool;
   logger?: boolean;
+  /** Replaces the client that asks Google Books and Open Library. */
+  bookMetadata?: BookMetadataClient;
   /** Receives log lines instead of stdout. */
   logStream?: { write(line: string): void };
   /** Called for every route as it is registered, so tests can check them all. */
@@ -220,10 +226,16 @@ export async function buildApp(
   });
 
   const guards = createAuthGuards({ db, config });
+  const bookMetadata =
+    opts.bookMetadata ??
+    createBookMetadataClient({
+      online: config.bookMetadataOnline,
+      googleApiKey: config.googleBooksApiKey,
+    });
 
   await registerAuthRoutes(app, { db, config, guards });
   await registerUnitRoutes(app, { db, guards });
-  await registerCatalogRoutes(app, { db, guards });
+  await registerCatalogRoutes(app, { db, guards, bookMetadata });
   await registerCopyRoutes(app, { db, guards });
   await registerBarcodeRoutes(app, { db, guards });
   await registerCirculationRoutes(app, { db, guards });
@@ -233,7 +245,7 @@ export async function buildApp(
   await registerStudentRoutes(app, { db, guards });
   await registerTeacherRoutes(app, { db, guards });
   await registerReportsRoutes(app, { db, guards });
-  await registerReadingRoutes(app, { db, guards });
+  await registerReadingRoutes(app, { db, guards, bookMetadata });
   await registerOpsRoutes(app, { db, guards });
   await registerShelfRoutes(app, { db, guards });
   await registerKioskRoutes(app, { db });

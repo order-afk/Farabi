@@ -127,6 +127,17 @@ nginx sends the policy in `docker/nginx/security-headers.conf` with every page. 
 - **Per device (IP):** `AUTH_RATE_LIMIT_MAX` attempts per `AUTH_RATE_LIMIT_WINDOW_MS`.
 - **Per username:** after 5 failed logins in a row, that username must wait 30 seconds. The wait doubles with each further failure, up to 5 minutes, and applies even to the correct password. A successful login clears it, and so does restarting the `farabi-api` container.
 
+### Book Details by ISBN (Internet Access)
+
+When someone adds a book from home, the server looks up its ISBN in the school catalog, then among books it found online before, then at Google Books and Open Library. Browsers never contact these sites. The server sends them the ISBN and nothing about the student or the school. Librarians' "fetch cover by ISBN" uses Open Library too.
+
+- **Without internet** everything keeps working: the student types the title and author, and the book is marked "ISBN doğrulanmadı". The search gives up after 4.5 seconds at most.
+- **Firewall:** allow outgoing HTTPS (443) from the server to `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org` and `*.archive.org`.
+- **Google Books key:** Google refuses requests without an API key (daily quota 0, checked in December 2026), so without one only Open Library answers. To use Google Books, create a key for the "Books API" in the Google Cloud console, restrict it to that API, and set `GOOGLE_BOOKS_API_KEY` in `.env.lan`.
+- **To turn it off,** set `BOOK_METADATA_ONLINE=false` in `.env.lan`.
+
+After changing `.env.lan`, run `bash scripts/ops/setup-pardus.sh` again (with `--with-tls` if you use HTTPS).
+
 ### Logs
 
 Logs hold no student names, school numbers, search text or card tokens. Docker keeps up to 5 files of 10 MB per container. Rotation applies to containers created after this setting was added, so run `bash scripts/ops/setup-pardus.sh` once after upgrading. Recreating the containers also removes their old log files.

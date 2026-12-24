@@ -59,6 +59,8 @@ export default defineConfig({
             API_HOST: "127.0.0.1",
             AUTH_RATE_LIMIT_MAX: "200",
             AUTH_RATE_LIMIT_WINDOW_MS: "60000",
+            // The tests must not depend on, or bother, Google Books and Open Library.
+            BOOK_METADATA_ONLINE: "false",
           },
         },
         {

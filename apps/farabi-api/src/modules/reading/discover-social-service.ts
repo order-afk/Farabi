@@ -12,7 +12,6 @@ import {
 } from "drizzle-orm";
 import {
   findSimilarAuthorMatch,
-  normalizeStudentIsbn,
   type DiscoverBookItemDto,
   type MaterialType,
   type ReadingDiscoverDto,
@@ -21,7 +20,6 @@ import {
   type SocialFeedScope,
   type SocialPeerDto,
   type SocialStatusDto,
-  type StudentIsbnLookupDto,
 } from "@farabi/shared";
 import {
   catalogRecords,
@@ -504,90 +502,6 @@ export async function getReadingDiscover(
       const row = materialsById.get(id);
       return row ? [toDiscoverItem(row, "Yeni eklendi")] : [];
     }),
-  };
-}
-
-/**
- * Checks whether a scanned/entered ISBN matches an active material in actor's own school.
- */
-export async function lookupStudentIsbn(
-  db: FarabiDatabase,
-  actor: ReadingActor,
-  rawCode: string,
-): Promise<StudentIsbnLookupDto> {
-  const normalizedIsbn = normalizeStudentIsbn(rawCode);
-  if (!normalizedIsbn) {
-    throw new AppError(
-      400,
-      "INVALID_ISBN",
-      "Geçersiz ISBN kodu. Lütfen 10 veya 13 haneli bir ISBN girin.",
-    );
-  }
-
-  const [match] = await db
-    .select({
-      id: schoolMaterials.id,
-      title: catalogRecords.title,
-      author: catalogRecords.author,
-      deweyCode: catalogRecords.deweyCode,
-      materialType: catalogRecords.materialType,
-      pageCount: catalogRecords.pageCount,
-      coverVersion: schoolMaterials.coverVersion,
-      totalCopies: sql<number>`count(${copies.id})::int`,
-      availableCopies: sql<number>`count(*) filter (where ${copies.id} is not null and ${copies.loanStatus} = 'available')::int`,
-    })
-    .from(schoolMaterials)
-    .innerJoin(
-      catalogRecords,
-      eq(catalogRecords.id, schoolMaterials.catalogRecordId),
-    )
-    .leftJoin(
-      copies,
-      and(
-        eq(copies.schoolId, schoolMaterials.schoolId),
-        eq(copies.schoolMaterialId, schoolMaterials.id),
-        isNull(copies.deletedAt),
-      ),
-    )
-    .where(
-      and(
-        eq(schoolMaterials.schoolId, actor.schoolId),
-        isNull(schoolMaterials.deletedAt),
-        isNotNull(catalogRecords.isbn),
-        sql`upper(replace(replace(${catalogRecords.isbn}, '-', ''), ' ', '')) = ${normalizedIsbn}`,
-      ),
-    )
-    .groupBy(
-      schoolMaterials.id,
-      schoolMaterials.coverVersion,
-      catalogRecords.title,
-      catalogRecords.author,
-      catalogRecords.deweyCode,
-      catalogRecords.materialType,
-      catalogRecords.pageCount,
-    )
-    .limit(1);
-
-  if (!match) {
-    return {
-      normalizedIsbn,
-      matchedMaterial: null,
-    };
-  }
-
-  return {
-    normalizedIsbn,
-    matchedMaterial: {
-      id: match.id,
-      title: match.title,
-      author: match.author,
-      deweyCode: match.deweyCode,
-      materialType: match.materialType,
-      pageCount: match.pageCount,
-      ...coverFields(match.coverVersion),
-      availableCopies: Number(match.availableCopies ?? 0),
-      totalCopies: Number(match.totalCopies ?? 0),
-    },
   };
 }
 

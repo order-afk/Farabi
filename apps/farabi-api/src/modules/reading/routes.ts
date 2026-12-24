@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   createReadingEntryInputSchema,
   createReadingJournalInputSchema,
+  isbnLookupRequestSchema,
   readingShelfSchema,
   socialFeedScopeSchema,
   socialOptInInputSchema,
@@ -12,6 +13,7 @@ import {
 import type { FarabiDatabase } from "../../db/index";
 import { AppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
+import type { BookMetadataClient } from "../book-metadata/client";
 import { parseUuidParam } from "../inventory-helpers";
 import {
   followPeer,
@@ -19,10 +21,10 @@ import {
   getSocialFeed,
   getSocialStatus,
   listSocialPeers,
-  lookupStudentIsbn,
   unfollowPeer,
   updateSocialOptIn,
 } from "./discover-social-service";
+import { lookupIsbn } from "./isbn-lookup-service";
 import {
   createOrUpsertReadingEntry,
   createReadingJournal,
@@ -38,7 +40,11 @@ import {
 interface RegisterReadingRoutesDeps {
   db: FarabiDatabase;
   guards: ReturnType<typeof createAuthGuards>;
+  bookMetadata: BookMetadataClient;
 }
+
+/** Enough for adding a whole shelf by barcode, and too few to copy a book database through us. */
+export const ISBN_LOOKUPS_PER_MINUTE = 20;
 
 const yearSchema = z.coerce
   .number({ error: "Geçersiz yıl değeri." })
@@ -50,14 +56,6 @@ const shelfQuerySchema = z.object({
   shelf: z
     .union([z.literal("all"), readingShelfSchema])
     .default("all"),
-});
-
-const isbnLookupQuerySchema = z.object({
-  code: z
-    .string({ error: "ISBN kodu gereklidir." })
-    .trim()
-    .min(1, "ISBN kodu boş olamaz.")
-    .max(32, "ISBN kodu çok uzun."),
 });
 
 const socialPeersQuerySchema = z.object({
@@ -75,7 +73,7 @@ export async function registerReadingRoutes(
   app: FastifyInstance,
   deps: RegisterReadingRoutesDeps,
 ): Promise<void> {
-  const { db, guards } = deps;
+  const { db, guards, bookMetadata } = deps;
 
   app.get(
     "/api/v1/reading/dashboard",
@@ -255,20 +253,29 @@ export async function registerReadingRoutes(
     },
   );
 
-  // Student home ISBN camera/manual lookup against own school catalog
-  app.get(
+  // Title, author and so on for the ISBN of a book at home. POST, so that no log or proxy sees
+  // in the URL what a student reads.
+  app.post(
     "/api/v1/reading/isbn-lookup",
     {
       preHandler: [guards.requireAuth],
+      config: {
+        rateLimit: {
+          max: ISBN_LOOKUPS_PER_MINUTE,
+          timeWindow: "1 minute",
+          // Runs after requireAuth: a whole class may share one IP address.
+          hook: "preHandler",
+          keyGenerator: (req) => req.auth!.userId,
+        },
+      },
     },
     async (req, reply) => {
-      const query = isbnLookupQuerySchema.parse(req.query ?? {});
+      const { isbn } = isbnLookupRequestSchema.parse(req.body);
       const actor = {
         schoolId: req.auth!.schoolId,
         userId: req.auth!.userId,
       };
-      const result = await lookupStudentIsbn(db, actor, query.code);
-      return reply.code(200).send(result);
+      return reply.code(200).send(await lookupIsbn(db, bookMetadata, actor, isbn));
     },
   );
 

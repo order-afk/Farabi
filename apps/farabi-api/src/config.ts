@@ -74,6 +74,13 @@ const envSchema = z.object({
   AUTH_RATE_LIMIT_WINDOW_MS: parsePositiveIntegerString("AUTH_RATE_LIMIT_WINDOW_MS")
     .refine((n) => n >= 100, "AUTH_RATE_LIMIT_WINDOW_MS must be >= 100.")
     .optional(),
+  BOOK_METADATA_ONLINE: optionalBooleanSchema,
+  // Compose passes an unset variable on as an empty string.
+  GOOGLE_BOOKS_API_KEY: z
+    .string()
+    .trim()
+    .transform((key) => key || undefined)
+    .optional(),
 }).refine((d) => d.JWT_ACCESS_SECRET !== d.JWT_REFRESH_SECRET, {
   message: "JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be distinct",
   path: ["JWT_REFRESH_SECRET"],
@@ -91,6 +98,9 @@ export interface ApiConfig {
   readonly cookieSecure: boolean | undefined;
   readonly authRateLimitMax: number;
   readonly authRateLimitWindowMs: number;
+  /** Whether the server may ask Google Books and Open Library about an ISBN. */
+  readonly bookMetadataOnline: boolean;
+  readonly googleBooksApiKey: string | undefined;
 }
 
 /**
@@ -117,5 +127,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     cookieSecure: parsed.data.COOKIE_SECURE,
     authRateLimitMax: parsed.data.AUTH_RATE_LIMIT_MAX ?? 10,
     authRateLimitWindowMs: parsed.data.AUTH_RATE_LIMIT_WINDOW_MS ?? 60_000,
+    bookMetadataOnline: parsed.data.BOOK_METADATA_ONLINE ?? true,
+    googleBooksApiKey: parsed.data.GOOGLE_BOOKS_API_KEY,
   });
 }

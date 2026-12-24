@@ -3,11 +3,14 @@ import {
   computeReadingProgressPercent,
   createReadingEntryInputSchema,
   createReadingJournalInputSchema,
+  isbn13ToIsbn10,
+  isbnLookupRequestSchema,
   isValidIsbnChecksum,
   normalizeStudentIsbn,
   socialFeedEventDtoSchema,
   socialOptInInputSchema,
   socialPeerDtoSchema,
+  toIsbn13,
   updateReadingEntryInputSchema,
   upsertReadingGoalInputSchema,
 } from "./reading-schemas";
@@ -46,6 +49,32 @@ describe("reading-schemas", () => {
       expect(parsed.currentPage).toBe(10);
     });
 
+    it("stores the ISBN of a personal book as ISBN-13", () => {
+      for (const customIsbn of ["0-306-40615-2", "0306406152", "978 0 306 40615 7"]) {
+        expect(
+          createReadingEntryInputSchema.parse({ customTitle: "Deneme", customIsbn })
+            .customIsbn,
+        ).toBe("9780306406157");
+      }
+    });
+
+    it("requires an ISBN for a personal book, but not for a book of the library", () => {
+      for (const customIsbn of [undefined, null, "", "   "]) {
+        const res = createReadingEntryInputSchema.safeParse({
+          customTitle: "Deneme Kitabı",
+          customIsbn,
+        });
+        expect(res.error?.issues).toMatchObject([
+          { path: ["customIsbn"], message: expect.stringContaining("ISBN zorunludur") },
+        ]);
+      }
+      expect(
+        createReadingEntryInputSchema.safeParse({
+          schoolMaterialId: "11111111-1111-4111-8111-111111111111",
+        }).success,
+      ).toBe(true);
+    });
+
     it("rejects entry with invalid customIsbn checksum", () => {
       const res = createReadingEntryInputSchema.safeParse({
         customTitle: "Deneme Kitabı",
@@ -64,6 +93,7 @@ describe("reading-schemas", () => {
     it("rejects currentPage greater than totalPages", () => {
       const res = createReadingEntryInputSchema.safeParse({
         customTitle: "Deneme Kitabı",
+        customIsbn: "9780743273565",
         currentPage: 250,
         totalPages: 200,
       });
@@ -84,6 +114,18 @@ describe("reading-schemas", () => {
           customIsbn: "9780743273565",
         }).success,
       ).toBe(true);
+    });
+
+    it("normalizes the ISBN and leaves it alone when it is not sent", () => {
+      expect(
+        updateReadingEntryInputSchema.parse({ customIsbn: "0-306-40615-2" }),
+      ).toEqual({ customIsbn: "9780306406157" });
+      expect(updateReadingEntryInputSchema.parse({ customIsbn: " " })).toEqual({
+        customIsbn: null,
+      });
+      expect(updateReadingEntryInputSchema.parse({ customTitle: "Yeni" })).toEqual({
+        customTitle: "Yeni",
+      });
     });
 
     it("rejects invalid customIsbn checksum on update", () => {
@@ -149,6 +191,37 @@ describe("reading-schemas", () => {
       expect(normalizeStudentIsbn("978975080001X")).toBe("");
       expect(normalizeStudentIsbn("080X429572")).toBe("");
       expect(normalizeStudentIsbn("978975080001A")).toBe("");
+    });
+  });
+
+  describe("toIsbn13 and isbn13ToIsbn10", () => {
+    it("converts both ways", () => {
+      expect(toIsbn13("0-8044-2957-X")).toBe("9780804429573");
+      expect(toIsbn13("978-975-08-0001-6")).toBe("9789750800016");
+      expect(isbn13ToIsbn10("9780804429573")).toBe("080442957X");
+      expect(isbn13ToIsbn10("9780306406157")).toBe("0306406152");
+    });
+
+    it("answers null for anything that is not an ISBN", () => {
+      // The last one is a grocery barcode: a correct EAN-13, but not a book.
+      for (const raw of ["", "abc", "9780743273560", "0306406153", "8690504000006"]) {
+        expect(toIsbn13(raw), raw).toBeNull();
+      }
+      // 979 numbers have no ISBN-10 form.
+      expect(isbn13ToIsbn10("9791032305690")).toBeNull();
+    });
+  });
+
+  describe("isbnLookupRequestSchema", () => {
+    it("accepts a valid ISBN and explains what is wrong with others", () => {
+      expect(isbnLookupRequestSchema.parse({ isbn: "0306406152" })).toEqual({
+        isbn: "9780306406157",
+      });
+      const messageFor = (body: unknown) =>
+        isbnLookupRequestSchema.safeParse(body).error?.issues[0]?.message;
+      expect(messageFor({})).toContain("ISBN zorunludur");
+      expect(messageFor({ isbn: "  " })).toContain("ISBN zorunludur");
+      expect(messageFor({ isbn: "9780743273560" })).toContain("Geçersiz ISBN");
     });
   });
 

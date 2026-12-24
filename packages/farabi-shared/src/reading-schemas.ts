@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { computeIsbn10CheckDigit, isbn10ToIsbn13 } from "./barcode";
 import { MATERIAL_TYPES } from "./constants";
 import { materialCoverResponseSchema } from "./cover-schemas";
+import { MAX_PUBLICATION_YEAR } from "./inventory-schemas";
 
 export const READING_SHELVES = [
   "want_to_read",
@@ -73,6 +75,10 @@ export const readingEntryDtoSchema = z.object({
   title: z.string(),
   author: z.string().nullable(),
   isbn: z.string().nullable(),
+  /** A personal book whose ISBN is correct, but was found neither in the school nor online. */
+  isbnUnverified: z.boolean(),
+  publisher: z.string().nullable(),
+  publishedYear: z.number().int().nullable(),
   deweyCode: z.string().nullable(),
   materialType: z.enum(MATERIAL_TYPES).nullable(),
   ...materialCoverResponseSchema.shape,
@@ -106,6 +112,28 @@ export type ReadingEntriesListResponse = z.infer<
   typeof readingEntriesListResponseSchema
 >;
 
+export const ISBN_REQUIRED_MESSAGE =
+  "ISBN zorunludur. Kitabın arka kapağındaki 10 veya 13 haneli numarayı gir ya da barkodunu tara.";
+export const ISBN_INVALID_MESSAGE =
+  "Geçersiz ISBN. Numarayı kontrol et: 10 haneli ya da 978/979 ile başlayan 13 haneli olmalıdır.";
+
+/** Where the book is from. Kept with the student's own entry only. */
+const customEditionFields = {
+  customPublisher: z
+    .string({ error: "Yayınevi metin olmalıdır." })
+    .trim()
+    .max(255, "Yayınevi en fazla 255 karakter olabilir.")
+    .nullable()
+    .optional(),
+  customPublishedYear: z
+    .number({ error: "Basım yılı geçerli bir tam sayı olmalıdır." })
+    .int("Basım yılı tam sayı olmalıdır.")
+    .min(1450, "Basım yılı 1450 veya sonrasında olmalıdır.")
+    .max(MAX_PUBLICATION_YEAR, `Basım yılı en fazla ${MAX_PUBLICATION_YEAR} olabilir.`)
+    .nullable()
+    .optional(),
+};
+
 export const createReadingEntryInputSchema = z
   .object({
     schoolMaterialId: z
@@ -130,6 +158,7 @@ export const createReadingEntryInputSchema = z
       .max(20, "ISBN en fazla 20 karakter olabilir.")
       .nullable()
       .optional(),
+    ...customEditionFields,
     shelf: readingShelfSchema.default("want_to_read"),
     currentPage: z
       .number({ error: "Mevcut sayfa geçerli bir tam sayı olmalıdır." })
@@ -161,17 +190,14 @@ export const createReadingEntryInputSchema = z
       path: ["customTitle"],
     },
   )
-  .refine(
-    (data) =>
-      data.customIsbn === undefined ||
-      data.customIsbn === null ||
-      data.customIsbn.trim().length === 0 ||
-      isValidIsbnChecksum(data.customIsbn),
-    {
-      message: "Geçersiz ISBN-10 veya ISBN-13 kontrol kodu.",
-      path: ["customIsbn"],
-    },
-  )
+  .refine((data) => Boolean(data.schoolMaterialId) || Boolean(data.customIsbn), {
+    message: ISBN_REQUIRED_MESSAGE,
+    path: ["customIsbn"],
+  })
+  .refine((data) => !data.customIsbn || toIsbn13(data.customIsbn) !== null, {
+    message: ISBN_INVALID_MESSAGE,
+    path: ["customIsbn"],
+  })
   .refine(
     (data) =>
       data.totalPages === undefined ||
@@ -182,7 +208,11 @@ export const createReadingEntryInputSchema = z
       message: "Mevcut sayfa, toplam sayfa sayısından büyük olamaz.",
       path: ["currentPage"],
     },
-  );
+  )
+  .transform((data) => ({
+    ...data,
+    customIsbn: data.customIsbn ? toIsbn13(data.customIsbn) : null,
+  }));
 
 export type CreateReadingEntryInput = z.input<
   typeof createReadingEntryInputSchema
@@ -211,6 +241,7 @@ export const updateReadingEntryInputSchema = z
       .max(20, "ISBN en fazla 20 karakter olabilir.")
       .nullable()
       .optional(),
+    ...customEditionFields,
     shelf: readingShelfSchema.optional(),
     currentPage: z
       .number({ error: "Mevcut sayfa geçerli bir tam sayı olmalıdır." })
@@ -233,28 +264,29 @@ export const updateReadingEntryInputSchema = z
       .nullable()
       .optional(),
   })
-  .refine(
-    (data) =>
-      data.customIsbn === undefined ||
-      data.customIsbn === null ||
-      data.customIsbn.trim().length === 0 ||
-      isValidIsbnChecksum(data.customIsbn),
-    {
-      message: "Geçersiz ISBN-10 veya ISBN-13 kontrol kodu.",
-      path: ["customIsbn"],
-    },
-  )
+  .refine((data) => !data.customIsbn || toIsbn13(data.customIsbn) !== null, {
+    message: ISBN_INVALID_MESSAGE,
+    path: ["customIsbn"],
+  })
   .refine(
     (data) =>
       data.customTitle !== undefined ||
       data.customAuthor !== undefined ||
       data.customIsbn !== undefined ||
+      data.customPublisher !== undefined ||
+      data.customPublishedYear !== undefined ||
       data.shelf !== undefined ||
       data.currentPage !== undefined ||
       data.totalPages !== undefined ||
       data.rating !== undefined,
     { message: "Güncellenecek en az bir alan belirtilmelidir." },
-  );
+  )
+  .transform((data) => ({
+    ...data,
+    ...(data.customIsbn === undefined
+      ? {}
+      : { customIsbn: data.customIsbn ? toIsbn13(data.customIsbn) : null }),
+  }));
 
 export type UpdateReadingEntryInput = z.infer<
   typeof updateReadingEntryInputSchema
@@ -415,7 +447,7 @@ export function normalizeStudentIsbn(raw: string): string {
 }
 
 /**
- * Validates ISBN-10 (mod-11, trailing X allowed) and ISBN-13 (mod-10) checksums
+ * Validates ISBN-10 (mod-11, trailing X allowed) and ISBN-13 (mod-10, 978 or 979) checksums
  * strictly in linear O(n) time without backtracking regexes.
  */
 export function isValidIsbnChecksum(raw: string): boolean {
@@ -432,7 +464,11 @@ export function isValidIsbnChecksum(raw: string): boolean {
     }
     return sum % 11 === 0;
   }
-  if (normalized.length === 13) {
+  // Other 13-digit barcodes have the same checksum, but belong to groceries and magazines.
+  if (
+    normalized.length === 13 &&
+    (normalized.startsWith("978") || normalized.startsWith("979"))
+  ) {
     let sum = 0;
     for (let i = 0; i < 13; i += 1) {
       const value = normalized.charCodeAt(i) - 48;
@@ -444,6 +480,24 @@ export function isValidIsbnChecksum(raw: string): boolean {
     return sum % 10 === 0;
   }
   return false;
+}
+
+/** The ISBN-13 form of a valid ISBN-10 or ISBN-13, with or without hyphens; otherwise null. */
+export function toIsbn13(raw: string): string | null {
+  if (!isValidIsbnChecksum(raw)) {
+    return null;
+  }
+  const normalized = normalizeStudentIsbn(raw);
+  return normalized.length === 13 ? normalized : isbn10ToIsbn13(normalized);
+}
+
+/** The older ISBN-10 form of a valid ISBN-13. Numbers that start with 979 have none. */
+export function isbn13ToIsbn10(isbn13: string): string | null {
+  if (!isbn13.startsWith("978")) {
+    return null;
+  }
+  const digits = isbn13.slice(3, 12);
+  return `${digits}${computeIsbn10CheckDigit(digits)}`;
 }
 
 export const discoverBookItemSchema = z.object({
@@ -486,12 +540,48 @@ export type StudentIsbnMatchedMaterialDto = z.infer<
   typeof studentIsbnMatchedMaterialSchema
 >;
 
-export const studentIsbnLookupDtoSchema = z.object({
-  normalizedIsbn: z.string(),
+export const isbnLookupRequestSchema = z.object({
+  isbn: z
+    .string({ error: ISBN_REQUIRED_MESSAGE })
+    .trim()
+    .min(1, ISBN_REQUIRED_MESSAGE)
+    .max(32, ISBN_INVALID_MESSAGE)
+    .transform((raw, ctx) => {
+      const isbn13 = toIsbn13(raw);
+      if (!isbn13) {
+        ctx.addIssue({ code: "custom", message: ISBN_INVALID_MESSAGE });
+        return z.NEVER;
+      }
+      return isbn13;
+    }),
+});
+
+export const BOOK_METADATA_SOURCES = [
+  "school_catalog",
+  "google_books",
+  "open_library",
+] as const;
+
+export type BookMetadataSource = (typeof BOOK_METADATA_SOURCES)[number];
+
+export const isbnLookupResponseSchema = z.object({
+  /** Always the ISBN-13 form. */
+  isbn: z.string(),
+  found: z.boolean(),
+  source: z.enum(BOOK_METADATA_SOURCES).nullable(),
+  title: z.string().nullable(),
+  author: z.string().nullable(),
+  publisher: z.string().nullable(),
+  publishedYear: z.number().int().nullable(),
+  pageCount: z.number().int().min(1).max(20000).nullable(),
+  coverAvailable: z.boolean(),
+  /** Nobody knows the book, or the server could not reach the online sources. */
+  offlineOrNotFound: z.boolean(),
+  /** Set when the student's own school has the book. */
   matchedMaterial: studentIsbnMatchedMaterialSchema.nullable(),
 });
 
-export type StudentIsbnLookupDto = z.infer<typeof studentIsbnLookupDtoSchema>;
+export type IsbnLookupResponse = z.infer<typeof isbnLookupResponseSchema>;
 
 export const socialStatusDtoSchema = z.object({
   schoolSocialEnabled: z.boolean(),
