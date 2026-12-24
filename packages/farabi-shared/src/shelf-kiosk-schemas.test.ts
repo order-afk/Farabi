@@ -3,6 +3,7 @@ import { AUDIT_ACTION_LABELS_TR, updateSchoolPolicySchema } from "./reports-sche
 import {
   batchCreateShelvesGridInputSchema,
   createShelfLocationInputSchema,
+  kioskShelfResponseSchema,
   normalizeShelfCode,
   parseShelfQrPayload,
   SHELF_BATCH_MAX_COUNT,
@@ -85,5 +86,29 @@ describe("shelf-kiosk-schemas", () => {
     expect(AUDIT_ACTION_LABELS_TR.SHELF_STICKERS_PDF_GENERATED).toBe(
       "Raf QR Sticker PDF Üretildi",
     );
+  });
+
+  it("accepts only book fields and a calendar day in a kiosk shelf lookup", () => {
+    const book = {
+      materialId: UNIT_ID,
+      title: "Sentetik Kitap",
+      author: null,
+      hasCover: false,
+      coverVersion: null,
+      shelfCode: "B2",
+    };
+    const response = (loaned: object) => ({
+      schoolCode: "DZC-FARABI-AL",
+      shelfCode: "B2",
+      available: { items: [book], total: 1 },
+      onLoan: { items: [loaned], total: 1 },
+    });
+    const isValid = (loaned: object) =>
+      kioskShelfResponseSchema.safeParse(response(loaned)).success;
+
+    expect(isValid({ ...book, dueDate: "2027-01-20" })).toBe(true);
+    expect(isValid(book)).toBe(false);
+    expect(isValid({ ...book, dueDate: "2027-01-20T09:00:00.000Z" })).toBe(false);
+    expect(isValid({ ...book, dueDate: "2027-01-20", loanId: UNIT_ID })).toBe(false);
   });
 });

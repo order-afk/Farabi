@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
+import { kioskShelfResponseSchema } from "@farabi/shared";
 import { buildApp } from "../../app";
 import { loadConfig, type ApiConfig } from "../../config";
 import {
@@ -386,16 +387,12 @@ describe("Physical Shelves, Vector QR Sticker PDF & KVKK-Safe Kiosk (PG16 integr
     expect(rawJson).not.toContain("Sentetik Ogrenci");
     expect(rawJson).not.toContain("studentId");
 
-    const searchBody = searchRes.json() as {
-      items: Array<{
-        materialId: string;
-        availableCopies: number;
-        shelves: Array<{ code: string }>;
-      }>;
-    };
-    expect(searchBody.items).toHaveLength(1);
-    expect(searchBody.items[0]?.availableCopies).toBe(1);
-    expect(searchBody.items[0]?.shelves[0]?.code).toBe("B2");
+    const shelf = kioskShelfResponseSchema.parse(searchRes.json());
+    expect(shelf.shelfCode).toBe("B2");
+    expect(shelf.available.items.map((item) => item.materialId)).toEqual([
+      materialAId,
+    ]);
+    expect(shelf.onLoan).toEqual({ items: [], total: 0 });
 
     // Cross-school isolation: School B kiosk must NOT see School A book
     const crossSearch = await app.inject({
@@ -403,7 +400,268 @@ describe("Physical Shelves, Vector QR Sticker PDF & KVKK-Safe Kiosk (PG16 integr
       url: `/api/v1/kiosk/${schoolBCode}/search?shelf=B2`,
     });
     expect(crossSearch.statusCode).toBe(200);
-    expect((crossSearch.json() as { items: unknown[] }).items).toHaveLength(0);
+    expect(crossSearch.json()).toEqual({
+      schoolCode: schoolBCode,
+      shelfCode: "B2",
+      available: { items: [], total: 0 },
+      onLoan: { items: [], total: 0 },
+    });
+  });
+
+  describe("shelf lookup split into available and on-loan copies", () => {
+    const loanedDonor = "Odunc Nusha Bagiscisi Test";
+    const titles = {
+      onShelf: `Rafta Duran ${suffix}`,
+      student: `Ogrencide Olan ${suffix}`,
+      teacher: `Ogretmende Olan ${suffix}`,
+      excluded: `Listelenmeyen ${suffix}`,
+      reference: `Basvuru Kaynagi ${suffix}`,
+      schoolB: `B Okulu Kitabi ${suffix}`,
+    };
+    const recordIds: string[] = [];
+    let onShelfMaterialId = "";
+    let studentMaterialId = "";
+    let teacherMaterialId = "";
+    let studentLoanId = "";
+    let assetCounter = 0;
+
+    async function addMaterial(
+      schoolId: string,
+      title: string,
+      values: Partial<typeof schoolMaterials.$inferInsert> = {},
+    ) {
+      const [record] = await db
+        .insert(catalogRecords)
+        .values({ title, author: "Sentetik Yazar", materialType: "book" })
+        .returning();
+      recordIds.push(record!.id);
+      const [material] = await db
+        .insert(schoolMaterials)
+        .values({ schoolId, catalogRecordId: record!.id, ...values })
+        .returning();
+      return material!.id;
+    }
+
+    async function addCopy(
+      schoolMaterialId: string,
+      values: Partial<typeof copies.$inferInsert> = {},
+    ) {
+      assetCounter += 1;
+      const [copy] = await db
+        .insert(copies)
+        .values({
+          schoolId: schoolAId,
+          unitId: unitAId,
+          shelfLocationId: shelfB2Id,
+          schoolMaterialId,
+          assetNumber: `SPLIT-${assetCounter}`,
+          ...values,
+        })
+        .returning();
+      return copy!.id;
+    }
+
+    async function addLoan(
+      copyId: string,
+      values: Partial<typeof loans.$inferInsert> = {},
+    ) {
+      const [loan] = await db
+        .insert(loans)
+        .values({
+          schoolId: schoolAId,
+          copyId,
+          studentId: studentAId,
+          checkedOutBy: adminAUserId,
+          academicYear: "2026-2027",
+          loanedAt: new Date("2027-01-01T09:00:00Z"),
+          dueAt: new Date("2027-01-15T09:00:00Z"),
+          ...values,
+        })
+        .returning();
+      return loan!.id;
+    }
+
+    async function lookUp(query: string, schoolCode = schoolACode) {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/v1/kiosk/${schoolCode}/search?${query}`,
+      });
+      expect(res.statusCode).toBe(200);
+      return res;
+    }
+
+    beforeAll(async () => {
+      onShelfMaterialId = await addMaterial(schoolAId, titles.onShelf);
+      await addCopy(onShelfMaterialId, { donorNote: donorSecret });
+
+      studentMaterialId = await addMaterial(schoolAId, titles.student);
+      const studentCopyId = await addCopy(studentMaterialId, {
+        loanStatus: "loaned",
+        donorNote: loanedDonor,
+        notes: "Gizli personel notu",
+      });
+      // An earlier, closed loan of the same copy must not show up.
+      await addLoan(studentCopyId, {
+        dueAt: new Date("2027-01-08T09:00:00Z"),
+        returnedAt: new Date("2027-01-05T09:00:00Z"),
+      });
+      // 22:30 UTC is already the next day in Türkiye.
+      studentLoanId = await addLoan(studentCopyId, {
+        dueAt: new Date("2027-01-19T22:30:00Z"),
+      });
+
+      teacherMaterialId = await addMaterial(schoolAId, titles.teacher);
+      await addLoan(await addCopy(teacherMaterialId, { loanStatus: "loaned" }), {
+        studentId: null,
+        borrowerUserId: adminAUserId,
+        dueAt: new Date("2027-02-03T09:00:00Z"),
+      });
+
+      const excludedId = await addMaterial(schoolAId, titles.excluded);
+      const lostCopyId = await addCopy(excludedId, { loanStatus: "lost" });
+      await addLoan(lostCopyId, {
+        returnedAt: new Date("2027-01-10T09:00:00Z"),
+        lostAt: new Date("2027-01-10T09:00:00Z"),
+      });
+      await addCopy(excludedId, { loanStatus: "withdrawn" });
+      await addCopy(excludedId, { loanStatus: "reserved" });
+      await addCopy(excludedId, { condition: "damaged" });
+      await addCopy(excludedId, { condition: "under_repair" });
+      await addCopy(excludedId, { deletedAt: new Date() });
+      await addLoan(
+        await addCopy(excludedId, { loanStatus: "loaned", condition: "damaged" }),
+      );
+      // Belongs to no shelf.
+      await addCopy(excludedId, { shelfLocationId: null });
+      await addCopy(
+        await addMaterial(schoolAId, titles.reference, { isLoanable: false }),
+      );
+      await addCopy(
+        await addMaterial(schoolAId, titles.excluded, { deletedAt: new Date() }),
+      );
+
+      const [shelfB] = await db
+        .insert(shelfLocations)
+        .values({ schoolId: schoolBId, libraryUnitId: unitBId, code: "B2" })
+        .returning();
+      await addCopy(await addMaterial(schoolBId, titles.schoolB), {
+        schoolId: schoolBId,
+        unitId: unitBId,
+        shelfLocationId: shelfB!.id,
+      });
+    });
+
+    afterAll(async () => {
+      await db.delete(loans).where(eq(loans.schoolId, schoolAId));
+      const materialIds = (
+        await db
+          .select({ id: schoolMaterials.id })
+          .from(schoolMaterials)
+          .where(inArray(schoolMaterials.catalogRecordId, recordIds))
+      ).map((row) => row.id);
+      await db
+        .delete(copies)
+        .where(inArray(copies.schoolMaterialId, materialIds));
+      await db
+        .delete(schoolMaterials)
+        .where(inArray(schoolMaterials.id, materialIds));
+      await db
+        .delete(catalogRecords)
+        .where(inArray(catalogRecords.id, recordIds));
+    });
+
+    it("lists borrowable copies and copies on loan apart, soonest return first", async () => {
+      const shelf = kioskShelfResponseSchema.parse(
+        (await lookUp("shelf=b2")).json(),
+      );
+      expect(shelf.available.total).toBe(2);
+      expect(
+        shelf.available.items.map((item) => item.materialId).sort(),
+      ).toEqual([materialAId, onShelfMaterialId].sort());
+      expect(shelf.onLoan.total).toBe(2);
+      expect(
+        shelf.onLoan.items.map((item) => [item.materialId, item.dueDate]),
+      ).toEqual([
+        [studentMaterialId, "2027-01-20"],
+        [teacherMaterialId, "2027-02-03"],
+      ]);
+    });
+
+    it("leaves out lost, withdrawn, reserved, damaged, deleted, unshelved and reference copies", async () => {
+      const { body } = await lookUp("shelf=B2");
+      expect(body).not.toContain(titles.excluded);
+      expect(body).not.toContain(titles.reference);
+    });
+
+    it("returns only book fields and the return date, never borrower, loan or donor data", async () => {
+      const res = await lookUp("shelf=B2");
+      const json = res.json<{
+        available: { items: object[] };
+        onLoan: { items: object[] };
+      }>();
+      const bookKeys = [
+        "author",
+        "coverVersion",
+        "hasCover",
+        "materialId",
+        "shelfCode",
+        "title",
+      ];
+      expect(Object.keys(json).sort()).toEqual([
+        "available",
+        "onLoan",
+        "schoolCode",
+        "shelfCode",
+      ]);
+      for (const item of json.available.items) {
+        expect(Object.keys(item).sort()).toEqual(bookKeys);
+      }
+      for (const item of json.onLoan.items) {
+        expect(Object.keys(item).sort()).toEqual([...bookKeys, "dueDate"].sort());
+      }
+      for (const secret of [
+        donorSecret,
+        loanedDonor,
+        "Gizli personel notu",
+        "Ogrenci\"",
+        "Admin A",
+        "SPLIT-",
+        studentAId,
+        adminAUserId,
+        studentLoanId,
+      ]) {
+        expect(res.body).not.toContain(secret);
+      }
+    });
+
+    it("keeps schools with the same shelf code apart", async () => {
+      expect((await lookUp("shelf=B2")).body).not.toContain(titles.schoolB);
+      const other = kioskShelfResponseSchema.parse(
+        (await lookUp("shelf=B2", schoolBCode)).json(),
+      );
+      expect(other.available.items.map((item) => item.title)).toEqual([
+        titles.schoolB,
+      ]);
+      expect(other.onLoan.total).toBe(0);
+    });
+
+    it("narrows both groups by the search text and reports totals beyond the limit", async () => {
+      const found = kioskShelfResponseSchema.parse(
+        (await lookUp(`shelf=B2&q=${encodeURIComponent(titles.student)}`)).json(),
+      );
+      expect(found.available.total).toBe(0);
+      expect(found.onLoan.items.map((item) => item.title)).toEqual([
+        titles.student,
+      ]);
+
+      const limited = kioskShelfResponseSchema.parse(
+        (await lookUp("shelf=B2&limit=1")).json(),
+      );
+      expect(limited.available.items).toHaveLength(1);
+      expect(limited.available.total).toBe(2);
+      expect(limited.onLoan.items).toHaveLength(1);
+      expect(limited.onLoan.total).toBe(2);
+    });
   });
 
   it("refuses NUL bytes anywhere in a public kiosk URL with 400", async () => {

@@ -6,11 +6,14 @@ import {
   type KioskMaterialItem,
   type KioskOverviewDto,
   type KioskSearchResponse,
+  type KioskShelfCopy,
+  type KioskShelfResponse,
 } from "@farabi/shared";
 import {
   catalogRecords,
   copies,
   libraryUnits,
+  loans,
   schoolMaterials,
   schools,
   shelfLocations,
@@ -79,9 +82,153 @@ async function resolveKioskSchool(db: FarabiDatabase, rawCode: string) {
   return school;
 }
 
+/** Titles found by name, author, Dewey code or ISBN, or by the asset number of one of their copies. */
+async function titleMatches(
+  db: FarabiDatabase,
+  schoolId: string,
+  q: string,
+): Promise<SQL> {
+  const parsed = parseBarcode(q);
+  const pattern = `%${escapeIlikePattern(q)}%`;
+
+  // Match by physical asset code without exposing donorNote or borrowers
+  const assetMatchRows = await db
+    .selectDistinct({ schoolMaterialId: copies.schoolMaterialId })
+    .from(copies)
+    .where(
+      and(
+        eq(copies.schoolId, schoolId),
+        isNull(copies.deletedAt),
+        eq(copies.assetNumber, q.trim().toUpperCase()),
+      ),
+    )
+    .limit(5);
+
+  return or(
+    searchMatches(catalogRecords.title, pattern),
+    searchMatches(catalogRecords.author, pattern),
+    searchMatches(catalogRecords.deweyCode, pattern),
+    ilike(catalogRecords.isbn, pattern),
+    parsed.kind === "ISBN_13"
+      ? eq(catalogRecords.isbn, parsed.normalized)
+      : undefined,
+    assetMatchRows.length > 0
+      ? inArray(
+          schoolMaterials.id,
+          assetMatchRows.map((r) => r.schoolMaterialId),
+        )
+      : undefined,
+  )!;
+}
+
+/**
+ * The copies that belong on a shelf: those ready to borrow, and those lent out with their return day.
+ * Lost, withdrawn, damaged, deleted, not loanable and reserved copies are in neither group.
+ * Reads nothing about the borrower: only the due date leaves the loans table.
+ */
+async function getShelfCopies(
+  db: FarabiDatabase,
+  schoolId: string,
+  shelfCode: string,
+  query: { q?: string | undefined; limit: number },
+): Promise<Pick<KioskShelfResponse, "available" | "onLoan">> {
+  const onThisShelf = and(
+    eq(copies.schoolId, schoolId),
+    isNull(copies.deletedAt),
+    eq(copies.condition, "good"),
+    isNull(schoolMaterials.deletedAt),
+    eq(shelfLocations.isActive, true),
+    eq(shelfLocations.code, shelfCode),
+    query.q ? await titleMatches(db, schoolId, query.q) : undefined,
+  );
+  const ownShelf = and(
+    eq(shelfLocations.id, copies.shelfLocationId),
+    eq(shelfLocations.schoolId, copies.schoolId),
+  );
+  const ownMaterial = and(
+    eq(schoolMaterials.id, copies.schoolMaterialId),
+    eq(schoolMaterials.schoolId, copies.schoolId),
+  );
+  const openLoan = and(
+    eq(loans.copyId, copies.id),
+    eq(loans.schoolId, copies.schoolId),
+    isNull(loans.returnedAt),
+  );
+  const bookFields = {
+    materialId: schoolMaterials.id,
+    title: catalogRecords.title,
+    author: catalogRecords.author,
+    coverVersion: schoolMaterials.coverVersion,
+    shelfCode: shelfLocations.code,
+    // Counted before the limit applies.
+    total: sql<number>`(count(*) over ())::int`,
+  };
+
+  const [availableRows, loanedRows] = await Promise.all([
+    db
+      .select(bookFields)
+      .from(copies)
+      .innerJoin(shelfLocations, ownShelf)
+      .innerJoin(schoolMaterials, ownMaterial)
+      .innerJoin(
+        catalogRecords,
+        eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+      )
+      .where(
+        and(
+          onThisShelf,
+          eq(copies.loanStatus, "available"),
+          eq(schoolMaterials.isLoanable, true),
+        ),
+      )
+      .orderBy(asc(catalogRecords.title), asc(copies.id))
+      .limit(query.limit),
+    db
+      .select({
+        ...bookFields,
+        dueDate: sql<string>`to_char(${loans.dueAt} at time zone 'Europe/Istanbul', 'YYYY-MM-DD')`,
+      })
+      .from(copies)
+      .innerJoin(shelfLocations, ownShelf)
+      .innerJoin(schoolMaterials, ownMaterial)
+      .innerJoin(
+        catalogRecords,
+        eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+      )
+      .innerJoin(loans, openLoan)
+      .where(and(onThisShelf, eq(copies.loanStatus, "loaned")))
+      // By title within a day: the exact due time would give away the order of lending.
+      .orderBy(
+        sql`(${loans.dueAt} at time zone 'Europe/Istanbul')::date`,
+        asc(catalogRecords.title),
+        asc(copies.id),
+      )
+      .limit(query.limit),
+  ]);
+
+  const toBook = (row: (typeof availableRows)[number]): KioskShelfCopy => ({
+    materialId: row.materialId,
+    title: row.title,
+    author: row.author,
+    ...coverFields(row.coverVersion),
+    shelfCode: row.shelfCode,
+  });
+  return {
+    available: {
+      items: availableRows.map(toBook),
+      total: availableRows[0]?.total ?? 0,
+    },
+    onLoan: {
+      items: loanedRows.map((row) => ({ ...toBook(row), dueDate: row.dueDate })),
+      total: loanedRows[0]?.total ?? 0,
+    },
+  };
+}
+
 /**
  * Public READ-ONLY KVKK-safe Break-Time Shelf Finder Kiosk API.
- * Strictly NEVER returns student PII, borrower info, due dates tied to users,
+ * Strictly NEVER returns student PII, borrower info, loan IDs or times (a lent
+ * copy only has the day it is due back),
  * donorNote (may contain student names), audit logs, or inactive/deleted materials.
  */
 export async function registerKioskRoutes(
@@ -180,85 +327,22 @@ export async function registerKioskRoutes(
       const school = await resolveKioskSchool(db, req.params.schoolCode);
       const query = kioskSearchQuerySchema.parse(req.query);
 
+      if (query.shelf) {
+        const response: KioskShelfResponse = {
+          schoolCode: school.code,
+          shelfCode: query.shelf,
+          ...(await getShelfCopies(db, school.id, query.shelf, query)),
+        };
+        return reply.code(200).send(response);
+      }
+
       const conditions: SQL[] = [
         eq(schoolMaterials.schoolId, school.id),
         isNull(schoolMaterials.deletedAt),
       ];
 
-      if (query.shelf) {
-        const shelfMatchedMaterials = await db
-          .selectDistinct({ schoolMaterialId: copies.schoolMaterialId })
-          .from(copies)
-          .innerJoin(
-            shelfLocations,
-            and(
-              eq(shelfLocations.id, copies.shelfLocationId),
-              eq(shelfLocations.schoolId, copies.schoolId),
-            ),
-          )
-          .where(
-            and(
-              eq(copies.schoolId, school.id),
-              isNull(copies.deletedAt),
-              eq(shelfLocations.isActive, true),
-              eq(shelfLocations.code, query.shelf),
-            ),
-          );
-
-        const ids = shelfMatchedMaterials.map((r) => r.schoolMaterialId);
-        if (ids.length === 0) {
-          const empty: KioskSearchResponse = {
-            schoolCode: school.code,
-            items: [],
-            total: 0,
-          };
-          return reply.code(200).send(empty);
-        }
-        conditions.push(inArray(schoolMaterials.id, ids));
-      }
-
-      if (query.q && query.q.length > 0) {
-        const parsed = parseBarcode(query.q);
-        const escaped = escapeIlikePattern(query.q);
-        const pattern = `%${escaped}%`;
-
-        const orClauses: SQL[] = [
-          searchMatches(catalogRecords.title, pattern),
-          searchMatches(catalogRecords.author, pattern),
-          searchMatches(catalogRecords.deweyCode, pattern),
-          ilike(catalogRecords.isbn, pattern),
-        ];
-
-        if (parsed.kind === "ISBN_13") {
-          orClauses.push(eq(catalogRecords.isbn, parsed.normalized));
-        }
-
-        // Also match by physical asset code without exposing donorNote or borrowers
-        const assetMatchRows = await db
-          .selectDistinct({ schoolMaterialId: copies.schoolMaterialId })
-          .from(copies)
-          .where(
-            and(
-              eq(copies.schoolId, school.id),
-              isNull(copies.deletedAt),
-              eq(copies.assetNumber, query.q.trim().toUpperCase()),
-            ),
-          )
-          .limit(5);
-
-        if (assetMatchRows.length > 0) {
-          orClauses.push(
-            inArray(
-              schoolMaterials.id,
-              assetMatchRows.map((r) => r.schoolMaterialId),
-            ),
-          );
-        }
-
-        const combined = or(...orClauses);
-        if (combined) {
-          conditions.push(combined);
-        }
+      if (query.q) {
+        conditions.push(await titleMatches(db, school.id, query.q));
       }
 
       const whereClause = and(...conditions);

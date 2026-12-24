@@ -27,6 +27,11 @@ export function formatDateTr(iso: string | null | undefined): string {
   return trDateFormatter.format(date);
 }
 
+/** Formats a calendar day (`YYYY-MM-DD`) as `DD.MM.YYYY`, the same in every time zone. */
+export function formatCalendarDateTr(day: string): string {
+  return day.split("-").reverse().join(".");
+}
+
 /**
  * Formats an ISO timestamp as `DD.MM.YYYY HH:mm` using Turkish locale rules.
  */
