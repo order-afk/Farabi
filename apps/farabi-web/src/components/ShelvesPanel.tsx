@@ -1,12 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { LibraryUnitDto, ShelfLocationDto } from "@farabi/shared";
 import {
   batchCreateShelvesGrid,
   createShelf,
   downloadShelfStickersPdf,
   listShelves,
+  runShelfBulkAction,
   updateShelf,
 } from "../lib/inventory-client";
+import { DeleteShelvesDialog, EditShelvesDialog } from "./ShelfBulkDialogs";
+import { filterShelves, ShelfList, type ShelfFilter } from "./ShelfList";
 
 const ROW_LETTERS = Array.from({ length: 26 }, (_, i) =>
   String.fromCharCode(65 + i),
@@ -37,8 +47,27 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
   const [creatingSingle, setCreatingSingle] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingLabel, setEditingLabel] = useState("");
+  const [filter, setFilter] = useState<ShelfFilter>("all");
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  /** Shelves whose switch, or a bulk action, is waiting for the server. */
+  const pending = useRef(new Set<string>());
+  /** Set when shelves may leave the list, and with them the control that has the focus. */
+  const keepFocus = useRef(false);
+
+  // Only what is listed can be selected, so nothing out of sight is ever changed.
+  const selected = filterShelves(shelves, filter).filter((shelf) =>
+    selectedIds.has(shelf.id),
+  );
+
+  useLayoutEffect(() => {
+    if (!keepFocus.current) return;
+    keepFocus.current = false;
+    if (document.activeElement === document.body) {
+      listRef.current?.focus({ preventScroll: true });
+    }
+  }, [shelves]);
 
   useEffect(() => {
     if (!selectedUnitId && activeUnits.length > 0) {
@@ -47,10 +76,9 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
   }, [activeUnits, selectedUnitId]);
 
   const loadShelves = useCallback(async () => {
-    setLoading(true);
-    setErrorMessage(null);
     try {
-      const res = await listShelves({ includeInactive: false });
+      const res = await listShelves({ includeInactive: true });
+      keepFocus.current = true;
       setShelves(res.items);
     } catch (err) {
       setErrorMessage(
@@ -125,30 +153,73 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
     }
   };
 
-  const handleSaveLabel = async (shelfId: string) => {
+  const replaceShelf = (updated: ShelfLocationDto) => {
+    keepFocus.current = true;
+    setShelves((prev) =>
+      prev.map((shelf) => (shelf.id === updated.id ? updated : shelf)),
+    );
+  };
+
+  const handleSaveLabel = async (shelf: ShelfLocationDto, label: string) => {
     setErrorMessage(null);
     try {
-      await updateShelf(shelfId, { label: editingLabel.trim() || null });
-      setEditingId(null);
-      setEditingLabel("");
-      await loadShelves();
+      replaceShelf(await updateShelf(shelf.id, { label: label.trim() || null }));
+      return true;
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Raf etiketi güncellenemedi.",
       );
+      return false;
     }
   };
 
-  const handleDeactivate = async (shelf: ShelfLocationDto) => {
+  const handleToggleActive = async (shelf: ShelfLocationDto) => {
+    if (pending.current.has(shelf.id)) return;
+    pending.current.add(shelf.id);
     setErrorMessage(null);
+    setFeedbackMessage(null);
     try {
-      await updateShelf(shelf.id, { isActive: false });
-      await loadShelves();
+      const updated = await updateShelf(shelf.id, { isActive: !shelf.isActive });
+      replaceShelf(updated);
+      setFeedbackMessage(
+        `${updated.code} rafı ${updated.isActive ? "aktife" : "pasife"} alındı.`,
+      );
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Raf pasife alınamadı.",
+        err instanceof Error ? err.message : "Raf durumu değiştirilemedi.",
       );
+    } finally {
+      pending.current.delete(shelf.id);
     }
+  };
+
+  const handleBulkStatus = async (action: "activate" | "deactivate") => {
+    if (pending.current.has("bulk")) return;
+    pending.current.add("bulk");
+    setErrorMessage(null);
+    setFeedbackMessage(null);
+    try {
+      const { updatedIds } = await runShelfBulkAction({
+        action,
+        ids: selected.map((shelf) => shelf.id),
+      });
+      await loadShelves();
+      setFeedbackMessage(
+        `${updatedIds.length} raf ${action === "activate" ? "aktife" : "pasife"} alındı.`,
+      );
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Rafların durumu değiştirilemedi.",
+      );
+    } finally {
+      pending.current.delete("bulk");
+    }
+  };
+
+  const handleDialogChanged = (message: string) => {
+    setErrorMessage(null);
+    setFeedbackMessage(message);
+    void loadShelves();
   };
 
   const handleDownloadPdf = async () => {
@@ -199,7 +270,7 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
           <button
             type="button"
             onClick={() => void handleDownloadPdf()}
-            disabled={downloadingPdf || shelves.length === 0}
+            disabled={downloadingPdf || !shelves.some((s) => s.isActive)}
             data-testid="shelf-stickers-pdf-btn"
             className="rounded px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
             style={{
@@ -213,34 +284,6 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
           </button>
         )}
       </div>
-
-      {errorMessage && (
-        <div
-          role="alert"
-          className="rounded border p-3 text-sm"
-          style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
-          }}
-        >
-          {errorMessage}
-        </div>
-      )}
-
-      {feedbackMessage && (
-        <div
-          role="status"
-          className="rounded border p-3 text-sm font-medium"
-          style={{
-            backgroundColor: "var(--farabi-teal-soft)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-teal-text)",
-          }}
-        >
-          {feedbackMessage}
-        </div>
-      )}
 
       {canMutate && activeUnits.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -460,145 +503,163 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
         </div>
       )}
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
-        <table
-          data-testid="shelves-table"
-          className="w-full text-left text-sm border-collapse"
-        >
-          <thead>
-            <tr
-              className="border-b text-xs uppercase"
-              style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+      <ShelfList
+        shelves={shelves}
+        loading={loading}
+        canMutate={canMutate}
+        filter={filter}
+        selectedIds={selectedIds}
+        listRef={listRef}
+        onFilterChange={(next) => {
+          setFilter(next);
+          setSelectedIds(new Set());
+        }}
+        onSelectionChange={setSelectedIds}
+        onToggleActive={(shelf) => void handleToggleActive(shelf)}
+        onSaveLabel={handleSaveLabel}
+      />
+
+      {/* Stays at the bottom of the screen, so messages and actions are in sight in a long list. */}
+      <div className="sticky bottom-0 z-20 space-y-2">
+        {errorMessage && (
+          <div
+            role="alert"
+            className="rounded border p-3 text-sm"
+            style={{
+              backgroundColor: "var(--alert-bg)",
+              borderColor: "var(--alert-border)",
+              color: "var(--alert-fg)",
+            }}
+          >
+            {errorMessage}
+          </div>
+        )}
+
+        {feedbackMessage && (
+          <div
+            className="flex items-center justify-between gap-3 rounded border p-3 text-sm font-medium"
+            style={{
+              backgroundColor: "var(--farabi-teal-soft)",
+              borderColor: "var(--farabi-border)",
+              color: "var(--farabi-teal-text)",
+            }}
+          >
+            <span role="status" data-testid="shelves-feedback">
+              {feedbackMessage}
+            </span>
+            <button
+              type="button"
+              aria-label="Bildirimi kapat"
+              onClick={() => setFeedbackMessage(null)}
+              className="shrink-0 rounded px-2 font-bold cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {canMutate && selected.length > 0 && (
+          <div
+            role="group"
+            aria-label="Seçili raflar için işlemler"
+            data-testid="shelf-bulk-bar"
+            className="flex flex-wrap items-center gap-2 rounded border-2 px-3 py-2.5 text-xs"
+            style={{
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-primary)",
+            }}
+          >
+            <span role="status" className="mr-auto text-sm font-bold">
+              {`${selected.length} raf seçili`}
+            </span>
+            <BulkButton
+              testId="shelf-bulk-activate"
+              onClick={() => void handleBulkStatus("activate")}
+            >
+              Aktife Al
+            </BulkButton>
+            <BulkButton
+              testId="shelf-bulk-deactivate"
+              onClick={() => void handleBulkStatus("deactivate")}
+            >
+              Pasife Al
+            </BulkButton>
+            <BulkButton testId="shelf-bulk-edit" onClick={() => setDialog("edit")}>
+              Toplu Düzenle
+            </BulkButton>
+            <BulkButton
+              testId="shelf-bulk-delete"
+              danger
+              onClick={() => setDialog("delete")}
+            >
+              Sil
+            </BulkButton>
+            <BulkButton
+              testId="shelf-bulk-clear"
+              onClick={() => {
+                setSelectedIds(new Set());
+                listRef.current?.focus({ preventScroll: true });
               }}
             >
-              <th className="px-3 py-2 font-bold">Raf Kodu</th>
-              <th className="px-3 py-2 font-bold">Birim</th>
-              <th className="px-3 py-2 font-bold">Konu / Etiket</th>
-              <th className="px-3 py-2 font-bold text-right">Nüsha</th>
-              {canMutate && (
-                <th className="px-3 py-2 font-bold text-right">İşlem</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td
-                  colSpan={canMutate ? 5 : 4}
-                  className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Raflar yükleniyor...
-                </td>
-              </tr>
-            ) : shelves.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={canMutate ? 5 : 4}
-                  className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Henüz fiziksel raf oluşturulmadı. Yukarıdan A1–D4 raf dizisi
-                  oluşturabilirsiniz.
-                </td>
-              </tr>
-            ) : (
-              shelves.map((shelf) => (
-                <tr
-                  key={shelf.id}
-                  className="border-t"
-                  style={{ borderColor: "var(--border-default)" }}
-                >
-                  <td className="px-3 py-2">
-                    <span
-                      className="rounded px-2 py-0.5 text-xs font-extrabold font-mono"
-                      style={{
-                        backgroundColor: "var(--farabi-primary)",
-                        color: "var(--farabi-on-primary)",
-                      }}
-                    >
-                      {shelf.code}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-xs">{shelf.libraryUnitName}</td>
-                  <td className="px-3 py-2 text-xs">
-                    {editingId === shelf.id ? (
-                      <div className="flex gap-1.5 items-center">
-                        <input
-                          type="text"
-                          value={editingLabel}
-                          onChange={(e) => setEditingLabel(e.target.value)}
-                          className="rounded border px-2 py-1 text-xs"
-                          style={{
-                            backgroundColor: "var(--surface-card)",
-                            borderColor: "var(--border-default)",
-                            color: "var(--text-primary)",
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveLabel(shelf.id)}
-                          className="rounded px-2 py-1 text-[11px] font-bold cursor-pointer"
-                          style={{
-                            backgroundColor: "var(--farabi-primary)",
-                            color: "var(--farabi-on-primary)",
-                          }}
-                        >
-                          Kaydet
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                          className="rounded border px-2 py-1 text-[11px] cursor-pointer"
-                          style={{ borderColor: "var(--border-default)" }}
-                        >
-                          İptal
-                        </button>
-                      </div>
-                    ) : (
-                      <span>{shelf.label ?? "—"}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-right font-mono text-xs">
-                    {shelf.copyCount}
-                  </td>
-                  {canMutate && (
-                    <td className="px-3 py-2 text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(shelf.id);
-                            setEditingLabel(shelf.label ?? "");
-                          }}
-                          className="rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer"
-                          style={{ borderColor: "var(--farabi-border)" }}
-                        >
-                          Etiket
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeactivate(shelf)}
-                          className="rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer"
-                          style={{ borderColor: "var(--farabi-border)" }}
-                        >
-                          Pasife Al
-                        </button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              Seçimi Kaldır
+            </BulkButton>
+          </div>
+        )}
       </div>
+
+      {dialog === "edit" && (
+        <EditShelvesDialog
+          shelves={selected}
+          units={activeUnits}
+          returnFocusRef={listRef}
+          onClose={() => setDialog(null)}
+          onChanged={handleDialogChanged}
+        />
+      )}
+      {dialog === "delete" && (
+        <DeleteShelvesDialog
+          shelves={selected}
+          returnFocusRef={listRef}
+          onClose={() => setDialog(null)}
+          onChanged={handleDialogChanged}
+        />
+      )}
     </section>
+  );
+}
+
+function BulkButton({
+  testId,
+  danger = false,
+  onClick,
+  children,
+}: {
+  testId: string;
+  danger?: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      className="rounded border px-3 py-1.5 font-bold cursor-pointer"
+      style={
+        danger
+          ? {
+              backgroundColor: "var(--alert-bg)",
+              borderColor: "var(--alert-border)",
+              color: "var(--alert-fg)",
+            }
+          : {
+              backgroundColor: "var(--surface-page)",
+              borderColor: "var(--border-default)",
+              color: "var(--text-primary)",
+            }
+      }
+    >
+      {children}
+    </button>
   );
 }

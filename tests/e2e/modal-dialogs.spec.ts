@@ -125,6 +125,26 @@ test.describe("Every modal dialog takes, keeps and returns the keyboard focus", 
     await expect(page.getByTestId("loans-feedback")).toContainText("iade alındı");
   });
 
+  test("bulk edit and delete of shelves", async ({ page }) => {
+    await login(page, "synthetic.librarian");
+    await page.getByTestId("nav-units").click();
+    const code = `DLG${String(Date.now()).slice(-6)}`;
+    await page.getByTestId("shelf-single-code-input").fill(code);
+    await page.getByTestId("shelf-single-submit").click();
+    await page.getByRole("checkbox", { name: `${code} rafını seç` }).check();
+    await checkDialog(page, {
+      name: "Rafları Toplu Düzenle",
+      trigger: page.getByTestId("shelf-bulk-edit"),
+    });
+    await checkDialog(page, {
+      name: "Rafları Sil",
+      trigger: page.getByTestId("shelf-bulk-delete"),
+    });
+    await page.getByTestId("shelf-bulk-delete").click();
+    await page.getByTestId("shelf-delete-confirm").click();
+    await expect(page.getByTestId("shelves-feedback")).toHaveText("1 raf silindi.");
+  });
+
   test("student password reset, opened from a menu that closes", async ({ page }) => {
     await login(page, "synthetic.librarian");
     await page.getByTestId("nav-students").click();

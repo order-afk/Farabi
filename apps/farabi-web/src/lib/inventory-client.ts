@@ -9,6 +9,7 @@ import {
   materialSummaryDtoSchema,
   paginatedCatalogResponseSchema,
   paginatedCopiesResponseSchema,
+  shelfBulkResponseSchema,
   shelfLocationDtoSchema,
   shelfLocationsListResponseSchema,
   type BarcodeLookupResponse,
@@ -26,6 +27,8 @@ import {
   type MaterialSummaryDto,
   type PaginatedCatalogResponse,
   type PaginatedCopiesResponse,
+  type ShelfBulkRequest,
+  type ShelfBulkResponse,
   type ShelfLocationDto,
   type ShelfLocationsListResponse,
   type UpdateCopyInput,
@@ -324,6 +327,21 @@ export function updateShelf(
     {
       method: "PATCH",
       body: JSON.stringify(input),
+    },
+  );
+}
+
+/** One action for several shelves. Shelves that had to be left alone are in `blocked`. */
+export function runShelfBulkAction(
+  request: ShelfBulkRequest,
+): Promise<ShelfBulkResponse> {
+  return requestJson(
+    "/api/v1/inventory/shelves/bulk",
+    shelfBulkResponseSchema,
+    "Toplu raf işlemi tamamlanamadı.",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
     },
   );
 }

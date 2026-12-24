@@ -110,6 +110,82 @@ export type UpdateShelfLocationParsed = z.infer<
   typeof updateShelfLocationInputSchema
 >;
 
+/** Far more than one screen of shelves; keeps a single transaction bounded. */
+export const SHELF_BULK_MAX_COUNT = 1000;
+
+const shelfBulkIdsSchema = z
+  .array(z.string().uuid("Geçersiz raf kimliği."))
+  .min(1, "En az bir raf seçin.")
+  .max(
+    SHELF_BULK_MAX_COUNT,
+    `Tek seferde en fazla ${SHELF_BULK_MAX_COUNT} raf seçilebilir.`,
+  )
+  .transform((ids) => [...new Set(ids.map((id) => id.toLowerCase()))]);
+
+/** Strict: a field that shelves cannot share, such as the code, is refused rather than ignored. */
+const shelfBulkChangesSchema = z
+  .strictObject({
+    libraryUnitId: z
+      .string()
+      .uuid("Geçersiz kütüphane birimi kimliği.")
+      .optional(),
+    label: z
+      .string({ error: "Raf etiketi metin olmalıdır." })
+      .trim()
+      .max(120, "Raf etiketi en fazla 120 karakter olabilir.")
+      .nullable()
+      .optional(),
+  })
+  .refine((data) => Object.values(data).some((val) => val !== undefined), {
+    message: "Güncellenecek en az bir raf alanı belirtilmelidir.",
+  });
+
+export const shelfBulkRequestSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.enum(["activate", "deactivate", "delete"]),
+    ids: shelfBulkIdsSchema,
+  }),
+  z.object({
+    action: z.literal("update"),
+    ids: shelfBulkIdsSchema,
+    changes: shelfBulkChangesSchema,
+  }),
+]);
+
+export type ShelfBulkRequest = z.input<typeof shelfBulkRequestSchema>;
+export type ShelfBulkRequestParsed = z.infer<typeof shelfBulkRequestSchema>;
+
+export const shelfBulkBlockedSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  /** Copies on the shelf now, without archived ones. */
+  copyCount: z.number().int().min(0),
+  reason: z.enum([
+    /** Not deleted: there are books on it. */
+    "HAS_COPIES",
+    /** Not deleted: archived copies still name it as their shelf. */
+    "HAS_ARCHIVED_COPIES",
+    /** Not moved: the target unit already has a shelf with this code. */
+    "CODE_TAKEN",
+  ]),
+});
+
+export type ShelfBulkBlocked = z.infer<typeof shelfBulkBlockedSchema>;
+
+export const shelfBulkResponseSchema = z.object({
+  /** Shelves that now are as requested, including those that already were. */
+  updatedIds: z.array(z.string().uuid()),
+  deletedIds: z.array(z.string().uuid()),
+  /** Left exactly as they were. */
+  blocked: z.array(shelfBulkBlockedSchema),
+  /** Unknown to the school, e.g. deleted by somebody else in the meantime. */
+  notFoundIds: z.array(z.string().uuid()),
+  /** Copies that went to another unit together with their shelf. */
+  movedCopyCount: z.number().int().min(0),
+});
+
+export type ShelfBulkResponse = z.infer<typeof shelfBulkResponseSchema>;
+
 const rowLetterSchema = z
   .string({ error: "Satır harfi zorunludur." })
   .trim()
