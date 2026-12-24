@@ -10,7 +10,7 @@ import {
   type LibraryUnitType,
   type MaterialType,
 } from "./constants";
-import { materialCoverResponseSchema } from "./cover-schemas";
+import { materialCoverOriginSchema, materialCoverResponseSchema } from "./cover-schemas";
 import { paginationQuerySchema } from "./schemas";
 import {
   copyShelfLocationRefSchema,
@@ -637,6 +637,8 @@ export type PaginatedCopiesResponse = z.infer<
 
 export const materialDetailDtoSchema = materialSummaryDtoSchema.extend({
   copies: z.array(copyDetailDtoSchema).optional(),
+  /** For staff only. */
+  coverOrigin: materialCoverOriginSchema.optional(),
 });
 
 export type MaterialDetailDto = z.infer<typeof materialDetailDtoSchema>;

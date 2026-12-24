@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createBookMetadataClient } from "./client";
 import { parseGoogleBooks, parseOpenLibrary, parsePublishedYear } from "./providers";
-import { fakeUpstream, googleBody, openLibraryBody } from "./test-upstream";
+import {
+  fakeUpstream,
+  googleBody,
+  openLibraryBody,
+  openLibraryCover,
+  openLibrarySearchBody,
+} from "./test-upstream";
 
 const ISBN = "9789750719387";
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -169,38 +175,168 @@ describe("createBookMetadataClient", () => {
     expect(await client.fetchMetadata(ISBN)).toEqual({ status: "unavailable" });
     expect(Date.now() - started).toBeLessThan(2000);
   });
+});
+
+describe("covers", () => {
+  const BOOK = {
+    title: "KÜRK MANTOLU MADONNA",
+    author: "Sabahattin Ali",
+    publisher: "Sentetik Yayınevi",
+    language: "tr",
+  };
+  const image = { bytes: PNG, headers: { "content-type": "image/png" } };
+  const byIsbn = { json: openLibraryBody(ISBN, { title: "X", cover: openLibraryCover(77) }) };
+  const byTitle = {
+    json: openLibrarySearchBody({
+      title: "Kürk Mantolu Madonna",
+      author: "Sabahattin Ali",
+      coverId: 88,
+    }),
+  };
+  const googleVolume = {
+    json: googleBody(ISBN, {
+      title: "Kürk Mantolu Madonna",
+      authors: ["Sabahattin Ali"],
+      imageLinks: { thumbnail: "http://127.0.0.1/kotu.svg" },
+    }),
+  };
+  const setUp = (
+    replies: Parameters<typeof fakeUpstream>[0],
+    options: { online?: boolean; googleApiKey?: string } = {},
+  ) => {
+    const upstream = fakeUpstream(replies);
+    return {
+      requests: upstream.requests,
+      client: createBookMetadataClient({
+        online: true,
+        transport: upstream.transport,
+        ...options,
+      }),
+    };
+  };
 
   it("fetches a cover through the Internet Archive, medium when large is too big", async () => {
-    const upstream = fakeUpstream({
+    const { client, requests } = setUp({
+      openLibrary: byIsbn,
       cover: (url) =>
-        url.hostname === "covers.openlibrary.org" && url.pathname.endsWith("-L.jpg")
-          ? { bytes: Buffer.alloc(200 * 1024) }
-          : url.hostname === "covers.openlibrary.org"
-            ? { status: 302, headers: { location: "https://ia800.us.archive.org/m" } }
-            : { bytes: PNG, headers: { "content-type": "image/png" } },
-    });
-    const client = createBookMetadataClient({
-      online: true,
-      transport: upstream.transport,
+        url.hostname !== "covers.openlibrary.org"
+          ? image
+          : url.pathname.endsWith("-L.jpg")
+            ? { bytes: Buffer.alloc(200 * 1024) }
+            : { status: 302, headers: { location: "https://ia800.us.archive.org/m" } },
     });
     expect(await client.fetchCover(ISBN)).toMatchObject({
       status: "found",
+      source: "open_library",
       image: { mime: "image/png", byteLength: PNG.length },
     });
+    // By the image's id: the source limits downloads by ISBN.
+    expect(requests.map(({ url }) => url.pathname)).toEqual([
+      "/api/books",
+      "/b/id/77-L.jpg",
+      "/b/id/77-M.jpg",
+      "/m",
+    ]);
   });
 
   it.each([
-    ["not_found", { status: 404 }],
-    ["unusable", { bytes: Buffer.from("<svg>") }],
-    ["unusable", { status: 302, headers: { location: "https://192.168.1.1/x.jpg" } }],
-    ["unavailable", "network"],
-  ] as const)("reports a cover as %s", async (status, reply) => {
-    const upstream = fakeUpstream({ cover: () => reply });
-    const client = createBookMetadataClient({
-      online: true,
-      transport: upstream.transport,
+    ["not_found", { status: 404 }, undefined],
+    ["unusable", { bytes: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'>") }, undefined],
+    ["unusable", { bytes: Buffer.alloc(200 * 1024) }, undefined],
+    ["unusable", { status: 302, headers: { location: "https://192.168.1.1/x.jpg" } }, undefined],
+    ["unusable", { status: 302, headers: { location: "http://archive.org/x.jpg" } }, undefined],
+    ["unavailable", "network", "offline"],
+    ["unavailable", { status: 403 }, "rate_limited"],
+    ["unavailable", { status: 429 }, "rate_limited"],
+    ["unavailable", { status: 503 }, "rate_limited"],
+  ] as const)("reports a cover as %s after %j", async (status, reply, reason) => {
+    const { client, requests } = setUp({ openLibrary: byIsbn, cover: () => reply });
+    const result = await client.fetchCover(ISBN);
+    expect(result).toEqual(reason ? { status, reason } : { status });
+    expect(requests.map(({ url }) => url.hostname)).not.toContain("192.168.1.1");
+  });
+
+  it("asks Google when Open Library has none, and builds the image address itself", async () => {
+    const { client, requests } = setUp(
+      { openLibrary: { json: {} }, google: googleVolume, cover: () => image },
+      { googleApiKey: "sentetik-anahtar" },
+    );
+    expect(await client.fetchCover(ISBN)).toMatchObject({
+      status: "found",
+      source: "google_books",
     });
-    expect(await client.fetchCover(ISBN)).toEqual({ status });
-    expect(upstream.requests.map(({ url }) => url.hostname)).not.toContain("192.168.1.1");
+    const last = requests.at(-1)!;
+    expect(last.url.origin).toBe("https://books.google.com");
+    expect(last.url.searchParams.get("id")).toBe("sentetik_ID-1");
+    expect(last.headers).not.toHaveProperty("x-goog-api-key");
+  });
+
+  it("finds the cover by title and author, and sends nothing else", async () => {
+    const { client, requests } = setUp({ openLibrary: byTitle, cover: () => image });
+    expect(await client.findCover(BOOK)).toMatchObject({ status: "found" });
+    const [search, download] = requests;
+    expect(search!.url.searchParams.get("title")).toBe(BOOK.title);
+    expect(search!.url.searchParams.get("author")).toBe(BOOK.author);
+    // The source leaves out all editions without it.
+    expect(search!.url.searchParams.get("fields")?.split(",")).toContain("key");
+    expect(decodeURIComponent(search!.url.href)).not.toContain("Sentetik");
+    expect(download!.url.pathname).toBe("/b/id/88-L.jpg");
+  });
+
+  it("downloads nothing for a book that is not certain", async () => {
+    const { client, requests } = setUp(
+      {
+        openLibrary: {
+          json: openLibrarySearchBody(
+            { title: "Kürk Mantolu Madona Özeti", author: "Sabahattin Ali", coverId: 1 },
+            { title: "Kürk Mantolu Madonna", author: "Başka Yazar", coverId: 2 },
+            { title: "Kürk Mantolu Madonna", author: "Sabahattin Ali" },
+          ),
+        },
+        google: { json: {} },
+        cover: () => image,
+      },
+      { googleApiKey: "sentetik-anahtar" },
+    );
+    expect(await client.findCover(BOOK)).toEqual({ status: "not_found" });
+    expect(requests.map(({ url }) => url.hostname)).toEqual([
+      "openlibrary.org",
+      "www.googleapis.com",
+    ]);
+  });
+
+  it("does not call a book unknown while one of the sources cannot be asked", async () => {
+    const { client } = setUp(
+      { openLibrary: { status: 429 }, google: { json: {} } },
+      { googleApiKey: "sentetik-anahtar" },
+    );
+    expect(await client.findCover(BOOK)).toEqual({
+      status: "unavailable",
+      reason: "rate_limited",
+    });
+  });
+
+  it("tries once more when a connection breaks", async () => {
+    let broken = 0;
+    const once = <T>(reply: T) => {
+      let first = true;
+      return () => {
+        if (!first) return reply;
+        first = false;
+        broken += 1;
+        return "network" as const;
+      };
+    };
+    const { client } = setUp({ openLibrary: once(byTitle), cover: once(image) });
+    expect(await client.findCover(BOOK)).toMatchObject({ status: "found" });
+    expect(broken).toBe(2);
+  });
+
+  it("asks nobody when the server is to stay offline", async () => {
+    const { client, requests } = setUp({ openLibrary: byTitle }, { online: false });
+    expect(client.online).toBe(false);
+    expect(await client.findCover(BOOK)).toEqual({ status: "unavailable", reason: "offline" });
+    expect(await client.fetchCover(ISBN)).toEqual({ status: "unavailable", reason: "offline" });
+    expect(requests).toEqual([]);
   });
 });

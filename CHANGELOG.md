@@ -25,11 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - "Evden Kitap Ekle" and "Kitabı Düzenle" fill in title, author, publisher, year and page count from the ISBN, as soon as it is typed or scanned. The server looks in the school catalog, then among books found before, then at Google Books and Open Library; it sends them only the ISBN. New settings: `BOOK_METADATA_ONLINE` and `GOOGLE_BOOKS_API_KEY`, which Google Books needs (see `docs/lan-deployment.md`). Migration `0012` adds publisher, year and `isbn_unverified` to personal books, and a table of books found online.
 
+- The server finds missing book covers at Open Library and, with an API key, Google Books. Titles added or imported with an ISBN get their cover in the background. For all others, administrators start "Eksik Kapakları İnternetten Tamamla" in "Ayarlar & Yedek", which shows its progress and can be paused, resumed and cancelled; without an ISBN it accepts a cover only if title and author clearly match. Covers that staff uploaded or removed are never changed, and the page of a title tells staff when its cover was added automatically. Without internet the job pauses. In the API: `GET`, `POST` and `PATCH /api/v1/inventory/cover-backfill`. Migration `0013` adds the columns and the job table; covers that exist now count as chosen by staff.
+
 ### Changed
 
 - **Breaking (API):** a new personal book needs a valid ISBN; `POST /api/v1/reading/entries` answers 400 without one. If neither the school nor the online sources know the ISBN, the book can still be typed in and is marked "ISBN doğrulanmadı". Books added earlier without an ISBN stay and can be edited. ISBNs are stored as ISBN-13, and other product barcodes are no longer taken for ISBNs.
 - **Breaking (API):** the ISBN lookup is now `POST /api/v1/reading/isbn-lookup` with `{ "isbn": "…" }`, limited to 20 per minute and user. The old `GET ?code=` form is gone.
-- Fetching a cover by ISBN also refuses addresses that resolve into the local network.
+- Fetching a cover by ISBN also refuses addresses that resolve into the local network, and asks Google Books too if a key is set.
 - Changes to a single shelf are now recorded in the audit log.
 - The kiosk shows a shelf in two groups: "Şu An Bu Rafta (Mevcut)" with the copies ready to borrow, and below it "Bu Rafın Ödünçteki Kitapları (Ödünçte)" with the day each book is due back. Lost, withdrawn, damaged, reserved and reference-only copies are in neither. Nothing about the borrower or the loan is shown or sent.
 - **Breaking (API):** `GET /api/v1/kiosk/:schoolCode/search` with `shelf` now answers `{ schoolCode, shelfCode, available, onLoan }`, each group with `items` (one per copy) and `total`, instead of a list of titles. Without `shelf` nothing changes.

@@ -28,6 +28,7 @@ import {
   uploadSchoolLogo,
 } from "../lib/reports-client";
 import { triggerBrowserDownload } from "../lib/transfer-client";
+import { CoverBackfillPanel } from "./CoverBackfillPanel";
 import { SchoolLogoBadge } from "./SchoolLogoBadge";
 
 function formatAge(hours: number): string {
@@ -428,6 +429,8 @@ export default function OpsSettingsPage({
           </div>
         </section>
       )}
+
+      <CoverBackfillPanel canControl={isSchoolAdmin} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         <section

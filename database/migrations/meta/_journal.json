@@ -92,6 +92,13 @@
       "when": 1798135470439,
       "tag": "0012_personal_book_isbn",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798140634160,
+      "tag": "0013_automatic_covers",
+      "breakpoints": true
     }
   ]
 }

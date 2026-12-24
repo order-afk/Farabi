@@ -7,6 +7,7 @@ import {
 import type { FarabiDatabase } from "../../db/index";
 import { AppError } from "../../errors";
 import type { createAuthGuards } from "../../plugins/auth-guard";
+import type { CoverWorker } from "../covers/worker";
 import {
   commitMebImport,
   exportMebWorkbook,
@@ -16,6 +17,7 @@ import {
 interface RegisterMebTransferRoutesDeps {
   db: FarabiDatabase;
   guards: ReturnType<typeof createAuthGuards>;
+  coverWorker: CoverWorker;
 }
 
 const XLSX_MIME_TYPE =
@@ -30,7 +32,7 @@ export async function registerMebTransferRoutes(
   app: FastifyInstance,
   deps: RegisterMebTransferRoutesDeps,
 ): Promise<void> {
-  const { db, guards } = deps;
+  const { db, guards, coverWorker } = deps;
 
   await app.register(async (scoped) => {
     await scoped.register(multipart, {
@@ -137,6 +139,7 @@ export async function registerMebTransferRoutes(
       async (req, reply) => {
         const body = mebImportCommitRequestSchema.parse(req.body);
         const result = await commitMebImport(db, req.auth!, body);
+        coverWorker.wake();
         return reply.code(201).send(result);
       },
     );

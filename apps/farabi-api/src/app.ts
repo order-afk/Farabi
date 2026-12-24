@@ -33,6 +33,8 @@ import {
 } from "./modules/book-metadata/client";
 import { registerCatalogRoutes } from "./modules/catalog/routes";
 import { registerCirculationRoutes } from "./modules/circulation/routes";
+import { registerCoverRoutes } from "./modules/covers/routes";
+import { createCoverWorker, type CoverWorkerOptions } from "./modules/covers/worker";
 import { registerCopyRoutes } from "./modules/copies/routes";
 import { registerShelfRoutes } from "./modules/inventory/shelves-routes";
 import { registerKioskRoutes } from "./modules/kiosk/routes";
@@ -54,6 +56,8 @@ export interface BuildAppOptions {
   logger?: boolean;
   /** Replaces the client that asks Google Books and Open Library. */
   bookMetadata?: BookMetadataClient;
+  /** Looks for covers in the background. Without this the app only notes what is to be done. */
+  coverWorker?: CoverWorkerOptions;
   /** Receives log lines instead of stdout. */
   logStream?: { write(line: string): void };
   /** Called for every route as it is registered, so tests can check them all. */
@@ -233,14 +237,29 @@ export async function buildApp(
       googleApiKey: config.googleBooksApiKey,
     });
 
+  const coverWorker = createCoverWorker(
+    { db, bookMetadata, log: app.log },
+    opts.coverWorker,
+  );
+  if (opts.coverWorker) {
+    app.addHook("onReady", async () => coverWorker.start());
+    app.addHook("onClose", () => coverWorker.stop());
+  }
+
   await registerAuthRoutes(app, { db, config, guards });
   await registerUnitRoutes(app, { db, guards });
-  await registerCatalogRoutes(app, { db, guards, bookMetadata });
+  await registerCatalogRoutes(app, { db, guards, bookMetadata, coverWorker });
+  await registerCoverRoutes(app, {
+    db,
+    guards,
+    online: bookMetadata.online,
+    worker: coverWorker,
+  });
   await registerCopyRoutes(app, { db, guards });
   await registerBarcodeRoutes(app, { db, guards });
   await registerCirculationRoutes(app, { db, guards });
   await registerReservationRoutes(app, { db, guards });
-  await registerMebTransferRoutes(app, { db, guards });
+  await registerMebTransferRoutes(app, { db, guards, coverWorker });
   await registerLabelRoutes(app, { db, guards });
   await registerStudentRoutes(app, { db, guards });
   await registerTeacherRoutes(app, { db, guards });

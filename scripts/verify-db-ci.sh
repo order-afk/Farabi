@@ -36,6 +36,7 @@ UNION ALL SELECT 'reservations', count(*) FROM reservations
 UNION ALL SELECT 'damage_reports', count(*) FROM damage_reports
 UNION ALL SELECT 'inventory_sessions', count(*) FROM inventory_sessions
 UNION ALL SELECT 'inventory_scans', count(*) FROM inventory_scans
+UNION ALL SELECT 'cover_backfill_jobs', count(*) FROM cover_backfill_jobs
 UNION ALL SELECT 'audit_logs', count(*) FROM audit_logs
 UNION ALL SELECT 'refresh_tokens', count(*) FROM refresh_tokens
 ORDER BY 1;

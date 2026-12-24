@@ -168,6 +168,43 @@ test.describe("Text contrast in all themes (WCAG AA)", () => {
     expect(await lowContrastText(page, ["terracotta", "graphite"])).toEqual([]);
   });
 
+  test("search for missing covers, running, paused and refused", async ({ page }) => {
+    test.setTimeout(60_000);
+    const job = {
+      status: "running",
+      pauseReason: null as string | null,
+      total: 1400,
+      processed: 350,
+      matched: 200,
+      skipped: 145,
+      failed: 5,
+      startedAt: "2027-01-20T09:00:00.000Z",
+      finishedAt: null,
+    };
+    await page.route("**/inventory/cover-backfill", (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 409,
+            json: { error: { code: "COVER_BACKFILL_STATE_CHANGED", message: "Durum değişmiş." } },
+          })
+        : route.fulfill({ json: { online: true, missingCovers: 1200, eligible: 1050, job } }),
+    );
+    await page.goto("/");
+    await page.getByTestId("login-username").fill("synthetic.school.admin");
+    await page.getByTestId("login-password").fill(PASSWORD);
+    await page.getByTestId("login-submit").click();
+    await page.getByTestId("nav-ops").click();
+    const panel = '[data-testid="cover-backfill-panel"]';
+    await expect(page.locator(panel)).toContainText("%25");
+    expect(await lowContrastText(page, ACCENTS, panel)).toEqual([]);
+
+    Object.assign(job, { status: "paused", pauseReason: "offline" });
+    await page.getByTestId("cover-backfill-pause").click();
+    await expect(page.locator(panel).getByRole("alert")).toBeVisible();
+    await expect(page.getByTestId("cover-backfill-resume")).toBeVisible();
+    expect(await lowContrastText(page, ACCENTS, panel)).toEqual([]);
+  });
+
   test("adding a book by ISBN: found, not found and refused", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/");

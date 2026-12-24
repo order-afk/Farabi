@@ -1,4 +1,7 @@
 import {
+  coverBackfillResponseSchema,
+  type CoverBackfillAction,
+  type CoverBackfillResponse,
   barcodeLookupResponseSchema,
   batchCreateShelvesResponseSchema,
   copyDetailDtoSchema,
@@ -191,6 +194,37 @@ export function fetchMaterialCoverByIsbn(
     {
       method: "POST",
     },
+  );
+}
+
+const COVER_BACKFILL_PATH = "/api/v1/inventory/cover-backfill";
+
+export function fetchCoverBackfill(): Promise<CoverBackfillResponse> {
+  return requestJson(
+    COVER_BACKFILL_PATH,
+    coverBackfillResponseSchema,
+    "Eksik kapakların durumu yüklenemedi.",
+    { method: "GET" },
+  );
+}
+
+export function startCoverBackfill(): Promise<CoverBackfillResponse> {
+  return requestJson(
+    COVER_BACKFILL_PATH,
+    coverBackfillResponseSchema,
+    "Kapak tamamlama işlemi başlatılamadı.",
+    { method: "POST" },
+  );
+}
+
+export function changeCoverBackfill(
+  action: CoverBackfillAction,
+): Promise<CoverBackfillResponse> {
+  return requestJson(
+    COVER_BACKFILL_PATH,
+    coverBackfillResponseSchema,
+    "Kapak tamamlama işlemi değiştirilemedi.",
+    { method: "PATCH", body: JSON.stringify({ action }) },
   );
 }
 
