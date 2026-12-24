@@ -40,7 +40,7 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: "pnpm --filter @farabi/api start",
+          command: "pnpm --filter @farabi/api exec tsx src/e2e-server.ts",
           url: "http://127.0.0.1:3000/health",
           timeout: 30_000,
           reuseExistingServer: !process.env.CI,
@@ -59,8 +59,6 @@ export default defineConfig({
             API_HOST: "127.0.0.1",
             AUTH_RATE_LIMIT_MAX: "200",
             AUTH_RATE_LIMIT_WINDOW_MS: "60000",
-            // The tests must not depend on, or bother, Google Books and Open Library.
-            BOOK_METADATA_ONLINE: "false",
           },
         },
         {

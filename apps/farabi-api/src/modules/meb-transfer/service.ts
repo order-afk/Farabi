@@ -28,6 +28,7 @@ import {
   lockSchoolMaterialsInTx,
   offerAvailableCopiesToQueueInTx,
 } from "../circulation/service";
+import { coverSearchFor } from "../covers/cover-status";
 import { writeAuditLog } from "../inventory-helpers";
 
 /**
@@ -550,6 +551,7 @@ export async function commitMebImport(
             schoolId,
             catalogRecordId: catalog.id,
             isLoanable: true,
+            ...coverSearchFor(row.isbn),
           })
           .returning({ id: schoolMaterials.id });
 

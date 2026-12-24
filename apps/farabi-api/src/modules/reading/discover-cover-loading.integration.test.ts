@@ -111,6 +111,7 @@ describe("Discover ranks titles without loading any cover (PostgreSQL 16)", () =
           schoolId,
           catalogRecordId: catalog!.id,
           coverDataUrl: cover,
+          ...(i % 2 ? { coverStatus: "fetched", coverSource: "open_library" } : {}),
           createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
         })
         .returning({ id: schoolMaterials.id });

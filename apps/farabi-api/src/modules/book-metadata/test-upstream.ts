@@ -13,10 +13,12 @@ type UpstreamReply =
   | "network"
   | "hang";
 
+type ReplyTo = (url: URL) => UpstreamReply | Promise<UpstreamReply>;
+
 interface Upstream {
-  google?: UpstreamReply;
-  openLibrary?: UpstreamReply;
-  cover?: (url: URL) => UpstreamReply;
+  google?: UpstreamReply | ReplyTo;
+  openLibrary?: UpstreamReply | ReplyTo;
+  cover?: ReplyTo;
 }
 
 /** `replies` may be changed while a test runs. */
@@ -24,12 +26,13 @@ export function fakeUpstream(replies: Upstream) {
   const requests: Array<{ url: URL; headers: Record<string, string> }> = [];
   const transport: HttpTransport = async (url, { headers, signal }) => {
     requests.push({ url, headers });
-    const reply =
-      (url.hostname === "www.googleapis.com"
+    const source =
+      url.hostname === "www.googleapis.com"
         ? replies.google
         : url.hostname === "openlibrary.org"
           ? replies.openLibrary
-          : replies.cover?.(url)) ?? "network";
+          : replies.cover;
+    const reply = (typeof source === "function" ? await source(url) : source) ?? "network";
     if (reply === "network") {
       throw new Error("ENOTFOUND");
     }
@@ -58,6 +61,7 @@ export function googleBody(isbn: string, volumeInfo: object) {
   return {
     items: [
       {
+        id: "sentetik_ID-1",
         volumeInfo: {
           industryIdentifiers: [{ type: "ISBN", identifier: isbn }],
           ...volumeInfo,
@@ -69,4 +73,20 @@ export function googleBody(isbn: string, volumeInfo: object) {
 
 export function openLibraryBody(isbn13: string, book: object) {
   return { [`ISBN:${isbn13}`]: book };
+}
+
+/** The `cover` field of a book whose image has this id. */
+export const openLibraryCover = (id: number) => ({
+  large: `https://covers.openlibrary.org/b/id/${id}-L.jpg`,
+});
+
+export function openLibrarySearchBody(
+  ...books: Array<{ title: string; author: string; coverId?: number; language?: string }>
+) {
+  return {
+    docs: books.map(({ title, author, coverId, language = "tur" }) => ({
+      author_name: [author],
+      editions: { docs: [{ title, cover_i: coverId, language: [language] }] },
+    })),
+  };
 }

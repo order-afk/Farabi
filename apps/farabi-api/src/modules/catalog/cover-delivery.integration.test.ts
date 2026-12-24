@@ -132,6 +132,15 @@ describe("Cover images are served apart from the lists (PostgreSQL 16)", () => {
           schoolId,
           catalogRecordId: record.id,
           coverDataUrl: asDataUrl(covers[i]!),
+          // Uploaded by staff, or fetched by the server.
+          ...(i % 2
+            ? { coverStatus: "manual" as const }
+            : {
+                coverStatus: "fetched" as const,
+                coverSource: "open_library" as const,
+                coverAttempts: 1,
+                coverLastAttemptedAt: new Date(),
+              }),
         })),
       )
       .returning({ id: schoolMaterials.id });
@@ -232,6 +241,8 @@ describe("Cover images are served apart from the lists (PostgreSQL 16)", () => {
     expect(items.every((item) => item.hasCover)).toBe(true);
     expect(new Set(items.map((item) => item.coverVersion)).size).toBe(25);
     expect(res.body).not.toContain("data:image");
+    // How the cover was found is for the page of the title only, and no address of a source leaves.
+    expect(res.body).not.toMatch(/coverOrigin|open_library|https?:/);
     expect(res.rawPayload.length).toBeLessThan(LIST_BUDGET_BYTES);
   });
 

@@ -127,13 +127,21 @@ nginx sends the policy in `docker/nginx/security-headers.conf` with every page. 
 - **Per device (IP):** `AUTH_RATE_LIMIT_MAX` attempts per `AUTH_RATE_LIMIT_WINDOW_MS`.
 - **Per username:** after 5 failed logins in a row, that username must wait 30 seconds. The wait doubles with each further failure, up to 5 minutes, and applies even to the correct password. A successful login clears it, and so does restarting the `farabi-api` container.
 
-### Book Details by ISBN (Internet Access)
+### Book Details and Covers (Internet Access)
 
-When someone adds a book from home, the server looks up its ISBN in the school catalog, then among books it found online before, then at Google Books and Open Library. Browsers never contact these sites. The server sends them the ISBN and nothing about the student or the school. Librarians' "fetch cover by ISBN" uses Open Library too.
+When someone adds a book from home, the server looks up its ISBN in the school catalog, then among books it found online before, then at Google Books and Open Library. Browsers never contact these sites. The server sends them the ISBN and nothing about the student or the school.
 
-- **Without internet** everything keeps working: the student types the title and author, and the book is marked "ISBN doğrulanmadı". The search gives up after 4.5 seconds at most.
-- **Firewall:** allow outgoing HTTPS (443) from the server to `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org` and `*.archive.org`.
-- **Google Books key:** Google refuses requests without an API key (daily quota 0, checked in December 2026), so without one only Open Library answers. To use Google Books, create a key for the "Books API" in the Google Cloud console, restrict it to that API, and set `GOOGLE_BOOKS_API_KEY` in `.env.lan`.
+The server also looks for covers there, in the background and one book at a time:
+
+- **By ISBN**, soon after a title with an ISBN but no cover is added or imported.
+- **For all titles without a cover**, when an administrator starts "Eksik Kapakları İnternetten Tamamla" in "Ayarlar & Yedek". Titles without an ISBN are looked up by title and author, and skipped unless both clearly match; misspelled titles get no cover. The sources ask for a slow pace, so allow one to two hours for 1,400 books. The job goes on when the page is closed, continues after a restart, and can be paused or cancelled.
+
+It sends only the ISBN, or the title and author. Covers are checked, stored in the database and served by FARABİ itself. Covers that staff uploaded or removed are never changed.
+
+
+- **Without internet** everything keeps working: the student types the title and author, and the book is marked "ISBN doğrulanmadı". The search gives up after 4.5 seconds at most. A cover job pauses itself and can be resumed later; new titles are tried again up to five times over about four days.
+- **Firewall:** allow outgoing HTTPS (443) from the server to `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org` and `*.archive.org`, and with a Google Books key also to `books.google.com` and `books.googleusercontent.com`.
+- **Google Books key:** Google refuses requests without an API key (daily quota 0, checked in December 2026), so without one only Open Library is used, also for covers. If the daily quota of the key is used up, a cover job pauses; resume it the next day. To use Google Books, create a key for the "Books API" in the Google Cloud console, restrict it to that API, and set `GOOGLE_BOOKS_API_KEY` in `.env.lan`.
 - **To turn it off,** set `BOOK_METADATA_ONLINE=false` in `.env.lan`.
 
 After changing `.env.lan`, run `bash scripts/ops/setup-pardus.sh` again (with `--with-tls` if you use HTTPS).

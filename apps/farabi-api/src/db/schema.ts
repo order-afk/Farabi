@@ -30,6 +30,10 @@ import {
   MEB_DEFAULT_SETTINGS,
   RESERVATION_STATUSES,
   USER_ROLES,
+  type CoverBackfillPauseReason,
+  type CoverBackfillStatus,
+  type CoverSource,
+  type CoverStatus,
   type SchoolSettings,
 } from "@farabi/shared";
 
@@ -346,6 +350,17 @@ export const schoolMaterials = pgTable(
     coverVersion: text("cover_version").generatedAlwaysAs(
       sql`md5(cover_data_url)`,
     ),
+    coverStatus: varchar("cover_status", { length: 16 })
+      .$type<CoverStatus>()
+      .notNull()
+      .default("pending"),
+    /** The site a fetched cover came from. */
+    coverSource: varchar("cover_source", { length: 32 }).$type<CoverSource>(),
+    /** How often the server has looked since the title was added or its data changed. */
+    coverAttempts: smallint("cover_attempts").notNull().default(0),
+    coverLastAttemptedAt: timestamp("cover_last_attempted_at", { withTimezone: true }),
+    /** Set while the server is to look for the cover by itself, without a backfill job. */
+    coverNextAttemptAt: timestamp("cover_next_attempt_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -356,6 +371,57 @@ export const schoolMaterials = pgTable(
     uniqueIndex("school_materials_school_catalog_active_uidx")
       .on(t.schoolId, t.catalogRecordId)
       .where(sql`${t.deletedAt} IS NULL`),
+    index("school_materials_cover_next_attempt_idx")
+      .on(t.coverNextAttemptAt)
+      .where(sql`${t.coverNextAttemptAt} IS NOT NULL`),
+    check(
+      "school_materials_cover_status_chk",
+      sql`${t.coverStatus} IN ('pending', 'fetched', 'not_found', 'failed', 'manual')`,
+    ),
+    check(
+      "school_materials_fetched_cover_chk",
+      sql`${t.coverStatus} <> 'fetched' OR ${t.coverDataUrl} IS NOT NULL`,
+    ),
+  ],
+);
+
+// Runs of "Eksik Kapakları İnternetten Tamamla". A job goes through the titles in the order of
+// their ids, so it continues where it was after a pause or a restart.
+export const coverBackfillJobs = pgTable(
+  "cover_backfill_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 16 })
+      .$type<CoverBackfillStatus>()
+      .notNull()
+      .default("running"),
+    pauseReason: varchar("pause_reason", { length: 16 }).$type<CoverBackfillPauseReason>(),
+    /** The last title that was dealt with. */
+    lastMaterialId: uuid("last_material_id"),
+    total: integer("total").notNull(),
+    matched: integer("matched").notNull().default(0),
+    skipped: integer("skipped").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("cover_backfill_jobs_school_open_uidx")
+      .on(t.schoolId)
+      .where(sql`${t.status} IN ('running', 'paused')`),
+    index("cover_backfill_jobs_school_created_idx").on(t.schoolId, t.createdAt.desc()),
+    check(
+      "cover_backfill_jobs_status_chk",
+      sql`${t.status} IN ('running', 'paused', 'completed', 'cancelled')`,
+    ),
+    check(
+      "cover_backfill_jobs_pause_reason_chk",
+      sql`(${t.status} = 'paused') = (${t.pauseReason} IS NOT NULL)`,
+    ),
   ],
 );
 

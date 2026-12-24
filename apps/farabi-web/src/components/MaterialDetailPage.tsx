@@ -37,6 +37,9 @@ import {
 } from "../lib/transfer-client";
 import { materialCoverUrl } from "../lib/cover-url";
 
+/** Uploading and removing both keep the server from changing the cover later. */
+const COVER_BY_STAFF = { status: "manual", source: null, queued: false } as const;
+
 interface MaterialDetailPageProps {
   schoolMaterialId: string;
   isDeskRole: boolean;
@@ -186,7 +189,7 @@ export default function MaterialDetailPage({
       const compressed = await compressBookCoverFile(file);
       const res = await uploadMaterialCover(schoolMaterialId, compressed);
       setMaterial((prev) =>
-        prev ? { ...prev, ...res } : prev,
+        prev ? { ...prev, ...res, coverOrigin: COVER_BY_STAFF } : prev,
       );
       setActionSuccess("Kitap kapağı güncellendi.");
     } catch (err) {
@@ -202,7 +205,9 @@ export default function MaterialDetailPage({
     setActionSuccess(null);
     try {
       const res = await deleteMaterialCover(schoolMaterialId);
-      setMaterial((prev) => (prev ? { ...prev, ...res } : prev));
+      setMaterial((prev) =>
+        prev ? { ...prev, ...res, coverOrigin: COVER_BY_STAFF } : prev,
+      );
       setActionSuccess("Kitap kapağı kaldırıldı.");
     } catch (err) {
       setActionError(formatApiError(err, "Kitap kapağı kaldırılamadı."));
@@ -218,7 +223,13 @@ export default function MaterialDetailPage({
     try {
       const res = await fetchMaterialCoverByIsbn(schoolMaterialId);
       setMaterial((prev) =>
-        prev ? { ...prev, ...res } : prev,
+        prev
+          ? {
+              ...prev,
+              ...res,
+              coverOrigin: { status: "fetched", source: null, queued: false },
+            }
+          : prev,
       );
       setActionSuccess("ISBN üzerinden kitap kapağı getirildi ve kaydedildi.");
     } catch (err) {
@@ -514,7 +525,7 @@ export default function MaterialDetailPage({
                         disabled={savingCover || !material.isbn}
                         title={
                           material.isbn
-                            ? "Open Library üzerinden ISBN kapağını indirip yerel olarak kaydeder."
+                            ? "ISBN ile internette bulunan kapağı indirip yerel olarak kaydeder."
                             : "Bu materyalde kayıtlı ISBN kodu yok."
                         }
                         onClick={() => void handleFetchCoverByIsbn()}
@@ -543,6 +554,18 @@ export default function MaterialDetailPage({
                         >
                           Kapağı Kaldır
                         </button>
+                      )}
+                      {(material.coverOrigin?.status === "fetched" ||
+                        material.coverOrigin?.queued) && (
+                        <p
+                          data-testid="material-cover-origin"
+                          className="text-[11px] text-center"
+                          style={{ color: "var(--farabi-text-muted)" }}
+                        >
+                          {material.hasCover
+                            ? "Kapak internetten eklendi. Yanlışsa kaldırın veya yenisini yükleyin."
+                            : "Kapak internette aranacak."}
+                        </p>
                       )}
                     </div>
                   )}

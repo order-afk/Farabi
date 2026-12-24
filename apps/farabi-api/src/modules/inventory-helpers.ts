@@ -89,7 +89,8 @@ export async function writeAuditLog(
   tx: DbOrTx,
   entry: {
     schoolId: string;
-    actorUserId: string;
+    /** Null for what the server does by itself. */
+    actorUserId: string | null;
     action: string;
     entityType: string;
     entityId?: string;

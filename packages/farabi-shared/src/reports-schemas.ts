@@ -115,6 +115,11 @@ export const AUDIT_ACTION_LABELS_TR: Readonly<Record<string, string>> = {
   SCHOOL_LOGO_REMOVED: "Okul Logosu Kaldırıldı",
   MATERIAL_COVER_UPDATED: "Kitap Kapağı Güncellendi",
   MATERIAL_COVER_REMOVED: "Kitap Kapağı Kaldırıldı",
+  COVER_BACKFILL_STARTED: "Eksik Kapakları Tamamlama Başlatıldı",
+  COVER_BACKFILL_PAUSED: "Eksik Kapakları Tamamlama Duraklatıldı",
+  COVER_BACKFILL_RESUMED: "Eksik Kapakları Tamamlamaya Devam Edildi",
+  COVER_BACKFILL_CANCELLED: "Eksik Kapakları Tamamlama İptal Edildi",
+  COVER_BACKFILL_COMPLETED: "Eksik Kapakları Tamamlama Bitti",
   MONTHLY_READERS_PDF_GENERATED: "Ayın Okurları PDF Üretildi",
 };
 

@@ -1,5 +1,6 @@
 import { MAX_PUBLICATION_YEAR, toIsbn13, type BookMetadataSource } from "@farabi/shared";
 import { z } from "zod";
+import type { CoverCandidate } from "./cover-match";
 
 export interface BookMetadata {
   source: Exclude<BookMetadataSource, "school_catalog">;
@@ -46,8 +47,11 @@ const googleVolumesSchema = z.object({
   items: z
     .array(
       z.object({
+        id: text,
         volumeInfo: z.object({
           title: text,
+          subtitle: text,
+          language: text,
           authors: z.array(z.string()).optional().catch(undefined),
           publisher: text,
           publishedDate: text,
@@ -63,16 +67,19 @@ const googleVolumesSchema = z.object({
     .optional(),
 });
 
+type GoogleVolume = NonNullable<z.infer<typeof googleVolumesSchema>["items"]>[number];
+
+const hasIsbn = (volume: GoogleVolume, isbn13: string) =>
+  volume.volumeInfo.industryIdentifiers?.some(
+    ({ identifier }) => toIsbn13(identifier) === isbn13,
+  );
+
 /** Throws if the answer is not a Google Books volume list. */
 export function parseGoogleBooks(json: unknown, isbn13: string): BookMetadata | null {
   // The search is fuzzy, so only a volume that lists this very ISBN counts.
   const volume = googleVolumesSchema
     .parse(json)
-    .items?.find((item) =>
-      item.volumeInfo.industryIdentifiers?.some(
-        ({ identifier }) => toIsbn13(identifier) === isbn13,
-      ),
-    )?.volumeInfo;
+    .items?.find((item) => hasIsbn(item, isbn13))?.volumeInfo;
   const title = cleanText(volume?.title, 240);
   if (!volume || !title) {
     return null;
@@ -86,6 +93,28 @@ export function parseGoogleBooks(json: unknown, isbn13: string): BookMetadata | 
     pageCount: parsePageCount(volume.pageCount),
     coverAvailable: Boolean(volume.imageLinks?.thumbnail),
   };
+}
+
+/** The volumes that have a cover image; with an ISBN, only those of that very edition. */
+export function parseGoogleCovers(json: unknown, isbn13?: string): CoverCandidate[] {
+  return (googleVolumesSchema.parse(json).items ?? []).flatMap((volume) => {
+    const { id, volumeInfo: info } = volume;
+    // The id becomes part of an address, the image's own address is never used.
+    if (!id || !/^[\w-]{1,40}$/.test(id) || !info.title || !info.imageLinks?.thumbnail) {
+      return [];
+    }
+    if (isbn13 && !hasIsbn(volume, isbn13)) {
+      return [];
+    }
+    return {
+      cover: { source: "google_books", id },
+      title: info.title,
+      subtitle: info.subtitle ?? null,
+      authors: (info.authors ?? []).map((name) => ({ name, alsoKnownAs: [] })),
+      publishers: info.publisher ? [info.publisher] : [],
+      languages: info.language ? [info.language] : [],
+    };
+  });
 }
 
 const names = z.array(z.object({ name: z.string() })).optional().catch(undefined);
@@ -117,4 +146,61 @@ export function parseOpenLibrary(json: unknown, isbn13: string): BookMetadata | 
     pageCount: parsePageCount(book.number_of_pages),
     coverAvailable: Boolean(book.cover?.large ?? book.cover?.medium),
   };
+}
+
+/** The id of the cover in an Open Library "data" object, or null. */
+export function parseOpenLibraryCoverId(json: unknown, isbn13: string): string | null {
+  const cover = z.record(z.string(), openLibraryBookSchema).parse(json)[
+    `ISBN:${isbn13}`
+  ]?.cover;
+  return /\/b\/id\/(\d{1,12})-[LM]\.jpg$/.exec(cover?.large ?? cover?.medium ?? "")?.[1] ?? null;
+}
+
+const texts = z.array(z.string()).optional().catch(undefined);
+
+const openLibrarySearchSchema = z.object({
+  docs: z.array(
+    z.object({
+      author_name: texts,
+      author_alternative_name: texts,
+      editions: z
+        .object({
+          docs: z.array(
+            z.object({
+              title: text,
+              subtitle: text,
+              cover_i: number,
+              publisher: texts,
+              language: texts,
+            }),
+          ),
+        })
+        .optional()
+        .catch(undefined),
+    }),
+  ),
+});
+
+/**
+ * The editions that have a cover image. The cover of the work itself is left out: for a
+ * translation it usually shows the book in another language.
+ */
+export function parseOpenLibrarySearch(json: unknown): CoverCandidate[] {
+  return openLibrarySearchSchema.parse(json).docs.flatMap((work) => {
+    const known = work.author_name ?? [];
+    // The other spellings are not listed per author, so they help only if there is one.
+    const alsoKnownAs = known.length === 1 ? (work.author_alternative_name ?? []) : [];
+    return (work.editions?.docs ?? []).flatMap((edition) =>
+      edition.title && Number.isInteger(edition.cover_i) && edition.cover_i! > 0
+        ? {
+            cover: { source: "open_library" as const, id: String(edition.cover_i) },
+            title: edition.title,
+            subtitle: edition.subtitle ?? null,
+            authors: known.map((name) => ({ name, alsoKnownAs })),
+            publishers: edition.publisher ?? [],
+            languages: edition.language ?? [],
+          }
+        : [],
+    );
+  });
 }

@@ -4,7 +4,7 @@ import {
   MATERIAL_COVER_MAX_BYTES,
   catalogSearchQuerySchema,
   createMaterialSchema,
-  normalizeStudentIsbn,
+  toIsbn13,
   updateMaterialCoverInputSchema,
   updateMaterialSchema,
   type MaterialDetailDto,
@@ -35,12 +35,15 @@ import {
   writeAuditLog,
 } from "../inventory-helpers";
 import type { BookMetadataClient } from "../book-metadata/client";
+import { COVER_CHOSEN_BY_STAFF, coverSearchFor } from "../covers/cover-status";
+import type { CoverWorker } from "../covers/worker";
 import { sendCover } from "./cover-image";
 
 interface RegisterCatalogRoutesDeps {
   db: FarabiDatabase;
   guards: ReturnType<typeof createAuthGuards>;
   bookMetadata: BookMetadataClient;
+  coverWorker: CoverWorker;
 }
 
 const DESK_ROLES: ReadonlySet<UserRole> = new Set([
@@ -52,7 +55,7 @@ export async function registerCatalogRoutes(
   app: FastifyInstance,
   deps: RegisterCatalogRoutesDeps,
 ): Promise<void> {
-  const { db, guards, bookMetadata } = deps;
+  const { db, guards, bookMetadata, coverWorker } = deps;
 
   app.get(
     "/api/v1/catalog",
@@ -229,9 +232,32 @@ export async function registerCatalogRoutes(
         )
         .orderBy(asc(copies.assetNumber));
 
+      const [cover] = await db
+        .select({
+          status: schoolMaterials.coverStatus,
+          source: schoolMaterials.coverSource,
+          nextAttemptAt: schoolMaterials.coverNextAttemptAt,
+        })
+        .from(schoolMaterials)
+        .where(
+          and(
+            eq(schoolMaterials.id, schoolMaterialId),
+            eq(schoolMaterials.schoolId, schoolId),
+          ),
+        );
+
       const response: MaterialDetailDto = {
         ...summary,
         copies: copyRows.map(mapCopyDetailDto),
+        ...(cover
+          ? {
+              coverOrigin: {
+                status: cover.status,
+                source: cover.source,
+                queued: bookMetadata.online && cover.nextAttemptAt !== null,
+              },
+            }
+          : {}),
       };
 
       return reply.code(200).send(response);
@@ -297,6 +323,7 @@ export async function registerCatalogRoutes(
             schoolId,
             catalogRecordId: catalog.id,
             isLoanable: body.isLoanable,
+            ...coverSearchFor(catalog.isbn),
           })
           .returning();
 
@@ -342,6 +369,7 @@ export async function registerCatalogRoutes(
         });
       });
 
+      coverWorker.wake();
       return reply.code(201).send(created);
     },
   );
@@ -365,8 +393,15 @@ export async function registerCatalogRoutes(
             id: schoolMaterials.id,
             catalogRecordId: schoolMaterials.catalogRecordId,
             isLoanable: schoolMaterials.isLoanable,
+            isbn: catalogRecords.isbn,
+            title: catalogRecords.title,
+            author: catalogRecords.author,
           })
           .from(schoolMaterials)
+          .innerJoin(
+            catalogRecords,
+            eq(catalogRecords.id, schoolMaterials.catalogRecordId),
+          )
           .where(
             and(
               eq(schoolMaterials.id, schoolMaterialId),
@@ -514,6 +549,25 @@ export async function registerCatalogRoutes(
             );
         }
 
+        const now = { ...existing, ...catalogPatch };
+        if (
+          now.isbn !== existing.isbn ||
+          now.title !== existing.title ||
+          now.author !== existing.author
+        ) {
+          await tx
+            .update(schoolMaterials)
+            .set(coverSearchFor(now.isbn))
+            .where(
+              and(
+                eq(schoolMaterials.id, schoolMaterialId),
+                eq(schoolMaterials.schoolId, schoolId),
+                isNull(schoolMaterials.coverVersion),
+                ne(schoolMaterials.coverStatus, "manual"),
+              ),
+            );
+        }
+
         await writeAuditLog(tx, {
           schoolId,
           actorUserId: userId,
@@ -559,6 +613,7 @@ export async function registerCatalogRoutes(
         );
       });
 
+      coverWorker.wake();
       return reply.code(200).send(updated);
     },
   );
@@ -663,7 +718,7 @@ export async function registerCatalogRoutes(
       const result = await db.transaction(async (tx) => {
         const [updated] = await tx
           .update(schoolMaterials)
-          .set({ coverDataUrl: validated.dataUrl })
+          .set({ coverDataUrl: validated.dataUrl, ...COVER_CHOSEN_BY_STAFF })
           .where(
             and(
               eq(schoolMaterials.id, schoolMaterialId),
@@ -719,7 +774,7 @@ export async function registerCatalogRoutes(
       await db.transaction(async (tx) => {
         const [updated] = await tx
           .update(schoolMaterials)
-          .set({ coverDataUrl: null })
+          .set({ coverDataUrl: null, ...COVER_CHOSEN_BY_STAFF })
           .where(
             and(
               eq(schoolMaterials.id, schoolMaterialId),
@@ -785,8 +840,8 @@ export async function registerCatalogRoutes(
         throw new AppError(404, "MATERIAL_NOT_FOUND", "Materyal bulunamadı.");
       }
 
-      const normalizedIsbn = normalizeStudentIsbn(existing.isbn ?? "");
-      if (!normalizedIsbn) {
+      const isbn13 = toIsbn13(existing.isbn ?? "");
+      if (!isbn13) {
         throw new AppError(
           400,
           "MATERIAL_ISBN_REQUIRED",
@@ -794,7 +849,7 @@ export async function registerCatalogRoutes(
         );
       }
 
-      const cover = await bookMetadata.fetchCover(normalizedIsbn);
+      const cover = await bookMetadata.fetchCover(isbn13);
       switch (cover.status) {
         case "unavailable":
           throw new AppError(
@@ -820,7 +875,13 @@ export async function registerCatalogRoutes(
       const result = await db.transaction(async (tx) => {
         const [updated] = await tx
           .update(schoolMaterials)
-          .set({ coverDataUrl: validated.dataUrl })
+          .set({
+            coverDataUrl: validated.dataUrl,
+            coverStatus: "fetched",
+            coverSource: cover.source,
+            coverLastAttemptedAt: new Date(),
+            coverNextAttemptAt: null,
+          })
           .where(
             and(
               eq(schoolMaterials.id, schoolMaterialId),

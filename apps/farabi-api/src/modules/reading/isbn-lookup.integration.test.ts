@@ -26,7 +26,12 @@ import {
 } from "../../db/index";
 import { hashPassword } from "../auth/crypto";
 import { createBookMetadataClient } from "../book-metadata/client";
-import { fakeUpstream, googleBody, openLibraryBody } from "../book-metadata/test-upstream";
+import {
+  fakeUpstream,
+  googleBody,
+  openLibraryBody,
+  openLibraryCover,
+} from "../book-metadata/test-upstream";
 import { ISBN_LOOKUPS_PER_MINUTE } from "./routes";
 
 const PASSWORD = "FarabiIsbnTest2026!";
@@ -436,7 +441,11 @@ describe("Personal books: mandatory ISBN and lookup (PostgreSQL 16)", () => {
 
   it("still fetches a cover for a title of the catalog, and explains when it cannot", async () => {
     const librarian = await newUser(schoolA, "librarian");
-    const materialId = await newMaterial(schoolA, newIsbn(), "Kapaklı Kitap");
+    const isbn = newIsbn();
+    const materialId = await newMaterial(schoolA, isbn, "Kapaklı Kitap");
+    upstream.replies.openLibrary = {
+      json: openLibraryBody(isbn, { title: "X", cover: openLibraryCover(5) }),
+    };
     const fetchCover = () =>
       app.inject({
         method: "POST",

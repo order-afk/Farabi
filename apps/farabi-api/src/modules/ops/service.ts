@@ -173,6 +173,15 @@ function buildSafeAuditSummary(
     return "Kitap kapağı kaldırıldı.";
   }
 
+  if (
+    action.startsWith("COVER_BACKFILL_") &&
+    typeof meta.matched === "number" &&
+    typeof meta.skipped === "number" &&
+    typeof meta.failed === "number"
+  ) {
+    return `${baseLabel}: ${meta.matched} kapak bulundu, ${meta.skipped} kitap atlandı, ${meta.failed} kitap alınamadı.`;
+  }
+
   if (action === "MONTHLY_READERS_PDF_GENERATED") {
     const month = typeof meta.month === "string" ? meta.month : "";
     return month
