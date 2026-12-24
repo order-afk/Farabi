@@ -100,6 +100,7 @@ describe("Log privacy (PostgreSQL 16)", () => {
       JWT_REFRESH_SECRET: "test-jwt-refresh-secret-minimum-32-characters!!",
       CORS_ORIGINS: "http://localhost:5173",
       API_PORT: "3000",
+      BOOK_METADATA_ONLINE: "false",
     });
     const client = createDbClient(config.databaseUrl);
     db = client.db;
@@ -332,6 +333,29 @@ describe("Log privacy (PostgreSQL 16)", () => {
     for (const secret of [student.firstName, ...secrets]) {
       expect(JSON.stringify(audit)).not.toContain(secret);
       expect(feed.body).not.toContain(secret);
+    }
+  });
+
+  it("does not log which book a student looks up or keeps at home", async () => {
+    const isbn = "9780306406157";
+    const lookup = await app.inject({
+      method: "POST",
+      url: "/api/v1/reading/isbn-lookup",
+      headers: authorized(),
+      payload: { isbn },
+    });
+    expect(lookup.statusCode).toBe(200);
+    for (const customIsbn of [isbn, "9780306406150"]) {
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/reading/entries",
+        headers: authorized(),
+        payload: { customTitle: "Gizlikitap", customIsbn },
+      });
+    }
+    expect(logText()).toContain('"url":"/api/v1/reading/isbn-lookup"');
+    for (const secret of [isbn, "9780306406150", "Gizlikitap"]) {
+      expect(logText()).not.toContain(secret);
     }
   });
 

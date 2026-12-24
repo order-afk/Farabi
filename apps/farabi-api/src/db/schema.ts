@@ -662,6 +662,22 @@ export const auditLogs = pgTable(
   ],
 );
 
+// Public facts about books found online, so that a book is fetched once and is then known without
+// the internet. Like catalog_records it belongs to no school, and it does not say who asked.
+export const isbnMetadataCache = pgTable("isbn_metadata_cache", {
+  isbn13: varchar("isbn13", { length: 13 }).primaryKey(),
+  source: varchar("source", { length: 32 })
+    .$type<"google_books" | "open_library">()
+    .notNull(),
+  title: varchar("title", { length: 240 }).notNull(),
+  author: varchar("author", { length: 160 }),
+  publisher: varchar("publisher", { length: 255 }),
+  publishedYear: smallint("published_year"),
+  pageCount: integer("page_count"),
+  coverAvailable: boolean("cover_available").notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // 17. reading_entries — strictly owner-only & tenant-scoped reading shelves
 export const readingEntries = pgTable(
   "reading_entries",
@@ -677,6 +693,10 @@ export const readingEntries = pgTable(
     customTitle: varchar("custom_title", { length: 240 }),
     customAuthor: varchar("custom_author", { length: 160 }),
     customIsbn: varchar("custom_isbn", { length: 20 }),
+    customPublisher: varchar("custom_publisher", { length: 255 }),
+    customPublishedYear: smallint("custom_published_year"),
+    /** The ISBN is correct, but neither the school nor an online source knew the book. */
+    isbnUnverified: boolean("isbn_unverified").notNull().default(false),
     shelf: varchar("shelf", { length: 32 }).notNull(),
     currentPage: integer("current_page").notNull().default(0),
     totalPages: integer("total_pages"),
@@ -724,6 +744,10 @@ export const readingEntries = pgTable(
     check(
       "reading_entries_current_lte_total_chk",
       sql`${t.totalPages} IS NULL OR ${t.currentPage} <= ${t.totalPages}`,
+    ),
+    check(
+      "reading_entries_unverified_has_isbn_chk",
+      sql`NOT ${t.isbnUnverified} OR ${t.customIsbn} IS NOT NULL`,
     ),
     uniqueIndex("reading_entries_school_user_material_uidx")
       .on(t.schoolId, t.userId, t.schoolMaterialId)

@@ -17,7 +17,7 @@ import {
   materialShelfSummaryItemSchema,
 } from "./shelf-kiosk-schemas";
 
-const MAX_PUBLICATION_YEAR = new Date().getFullYear() + 1;
+export const MAX_PUBLICATION_YEAR = new Date().getFullYear() + 1;
 
 /**
  * Turkish user-facing labels for inventory enums.

@@ -65,6 +65,8 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-15}
       AUTH_RATE_LIMIT_WINDOW_MS: ${AUTH_RATE_LIMIT_WINDOW_MS:-60000}
+      BOOK_METADATA_ONLINE: ${BOOK_METADATA_ONLINE:-true}
+      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
     networks:
       - farabi_internal
     healthcheck:

@@ -23,8 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Shelves are easier to manage in "Birimler": tabs with counts for all, active and inactive shelves, a one-click Aktif/Pasif switch in each row, and checkboxes with whole units or shelf rows selectable at once. "Aktife Al", "Pasife Al", "Toplu Düzenle" (unit and label) and "Sil" apply to the selection. Moving shelves to another unit moves their books too. Only shelves without any copy record are deleted; the others are listed with the reason and can be deactivated with one click. In the API: `POST /api/v1/inventory/shelves/bulk`.
 
+- "Evden Kitap Ekle" and "Kitabı Düzenle" fill in title, author, publisher, year and page count from the ISBN, as soon as it is typed or scanned. The server looks in the school catalog, then among books found before, then at Google Books and Open Library; it sends them only the ISBN. New settings: `BOOK_METADATA_ONLINE` and `GOOGLE_BOOKS_API_KEY`, which Google Books needs (see `docs/lan-deployment.md`). Migration `0012` adds publisher, year and `isbn_unverified` to personal books, and a table of books found online.
+
 ### Changed
 
+- **Breaking (API):** a new personal book needs a valid ISBN; `POST /api/v1/reading/entries` answers 400 without one. If neither the school nor the online sources know the ISBN, the book can still be typed in and is marked "ISBN doğrulanmadı". Books added earlier without an ISBN stay and can be edited. ISBNs are stored as ISBN-13, and other product barcodes are no longer taken for ISBNs.
+- **Breaking (API):** the ISBN lookup is now `POST /api/v1/reading/isbn-lookup` with `{ "isbn": "…" }`, limited to 20 per minute and user. The old `GET ?code=` form is gone.
+- Fetching a cover by ISBN also refuses addresses that resolve into the local network.
 - Changes to a single shelf are now recorded in the audit log.
 - The kiosk shows a shelf in two groups: "Şu An Bu Rafta (Mevcut)" with the copies ready to borrow, and below it "Bu Rafın Ödünçteki Kitapları (Ödünçte)" with the day each book is due back. Lost, withdrawn, damaged, reserved and reference-only copies are in neither. Nothing about the borrower or the loan is shown or sent.
 - **Breaking (API):** `GET /api/v1/kiosk/:schoolCode/search` with `shelf` now answers `{ schoolCode, shelfCode, available, onLoan }`, each group with `items` (one per copy) and `total`, instead of a list of titles. Without `shelf` nothing changes.

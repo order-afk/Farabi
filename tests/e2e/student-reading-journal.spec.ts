@@ -64,6 +64,7 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await expect(page.getByTestId("add-custom-book-modal")).toContainText(
       "Geçersiz ISBN",
     );
+    await expect(page.getByTestId("custom-book-isbn-input")).toBeFocused();
 
     // Fix ISBN to valid ISBN-13 and save
     await page.getByTestId("custom-book-isbn-input").fill("9780743273565");
@@ -146,5 +147,181 @@ test.describe("FARABİ v2.0-b Student Reading Hub, Private Journal & Goals E2E",
     await page.getByTestId("bottom-nav-my-library").click();
     await expect(page.getByTestId("student-library-page")).toBeVisible();
     await assertNoHorizontalOverflow(page, "Kitaplığım (Dark 375x812)");
+  });
+
+  const isbnInput = (page: Page) => page.getByTestId("custom-book-isbn-input");
+  const field = (page: Page, name: string) =>
+    page.getByTestId(`custom-book-${name}-input`);
+
+  /** What the server answers for a book that it found online. */
+  const onlineBook = (isbn: string) => ({
+    isbn,
+    found: true,
+    source: "google_books",
+    title: "Sentetik Çevrimiçi Kitap",
+    author: "Çevrimiçi Yazar",
+    publisher: "Sentetik Yayınevi",
+    publishedYear: 2015,
+    pageCount: 210,
+    coverAvailable: true,
+    offlineOrNotFound: false,
+    matchedMaterial: null,
+  });
+
+  test("a valid ISBN fills in the book, and the browser asks only our server", async ({
+    page,
+    baseURL,
+  }) => {
+    const hosts = new Set<string>();
+    page.on("request", (request) => hosts.add(new URL(request.url()).host));
+    await loginAsStudent(page);
+    await page.getByTestId("reading-add-custom-book-btn").click();
+
+    // From the school's catalog, without pressing anything.
+    await isbnInput(page).fill("978-975-08-0001-6");
+    await expect(page.getByTestId("isbn-found-notice")).toContainText("okul kataloğundan");
+    await expect(page.getByTestId("isbn-match-card")).toBeVisible();
+    const catalogTitle = await field(page, "title").inputValue();
+    expect(catalogTitle).not.toBe("");
+    await expect(field(page, "author")).not.toHaveValue("");
+
+    // Another ISBN takes the first book's details away at once; what was typed stays.
+    await page.route("**/reading/isbn-lookup", (route) =>
+      route.fulfill({ json: onlineBook("9780306406157") }),
+    );
+    await field(page, "author").fill("Elle Yazılan");
+    await isbnInput(page).fill("0-306-4061");
+    await expect(field(page, "title")).toHaveValue("");
+    await isbnInput(page).fill("0-306-40615-2");
+    await expect(field(page, "title")).toHaveValue("Sentetik Çevrimiçi Kitap");
+    await expect(field(page, "author")).toHaveValue("Elle Yazılan");
+    await expect(field(page, "publisher")).toHaveValue("Sentetik Yayınevi");
+    await expect(field(page, "year")).toHaveValue("2015");
+    await expect(field(page, "pages")).toHaveValue("210");
+    await expect(page.getByTestId("isbn-found-notice")).toContainText("Google Books");
+    await expect(page.getByTestId("isbn-match-card")).toHaveCount(0);
+
+    expect([...hosts].filter((host) => !baseURL!.includes(host))).toEqual([]);
+  });
+
+  test("an empty or invalid ISBN is refused with an explanation", async ({ page }) => {
+    let posts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/reading/entries")) {
+        posts += 1;
+      }
+    });
+    await loginAsStudent(page);
+    await page.getByTestId("reading-add-custom-book-btn").click();
+    await field(page, "title").fill("ISBN'siz Kitap");
+    await field(page, "author").fill("Sentetik Yazar");
+    await field(page, "pages").fill("100");
+    const feedback = page.getByTestId("custom-book-isbn-feedback");
+    await expect(feedback).toHaveCount(0);
+
+    await page.getByTestId("custom-book-save-btn").click();
+    await expect(feedback).toContainText("ISBN zorunludur");
+    await expect(isbnInput(page)).toBeFocused();
+    await expect(isbnInput(page)).toHaveAttribute("aria-invalid", "true");
+
+    // A wrong check digit, a number that is too short, and the barcode of a grocery.
+    for (const isbn of ["9780743273560", "97807", "8690504000006"]) {
+      await isbnInput(page).fill(isbn);
+      await page.getByTestId("custom-book-save-btn").click();
+      await expect(feedback).toContainText("Geçersiz ISBN");
+    }
+    await expect(page.getByTestId("add-custom-book-modal")).toBeVisible();
+    expect(posts).toBe(0);
+  });
+
+  test("a book that nobody knows can be typed in and is marked", async ({ page }) => {
+    const title = `Bulunamayan Kitap ${Date.now().toString().slice(-6)}`;
+    await loginAsStudent(page);
+    await page.getByTestId("nav-my-library").click();
+    await page.getByTestId("library-add-custom-book-btn").click();
+
+    // A barcode reader types the number and presses Enter, which only searches.
+    await isbnInput(page).fill("9780804429573");
+    await isbnInput(page).press("Enter");
+    await expect(page.getByTestId("isbn-miss-notice")).toBeVisible();
+    await expect(page.getByTestId("add-custom-book-modal")).not.toContainText("zorunludur");
+
+    await field(page, "title").fill(title);
+    await field(page, "author").fill("Sentetik Yazar");
+    await field(page, "pages").fill("90");
+    await page.getByTestId("custom-book-save-btn").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const card = page.getByRole("article").filter({ hasText: title });
+    await expect(card).toContainText("ISBN doğrulanmadı");
+
+    // Correcting the ISBN to a known one clears the mark and offers the right details.
+    await card.getByTestId("edit-reading-entry-btn").click();
+    const edit = page.getByTestId("edit-personal-book-modal");
+    await expect(edit.getByTestId("edit-book-title-input")).toHaveValue(title);
+    await edit.getByTestId("edit-book-isbn-input").fill("");
+    await edit.getByTestId("edit-book-save-btn").click();
+    await expect(edit).toContainText("ISBN zorunludur");
+    await edit.getByTestId("edit-book-isbn-input").fill("9789750800016");
+    await expect(edit.getByTestId("isbn-found-notice")).toBeVisible();
+    await expect(edit.getByTestId("edit-book-title-input")).not.toHaveValue(title);
+    await expect(edit.getByTestId("edit-book-pages-input")).toHaveValue("90");
+    await edit.getByTestId("edit-book-title-input").fill(title);
+    await edit.getByTestId("edit-book-save-btn").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(card).not.toContainText("ISBN doğrulanmadı");
+    await card.getByRole("button", { name: "Kaldır" }).click();
+    await expect(card).toHaveCount(0);
+  });
+
+  test("a book from before the rule can be edited without an ISBN", async ({ page }) => {
+    const entry = {
+      id: "11111111-1111-4111-8111-111111111111",
+      schoolMaterialId: null,
+      title: "Eski Kitap",
+      author: "Eski Yazar",
+      isbn: null,
+      isbnUnverified: false,
+      publisher: null,
+      publishedYear: null,
+      deweyCode: null,
+      materialType: null,
+      hasCover: false,
+      coverVersion: null,
+      isCustom: true,
+      shelf: "currently_reading",
+      currentPage: 10,
+      totalPages: 100,
+      effectiveTotalPages: 100,
+      progressPercent: 10,
+      rating: null,
+      journalCount: 0,
+      startedAt: null,
+      finishedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    await page.route("**/reading/entries?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [entry],
+          shelfCounts: { currentlyReading: 1, wantToRead: 0, read: 0, dnf: 0 },
+        },
+      }),
+    );
+    let sent: unknown;
+    await page.route(`**/reading/entries/${entry.id}`, (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ json: entry });
+    });
+    await loginAsStudent(page);
+    await page.getByTestId("nav-my-library").click();
+    await page.getByTestId("edit-reading-entry-btn").click();
+    await expect(page.getByTestId("edit-book-isbn-prompt")).toBeVisible();
+    await page.getByTestId("edit-book-author-input").fill("Yeni Yazar");
+    await page.getByTestId("edit-book-save-btn").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(sent).toMatchObject({ customTitle: "Eski Kitap", customAuthor: "Yeni Yazar" });
+    expect(sent).not.toHaveProperty("customIsbn");
   });
 });

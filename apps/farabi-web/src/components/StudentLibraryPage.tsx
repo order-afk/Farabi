@@ -432,6 +432,14 @@ export default function StudentLibraryPage() {
                   >
                     {entry.author ?? "Yazar belirtilmemiş"}
                   </p>
+                  {entry.isbnUnverified && (
+                    <p
+                      className="text-[11px]"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      ISBN doğrulanmadı
+                    </p>
+                  )}
                 </div>
 
                 {/* Progress Bar */}

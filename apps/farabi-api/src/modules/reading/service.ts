@@ -9,6 +9,7 @@ import {
   sql,
 } from "drizzle-orm";
 import {
+  ISBN_REQUIRED_MESSAGE,
   computeReadingProgressPercent,
   type CreateReadingEntryParsed,
   type CreateReadingJournalParsed,
@@ -36,6 +37,7 @@ import {
   type FarabiDatabase,
 } from "../../db/index";
 import { AppError } from "../../errors";
+import { isKnownIsbn } from "../book-metadata/service";
 import { coverFields, loanWasReturned } from "../inventory-helpers";
 
 export interface ReadingActor {
@@ -49,6 +51,9 @@ interface RawEntryJoined {
   customTitle: string | null;
   customAuthor: string | null;
   customIsbn: string | null;
+  customPublisher: string | null;
+  customPublishedYear: number | null;
+  isbnUnverified: boolean;
   shelf: string;
   currentPage: number;
   totalPages: number | null;
@@ -60,6 +65,8 @@ interface RawEntryJoined {
   materialTitle: string | null;
   materialAuthor: string | null;
   materialIsbn: string | null;
+  materialPublisher: string | null;
+  materialPublishedYear: number | null;
   materialDeweyCode: string | null;
   materialType: MaterialType | null;
   materialPageCount: number | null;
@@ -76,7 +83,10 @@ function mapEntryDto(
     schoolMaterialId: row.schoolMaterialId,
     title: row.materialTitle ?? row.customTitle ?? "İsimsiz Kitap",
     author: row.materialAuthor ?? row.customAuthor ?? null,
-    isbn: row.materialIsbn ?? row.customIsbn ?? null,
+    isbn: row.materialIsbn ?? (row.customIsbn || null),
+    isbnUnverified: row.isbnUnverified,
+    publisher: row.materialPublisher ?? row.customPublisher,
+    publishedYear: row.materialPublishedYear ?? row.customPublishedYear,
     deweyCode: row.materialDeweyCode ?? null,
     materialType: row.materialType ?? null,
     ...coverFields(row.coverVersion),
@@ -124,6 +134,9 @@ const ENTRY_SELECT_FIELDS = {
   customTitle: readingEntries.customTitle,
   customAuthor: readingEntries.customAuthor,
   customIsbn: readingEntries.customIsbn,
+  customPublisher: readingEntries.customPublisher,
+  customPublishedYear: readingEntries.customPublishedYear,
+  isbnUnverified: readingEntries.isbnUnverified,
   shelf: readingEntries.shelf,
   currentPage: readingEntries.currentPage,
   totalPages: readingEntries.totalPages,
@@ -135,6 +148,8 @@ const ENTRY_SELECT_FIELDS = {
   materialTitle: catalogRecords.title,
   materialAuthor: catalogRecords.author,
   materialIsbn: catalogRecords.isbn,
+  materialPublisher: catalogRecords.publisher,
+  materialPublishedYear: catalogRecords.publicationYear,
   materialDeweyCode: catalogRecords.deweyCode,
   materialType: catalogRecords.materialType,
   materialPageCount: catalogRecords.pageCount,
@@ -750,6 +765,7 @@ export async function createOrUpsertReadingEntry(
       );
     }
 
+    const customIsbn = input.schoolMaterialId ? null : input.customIsbn;
     const [inserted] = await tx
       .insert(readingEntries)
       .values({
@@ -760,7 +776,16 @@ export async function createOrUpsertReadingEntry(
         customAuthor: input.schoolMaterialId
           ? null
           : (input.customAuthor ?? null),
-        customIsbn: input.schoolMaterialId ? null : (input.customIsbn ?? null),
+        customIsbn,
+        isbnUnverified:
+          customIsbn !== null &&
+          !(await isKnownIsbn(tx, actor.schoolId, customIsbn)),
+        customPublisher: input.schoolMaterialId
+          ? null
+          : input.customPublisher || null,
+        customPublishedYear: input.schoolMaterialId
+          ? null
+          : (input.customPublishedYear ?? null),
         shelf: input.shelf,
         currentPage,
         totalPages,
@@ -896,19 +921,29 @@ export async function updateReadingEntry(
           ? null
           : input.customAuthor
         : existing.customAuthor;
-    const nextCustomIsbn =
-      isPersonalEntry && input.customIsbn !== undefined
-        ? input.customIsbn === ""
-          ? null
-          : input.customIsbn
-        : existing.customIsbn;
+    const newIsbn = isPersonalEntry ? input.customIsbn : undefined;
+    // Entries from before the ISBN was required may stay without one, but none may lose it.
+    if (newIsbn === null && existing.customIsbn) {
+      throw new AppError(400, "ISBN_REQUIRED", ISBN_REQUIRED_MESSAGE);
+    }
 
     await tx
       .update(readingEntries)
       .set({
         customTitle: nextCustomTitle,
         customAuthor: nextCustomAuthor,
-        customIsbn: nextCustomIsbn,
+        ...(newIsbn
+          ? {
+              customIsbn: newIsbn,
+              isbnUnverified: !(await isKnownIsbn(tx, actor.schoolId, newIsbn)),
+            }
+          : {}),
+        ...(isPersonalEntry && input.customPublisher !== undefined
+          ? { customPublisher: input.customPublisher || null }
+          : {}),
+        ...(isPersonalEntry && input.customPublishedYear !== undefined
+          ? { customPublishedYear: input.customPublishedYear }
+          : {}),
         shelf: nextShelf,
         currentPage: nextCurrentPage,
         totalPages: nextTotalPages,

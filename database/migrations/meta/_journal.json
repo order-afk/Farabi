@@ -85,6 +85,13 @@
       "when": 1797977418246,
       "tag": "0011_teacher_loans",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798135470439,
+      "tag": "0012_personal_book_isbn",
+      "breakpoints": true
     }
   ]
 }
