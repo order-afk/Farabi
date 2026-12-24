@@ -44,7 +44,7 @@ export interface BookMetadataClient {
 export interface BookMetadataClientOptions {
   /** False: never connects to the internet. */
   online: boolean;
-  /** Google refuses requests without a key once its shared daily quota is used up. */
+  /** Without a key Google refuses every request (daily quota 0), and Open Library answers alone. */
   googleApiKey?: string;
   transport?: HttpTransport;
   lookupTimeoutMs?: number;
