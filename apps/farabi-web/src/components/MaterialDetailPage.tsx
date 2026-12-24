@@ -962,6 +962,20 @@ export default function MaterialDetailPage({
                               }}
                             >
                               <option value="">Rafsız</option>
+                              {/* `shelves` has active ones only; the copy may be on another. */}
+                              {copy.shelfLocation &&
+                                !shelves.some(
+                                  (s) =>
+                                    s.id === copy.shelfLocationId &&
+                                    s.libraryUnitId === copy.unitId,
+                                ) && (
+                                  <option value={copy.shelfLocation.id}>
+                                    {copy.shelfLocation.code}
+                                    {shelves.some((s) => s.id === copy.shelfLocationId)
+                                      ? ""
+                                      : " (pasif)"}
+                                  </option>
+                                )}
                               {shelves
                                 .filter((s) => s.libraryUnitId === copy.unitId)
                                 .map((s) => (

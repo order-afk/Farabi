@@ -126,4 +126,40 @@ test.describe("Text contrast in all themes (WCAG AA)", () => {
     );
     expect(await lowContrastText(page, ACCENTS)).toEqual([]);
   });
+
+  test("shelf management, with active and inactive shelves and a selection", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const shelf = {
+      id: "11111111-1111-4111-8111-111111111111",
+      libraryUnitId: "22222222-2222-4222-8222-222222222222",
+      libraryUnitName: "Ana Kütüphane",
+      code: "A1",
+      label: "Edebiyat",
+      sortOrder: 1,
+      isActive: true,
+      copyCount: 2,
+    };
+    const inactive = {
+      ...shelf,
+      id: "33333333-3333-4333-8333-333333333333",
+      code: "A2",
+      isActive: false,
+    };
+    await page.route("**/inventory/shelves?*", (route) =>
+      route.fulfill({ json: { items: [shelf, inactive] } }),
+    );
+    await page.goto("/");
+    await page.getByTestId("login-username").fill("synthetic.librarian");
+    await page.getByTestId("login-password").fill(PASSWORD);
+    await page.getByTestId("login-submit").click();
+    await page.getByTestId("nav-units").click();
+    await page.getByRole("checkbox", { name: "A1 rafını seç" }).check();
+    await expect(page.getByTestId("shelf-bulk-bar")).toBeVisible();
+    expect(await lowContrastText(page, ACCENTS)).toEqual([]);
+    await page.getByTestId("shelf-bulk-delete").click();
+    await expect(page.getByTestId("shelf-blocked-list")).toBeVisible();
+    expect(await lowContrastText(page, ["terracotta", "graphite"])).toEqual([]);
+  });
 });

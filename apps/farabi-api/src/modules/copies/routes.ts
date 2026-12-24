@@ -95,7 +95,9 @@ async function verifyShelfLocationForCopy(
         eq(shelfLocations.schoolId, schoolId),
       ),
     )
-    .limit(1);
+    .limit(1)
+    // The shelf can be neither deleted nor deactivated until the copy is on it.
+    .for("share");
 
   if (!shelf) {
     throw new AppError(

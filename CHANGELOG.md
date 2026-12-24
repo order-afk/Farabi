@@ -21,8 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - School administrators see the date and age of the last server backup in "Ayarlar & Yedek". A `!` on that menu item warns when no backup is recorded or the last one is more than 75 hours old.
 
+- Shelves are easier to manage in "Birimler": tabs with counts for all, active and inactive shelves, a one-click Aktif/Pasif switch in each row, and checkboxes with whole units or shelf rows selectable at once. "Aktife Al", "Pasife Al", "Toplu Düzenle" (unit and label) and "Sil" apply to the selection. Moving shelves to another unit moves their books too. Only shelves without any copy record are deleted; the others are listed with the reason and can be deactivated with one click. In the API: `POST /api/v1/inventory/shelves/bulk`.
+
 ### Changed
 
+- Changes to a single shelf are now recorded in the audit log.
 - The kiosk shows a shelf in two groups: "Şu An Bu Rafta (Mevcut)" with the copies ready to borrow, and below it "Bu Rafın Ödünçteki Kitapları (Ödünçte)" with the day each book is due back. Lost, withdrawn, damaged, reserved and reference-only copies are in neither. Nothing about the borrower or the loan is shown or sent.
 - **Breaking (API):** `GET /api/v1/kiosk/:schoolCode/search` with `shelf` now answers `{ schoolCode, shelfCode, available, onLoan }`, each group with `items` (one per copy) and `total`, instead of a list of titles. Without `shelf` nothing changes.
 - Loans in API responses and in the JSON backup have new `teacherUserId` and `teacherFullName` fields, and overdue report items have `teacherFullName`. Migration `0011` makes PostgreSQL refuse a loan with both a student and a teacher, or with a teacher of another school.

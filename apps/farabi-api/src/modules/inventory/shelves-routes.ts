@@ -5,6 +5,7 @@ import { PDFDocument, rgb } from "pdf-lib";
 import {
   batchCreateShelvesGridInputSchema,
   createShelfLocationInputSchema,
+  shelfBulkRequestSchema,
   shelfListQuerySchema,
   shelfStickersPdfQuerySchema,
   updateShelfLocationInputSchema,
@@ -34,6 +35,7 @@ import {
   MM_TO_PT,
   truncateText,
 } from "../labels/pdf-helpers";
+import { runShelfBulkAction } from "./shelves-bulk";
 
 interface RegisterShelfRoutesDeps {
   db: FarabiDatabase;
@@ -496,6 +498,34 @@ export async function registerShelfRoutes(
     },
   );
 
+  app.post(
+    "/api/v1/inventory/shelves/bulk",
+    {
+      preHandler: [
+        guards.requireAuth,
+        guards.requireRole(["school_admin", "librarian"]),
+      ],
+    },
+    async (req, reply) => {
+      const body = shelfBulkRequestSchema.parse(req.body);
+      try {
+        return reply
+          .code(200)
+          .send(await runShelfBulkAction(db, req.auth!, body));
+      } catch (err) {
+        // Somebody else created the same code in the target unit at this very moment.
+        if (isPgUniqueViolation(err)) {
+          throw new AppError(
+            409,
+            "SHELF_CODE_ALREADY_EXISTS",
+            "Hedef birimde aynı koda sahip bir raf az önce oluşturuldu. Lütfen yeniden deneyin.",
+          );
+        }
+        throw err;
+      }
+    },
+  );
+
   app.patch<{ Params: { id: string } }>(
     "/api/v1/inventory/shelves/:id",
     {
@@ -507,7 +537,7 @@ export async function registerShelfRoutes(
     async (req, reply) => {
       const shelfId = parseUuidParam(req.params.id, "raf konumu");
       const body = updateShelfLocationInputSchema.parse(req.body);
-      const { schoolId } = req.auth!;
+      const { schoolId, userId } = req.auth!;
 
       try {
         const updated = await db.transaction(async (tx) => {
@@ -549,6 +579,15 @@ export async function registerShelfRoutes(
                 eq(shelfLocations.schoolId, schoolId),
               ),
             );
+
+          await writeAuditLog(tx, {
+            schoolId,
+            actorUserId: userId,
+            action: "SHELF_UPDATED",
+            entityType: "shelf_location",
+            entityId: shelfId,
+            metadataJson: { code: existing.code, changes: body },
+          });
 
           const all = await listShelvesWithCounts(tx, schoolId, {
             includeInactive: true,
