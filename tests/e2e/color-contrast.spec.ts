@@ -91,4 +91,39 @@ test.describe("Text contrast in all themes (WCAG AA)", () => {
     await expect(page.getByTestId("desk-return-camera-button")).toBeVisible();
     expect(await lowContrastText(page, ["terracotta", "graphite"])).toEqual([]);
   });
+
+  test("kiosk shelf, with books on the shelf, lent out and in an empty group", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const book = {
+      materialId: "11111111-1111-4111-8111-111111111111",
+      title: "Sentetik Kitap",
+      author: "Sentetik Yazar",
+      hasCover: false,
+      coverVersion: null,
+      shelfCode: "B2",
+    };
+    const lent = { ...book, dueDate: "2027-01-20" };
+    const none = { items: [], total: 0 };
+    let groups: object = { available: { items: [book], total: 60 }, onLoan: none };
+    await page.route(/\/kiosk\/[^/]+\/search/, (route) =>
+      route.fulfill({
+        json: { schoolCode: "DZC-FARABI-AL", shelfCode: "B2", ...groups },
+      }),
+    );
+    await page.goto("/?kiosk=DZC-FARABI-AL&shelf=B2");
+    await expect(page.getByTestId("kiosk-shelf-empty")).toHaveCount(1);
+    await expect(page.getByTestId("kiosk-shelf-available")).toContainText(
+      "İlk 1 kitap gösteriliyor",
+    );
+    expect(await lowContrastText(page, ACCENTS)).toEqual([]);
+
+    groups = { available: none, onLoan: { items: [lent], total: 1 } };
+    await page.reload();
+    await expect(page.getByTestId("kiosk-shelf-on-loan")).toContainText(
+      "Tahmini dönüş: 20.01.2027",
+    );
+    expect(await lowContrastText(page, ACCENTS)).toEqual([]);
+  });
 });

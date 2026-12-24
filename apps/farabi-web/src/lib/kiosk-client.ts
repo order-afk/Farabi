@@ -1,9 +1,11 @@
 import {
   kioskOverviewDtoSchema,
   kioskSearchResponseSchema,
-  type KioskMaterialItem,
+  kioskShelfResponseSchema,
   type KioskOverviewDto,
   type KioskSearchResponse,
+  type KioskShelfCopy,
+  type KioskShelfResponse,
 } from "@farabi/shared";
 import { toQueryString } from "./api-client";
 import { coverUrl } from "./cover-url";
@@ -45,15 +47,39 @@ export async function fetchKioskOverview(
   return kioskOverviewDtoSchema.parse(data);
 }
 
+/** Titles of the school that match the text; without a text, the newest ones. */
 export async function searchKioskMaterials(
   schoolCode: string,
-  params: { q?: string; shelf?: string; limit?: number },
+  params: { q?: string; limit?: number },
 ): Promise<KioskSearchResponse> {
-  const qs = toQueryString({
-    q: params.q?.trim() || undefined,
-    shelf: params.shelf?.trim() || undefined,
-    limit: params.limit ?? 24,
-  });
+  return kioskSearchResponseSchema.parse(
+    await getKioskSearch(schoolCode, {
+      q: params.q?.trim() || undefined,
+      limit: params.limit ?? 24,
+    }),
+  );
+}
+
+/** The books that belong on a shelf, apart by whether they are there or lent out. */
+export async function fetchKioskShelf(
+  schoolCode: string,
+  shelfCode: string,
+  params: { q?: string } = {},
+): Promise<KioskShelfResponse> {
+  return kioskShelfResponseSchema.parse(
+    await getKioskSearch(schoolCode, {
+      shelf: shelfCode,
+      q: params.q?.trim() || undefined,
+      limit: 48,
+    }),
+  );
+}
+
+async function getKioskSearch(
+  schoolCode: string,
+  params: { q?: string; shelf?: string; limit: number },
+): Promise<unknown> {
+  const qs = toQueryString(params);
   const res = await fetch(
     `${API_BASE}/api/v1/kiosk/${encodeURIComponent(schoolCode.trim())}/search${qs}`,
     {
@@ -71,13 +97,12 @@ export async function searchKioskMaterials(
     }
     throw new KioskClientError(msg, res.status);
   }
-  const data = await res.json();
-  return kioskSearchResponseSchema.parse(data);
+  return res.json();
 }
 
 export function kioskCoverUrl(
   schoolCode: string,
-  item: KioskMaterialItem,
+  item: Pick<KioskShelfCopy, "materialId" | "hasCover" | "coverVersion">,
 ): string | null {
   return coverUrl(
     `${API_BASE}/api/v1/kiosk/${encodeURIComponent(schoolCode.trim())}/materials/${encodeURIComponent(item.materialId)}`,

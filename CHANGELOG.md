@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The kiosk shows a shelf in two groups: "Şu An Bu Rafta (Mevcut)" with the copies ready to borrow, and below it "Bu Rafın Ödünçteki Kitapları (Ödünçte)" with the day each book is due back. Lost, withdrawn, damaged, reserved and reference-only copies are in neither. Nothing about the borrower or the loan is shown or sent.
+- **Breaking (API):** `GET /api/v1/kiosk/:schoolCode/search` with `shelf` now answers `{ schoolCode, shelfCode, available, onLoan }`, each group with `items` (one per copy) and `total`, instead of a list of titles. Without `shelf` nothing changes.
 - Loans in API responses and in the JSON backup have new `teacherUserId` and `teacherFullName` fields, and overdue report items have `teacherFullName`. Migration `0011` makes PostgreSQL refuse a loan with both a student and a teacher, or with a teacher of another school.
 - Loans in API responses and in the JSON backup have a new `lostAt` field, and their `status` can be `lost`. For a lost loan `returnedAt` holds the time it was closed. Migration `0010` adds the column.
 - Turning on the LAN HTTPS profile (`--with-tls`) now sets `COOKIE_SECURE=true`, and pages opened at `http://<LAN_IP>:8080` move to the HTTPS address. Install the school's root certificate on every computer that uses FARABİ, not only on phones. Kiosk links, printed shelf QR codes and `http://127.0.0.1` on the server keep working over HTTP; a browser that has already used HTTPS opens the kiosk over HTTPS, so that it can end a staff session left open. Nothing changes without `--with-tls`.

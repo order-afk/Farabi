@@ -260,6 +260,45 @@ export const kioskSearchResponseSchema = z.object({
 export type KioskSearchResponse = z.infer<typeof kioskSearchResponseSchema>;
 
 /**
+ * One copy in a kiosk shelf lookup. Strict, so that a field about a borrower, a loan or a donor is
+ * refused instead of passed on. `materialId` identifies the title and is part of its cover's address.
+ */
+export const kioskShelfCopySchema = z.strictObject({
+  materialId: z.string().uuid(),
+  title: z.string(),
+  author: z.string().nullable(),
+  ...materialCoverResponseSchema.shape,
+  shelfCode: z.string(),
+});
+
+export type KioskShelfCopy = z.infer<typeof kioskShelfCopySchema>;
+
+export const kioskLoanedShelfCopySchema = kioskShelfCopySchema.extend({
+  /** Calendar day in Türkiye (`YYYY-MM-DD`). The time of day would tell when the book was lent. */
+  dueDate: z.iso.date(),
+});
+
+export type KioskLoanedShelfCopy = z.infer<typeof kioskLoanedShelfCopySchema>;
+
+/** The answer to a kiosk search with `shelf`: the shelf's copies, by where they are now. */
+export const kioskShelfResponseSchema = z.strictObject({
+  schoolCode: z.string(),
+  shelfCode: z.string(),
+  /** On the shelf and ready to borrow. */
+  available: z.strictObject({
+    items: z.array(kioskShelfCopySchema),
+    total: z.number().int().min(0),
+  }),
+  /** Belong on the shelf but are lent out; the next one due comes first. */
+  onLoan: z.strictObject({
+    items: z.array(kioskLoanedShelfCopySchema),
+    total: z.number().int().min(0),
+  }),
+});
+
+export type KioskShelfResponse = z.infer<typeof kioskShelfResponseSchema>;
+
+/**
  * Extracts a physical shelf code from scanned QR payloads or deep-link URLs.
  * Supports:
  * - "FARABI-SHELF:B2" or "FARABI-SHELF:DZC-FARABI-AL:B2"

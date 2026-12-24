@@ -1,18 +1,25 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   MATERIAL_TYPE_LABELS_TR,
   parseShelfQrPayload,
-  type KioskMaterialItem,
   type KioskOverviewDto,
+  type KioskSearchResponse,
+  type KioskShelfResponse,
 } from "@farabi/shared";
 import {
   fetchKioskOverview,
+  fetchKioskShelf,
   kioskCoverUrl,
   searchKioskMaterials,
 } from "../lib/kiosk-client";
 import { BookCover } from "./BookCover";
+import { KioskShelfView } from "./KioskShelfView";
 import { SchoolLogoBadge } from "./SchoolLogoBadge";
 import { ThemeToggle } from "./ThemeToggle";
+
+type KioskResults =
+  | { kind: "titles"; data: KioskSearchResponse }
+  | { kind: "shelf"; data: KioskShelfResponse };
 
 interface KioskPageProps {
   schoolCode: string;
@@ -34,8 +41,7 @@ export function KioskPage({
   const [selectedShelf, setSelectedShelf] = useState<string>(
     initialShelf ? initialShelf.trim().toUpperCase() : "",
   );
-  const [results, setResults] = useState<KioskMaterialItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const [results, setResults] = useState<KioskResults | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -72,35 +78,42 @@ export function KioskPage({
     };
   }, [schoolCode]);
 
-  const runSearch = useCallback(
-    async (qValue: string, shelfValue: string) => {
-      setSearching(true);
-      setSearchError(null);
-      try {
-        const res = await searchKioskMaterials(schoolCode, {
-          q: qValue || undefined,
-          shelf: shelfValue || undefined,
-          limit: 24,
-        });
-        setResults(res.items);
-        setTotal(res.total);
-      } catch (err: unknown) {
+  useEffect(() => {
+    if (!overview) return;
+    // An answer that arrives after another shelf or text was chosen is dropped.
+    let active = true;
+    const load = async (): Promise<KioskResults> =>
+      selectedShelf
+        ? {
+            kind: "shelf",
+            data: await fetchKioskShelf(schoolCode, selectedShelf, {
+              q: activeQuery,
+            }),
+          }
+        : {
+            kind: "titles",
+            data: await searchKioskMaterials(schoolCode, { q: activeQuery }),
+          };
+    setSearching(true);
+    setSearchError(null);
+    void load()
+      .then((loaded) => {
+        if (active) setResults(loaded);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setResults(null);
         setSearchError(
           err instanceof Error ? err.message : "Arama sırasında bir hata oluştu.",
         );
-        setResults([]);
-        setTotal(0);
-      } finally {
-        setSearching(false);
-      }
-    },
-    [schoolCode],
-  );
-
-  useEffect(() => {
-    if (!overview) return;
-    void runSearch(activeQuery, selectedShelf);
-  }, [overview, activeQuery, selectedShelf, runSearch]);
+      })
+      .finally(() => {
+        if (active) setSearching(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [overview, schoolCode, activeQuery, selectedShelf]);
 
   useEffect(() => {
     if (overview && inputRef.current) {
@@ -376,18 +389,29 @@ export function KioskPage({
             )}
 
             {/* Results Meta */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
               <span style={{ color: "var(--farabi-text-muted)" }}>
                 {searching
                   ? "Kitaplar aranıyor..."
-                  : selectedShelf
-                    ? `${selectedShelf} rafında ${total} eser bulundu.`
-                    : `Toplam ${total} eser listeleniyor.`}
+                  : results?.kind === "shelf"
+                    ? `${results.data.shelfCode} rafı: ${results.data.available.total} kitap rafta, ${results.data.onLoan.total} kitap ödünçte.`
+                    : results
+                      ? `Toplam ${results.data.total} eser listeleniyor.`
+                      : ""}
               </span>
             </div>
 
             {/* Result Cards */}
-            {!searching && results.length === 0 ? (
+            {results === null ? null : results.kind === "shelf" ? (
+              <KioskShelfView
+                key={results.data.shelfCode}
+                schoolCode={schoolCode}
+                shelf={results.data}
+              />
+            ) : !searching && results.data.items.length === 0 ? (
               <div
                 className="rounded border p-8 text-center text-sm"
                 style={{
@@ -401,7 +425,7 @@ export function KioskPage({
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {results.map((item) => {
+                {results.data.items.map((item) => {
                   const primaryShelf = item.shelves[0] ?? null;
                   const isAvailable = item.availableCopies > 0;
                   return (
