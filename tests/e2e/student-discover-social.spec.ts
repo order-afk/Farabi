@@ -86,7 +86,7 @@ test.describe("FARABİ v2.0-c Offline Discover, ISBN Lookup & Opt-In Social E2E"
     await expect(page.getByTestId("isbn-match-add-btn")).toBeVisible();
 
     // Unknown ISBN shows calm pre-fill notice
-    await page.getByTestId("custom-book-isbn-input").fill("9780306406157");
+    await page.getByTestId("custom-book-isbn-input").fill("9780804429573");
     await page.getByTestId("personal-book-isbn-lookup-btn").click();
     await expect(page.getByTestId("isbn-miss-notice")).toBeVisible();
     await page.getByRole("button", { name: "Vazgeç" }).click();
