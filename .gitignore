@@ -29,6 +29,9 @@ blob-report/
 apps/farabi-mobile/android/app/build/
 apps/farabi-mobile/android/.gradle/
 apps/farabi-mobile/android/local.properties
+local.properties
+.kotlin/
+apps/farabi-android/captures/
 
 # Database Dumps & Backups
 *.sql.gz

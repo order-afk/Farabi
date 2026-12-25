@@ -1,10 +1,11 @@
 # FARABİ — Engineering & Agent Constitution
 
-**FARABİ (Bilgiyle Geleceğe)** is a multi-tenant School Library Management & Student Platform for Web (Windows/Linux) and Android (Capacitor), starting with its first pilot at **Farabi Anadolu Lisesi (Düzce, Türkiye)** and designed to scale locally and nationally.
+**FARABİ (Bilgiyle Geleceğe)** is a multi-tenant School Library Management & Student Platform for Web (Windows/Linux) and Android (thin Kotlin WebView wrapper), starting with its first pilot at **Farabi Anadolu Lisesi (Düzce, Türkiye)** and designed to scale locally and nationally.
 
 ## Architectural Constants
-- **Architecture:** Modular Monolith (`apps/farabi-api`, `apps/farabi-web`, `apps/farabi-mobile`, `packages/farabi-shared`). Do not introduce microservices, Redis, Kafka, Kubernetes, or a separate native Kotlin app.
-- **Tech Stack:** Fastify + TypeScript + Drizzle ORM + PostgreSQL 16 + Zod | React + Vite + Tailwind CSS | Capacitor + `@capacitor-mlkit/barcode-scanning`.
+- **Architecture:** Modular Monolith (`apps/farabi-api`, `apps/farabi-web`, `apps/farabi-android`, `packages/farabi-shared`). Do not introduce microservices, Redis, Kafka, or Kubernetes.
+- **Android:** No full native UI rewrite; only the thin Kotlin WebView wrapper in `apps/farabi-android` (`minSdk = 24`, `targetSdk = 35`) is permitted. No Google Play Services, ML Kit, or other proprietary SDKs.
+- **Tech Stack:** Fastify + TypeScript + Drizzle ORM + PostgreSQL 16 + Zod | React + Vite + Tailwind CSS | Kotlin + Android WebView + CameraX + ZXing.
 - **Hosting Model:** On-premise 64-bit Linux server (Docker Compose) at the school, portable to a single centralized Linux server/VPS later. Avoid mandatory third-party cloud dependencies.
 - **End-User UI Language:** Turkish (`tr-TR`, date format `DD.MM.YYYY`). Repository documentation and agent skill files remain in English unless requested otherwise.
 
@@ -21,7 +22,7 @@ Read the relevant skill file before making changes in its area:
 - Library business rules & MEB alignment: `skills/library-domain/SKILL.md`
 - API, Drizzle schema & migrations: `skills/api-database/SKILL.md`
 - ISBN, Asset Code, QR & USB HID barcode handling: `skills/barcode-scanning/SKILL.md`
-- Capacitor & Android builds: `skills/capacitor-android/SKILL.md`
+- Android wrapper & kiosk builds: `skills/capacitor-android/SKILL.md`
 - Web UI, legacy performance & label printing: `skills/web-interface/SKILL.md`
 - Auth, RBAC, KVKK & security: `skills/security-privacy/SKILL.md`
 - Vitest, Playwright & Maestro automation: `skills/test-automation/SKILL.md`
