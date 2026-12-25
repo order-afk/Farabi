@@ -25,12 +25,8 @@ function DiscoverCard({
       type="button"
       onClick={() => onSelect(book.materialId)}
       data-testid={`discover-card-${book.materialId}`}
-      className="w-full text-left rounded-lg border p-3 flex gap-3 min-w-0 cursor-pointer transition-colors"
-      style={{
-        backgroundColor: "var(--farabi-surface)",
-        borderColor: "var(--farabi-border)",
-        color: "var(--farabi-text)",
-      }}
+      className="farabi-sheet w-full text-left p-3 flex gap-3 min-w-0 cursor-pointer"
+      style={{ color: "var(--farabi-text)" }}
     >
       <BookCover
         title={book.title}
@@ -150,7 +146,7 @@ export default function StudentDiscoverSection({
     <section
       aria-label="Keşfet Önerileri"
       data-testid="student-discover-section"
-      className="mb-6 space-y-5 min-w-0"
+      className="mb-5 space-y-4 min-w-0"
     >
       {data.personalized.length > 0 && (
         <div className="space-y-2.5 min-w-0">
@@ -162,7 +158,7 @@ export default function StudentDiscoverSection({
               className="text-[11px] font-medium"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Çevrimdışı · Yazar ve Dewey eşleşmesi
+              Okuduğunuz yazar ve konulara göre
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -192,7 +188,7 @@ export default function StudentDiscoverSection({
                 aria-selected={secondaryTab === "popular"}
                 onClick={() => setSecondaryTab("popular")}
                 data-testid="discover-tab-popular"
-                className="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+                className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
                 style={
                   secondaryTab === "popular"
                     ? {
@@ -203,7 +199,7 @@ export default function StudentDiscoverSection({
                     : {
                         backgroundColor: "var(--farabi-surface)",
                         borderColor: "var(--farabi-border)",
-                        color: "var(--farabi-text-muted)",
+                        color: "var(--farabi-text)",
                       }
                 }
               >
@@ -215,7 +211,7 @@ export default function StudentDiscoverSection({
                 aria-selected={secondaryTab === "recent"}
                 onClick={() => setSecondaryTab("recent")}
                 data-testid="discover-tab-recent"
-                className="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+                className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
                 style={
                   secondaryTab === "recent"
                     ? {
@@ -226,7 +222,7 @@ export default function StudentDiscoverSection({
                     : {
                         backgroundColor: "var(--farabi-surface)",
                         borderColor: "var(--farabi-border)",
-                        color: "var(--farabi-text-muted)",
+                        color: "var(--farabi-text)",
                       }
                 }
               >
@@ -244,7 +240,7 @@ export default function StudentDiscoverSection({
                 color: "var(--farabi-text-muted)",
               }}
             >
-              Bu rafta henüz yeterli hareket yok.
+              Bu listede henüz kayıt yok.
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

@@ -12,9 +12,9 @@ export function TeacherCredentials({ issued, onClose }: TeacherCredentialsProps)
       <p
         className="rounded border p-2.5 text-xs font-medium"
         style={{
-          backgroundColor: "var(--warning-bg, #fef9c3)",
-          borderColor: "var(--warning-border, #ca8a04)",
-          color: "var(--warning-fg, #854d0e)",
+          backgroundColor: "var(--farabi-gold-soft)",
+          borderColor: "var(--farabi-gold)",
+          color: "var(--farabi-gold-text)",
         }}
       >
         Bu geçici parola yalnızca bir kez gösterilir. Bilgileri öğretmene

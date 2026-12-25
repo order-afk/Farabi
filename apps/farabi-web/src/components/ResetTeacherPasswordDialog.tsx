@@ -58,9 +58,9 @@ export function ResetTeacherPasswordDialog({
               role="alert"
               className="rounded border p-2.5 text-sm"
               style={{
-                backgroundColor: "var(--alert-bg)",
-                borderColor: "var(--alert-border)",
-                color: "var(--alert-fg)",
+                backgroundColor: "var(--farabi-danger-soft)",
+                borderColor: "var(--farabi-danger)",
+                color: "var(--farabi-danger-text)",
               }}
             >
               {error}
@@ -72,12 +72,7 @@ export function ResetTeacherPasswordDialog({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: "var(--surface-page)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary px-3 py-1.5 text-sm"
             >
               Vazgeç
             </button>
@@ -85,11 +80,7 @@ export function ResetTeacherPasswordDialog({
               type="button"
               onClick={() => void handleConfirm()}
               disabled={saving}
-              className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
-              }}
+              className="farabi-btn-primary px-3.5 py-1.5 text-sm font-bold"
             >
               {saving ? "Sıfırlanıyor..." : "Onayla ve Sıfırla"}
             </button>

@@ -123,11 +123,7 @@ export function StudentSummaryStrip({
     <section
       aria-label="Kişisel Kitaplık Özeti"
       data-testid="student-summary-strip"
-      className="rounded-lg border p-3.5 sm:p-4 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-      style={{
-        backgroundColor: "var(--farabi-surface-subtle)",
-        borderColor: "var(--farabi-border)",
-      }}
+      className="farabi-sheet p-3.5 sm:p-4 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
     >
       <div className="min-w-0">
         <p
@@ -146,7 +142,9 @@ export function StudentSummaryStrip({
           className="text-xs mt-0.5"
           style={{ color: "var(--farabi-text-muted)" }}
         >
-          Rafta seni bekleyen bir kitap var — bugün birkaç sayfa başlamak ister misin?
+          {counts && counts.activeLoans === 0
+            ? "Aktif ödünç kaydınız yok; katalogdan kitap seçebilirsiniz."
+            : "Aktif ödünç, rezervasyon ve dijital kart durumunuz."}
         </p>
       </div>
 
@@ -157,7 +155,7 @@ export function StudentSummaryStrip({
           className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold tabular-nums cursor-pointer min-h-[36px]"
           style={{
             backgroundColor: "var(--farabi-primary-soft)",
-            borderColor: "var(--farabi-border)",
+            borderColor: "var(--farabi-border-control)",
             color: "var(--farabi-primary-text)",
           }}
         >
@@ -206,7 +204,7 @@ export function StudentSummaryStrip({
                 }
               : {
                   backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
+                  borderColor: "var(--farabi-border-control)",
                   color: "var(--farabi-text)",
                 }
           }
@@ -222,11 +220,7 @@ export function StudentSummaryStrip({
         <button
           type="button"
           onClick={() => onNavigate("my-card")}
-          className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px]"
-          style={{
-            backgroundColor: "var(--farabi-primary)",
-            color: "var(--farabi-on-primary)",
-          }}
+          className="farabi-btn-primary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs min-h-[36px]"
         >
           <CardIcon width={14} height={14} />
           <span>Kartım</span>

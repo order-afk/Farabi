@@ -32,12 +32,6 @@ interface ShelfListProps {
   onSaveLabel: (shelf: ShelfLocationDto, label: string) => Promise<boolean>;
 }
 
-const fieldColors = {
-  backgroundColor: "var(--surface-card)",
-  borderColor: "var(--border-default)",
-  color: "var(--text-primary)",
-};
-
 export function ShelfList({
   shelves,
   loading,
@@ -80,7 +74,7 @@ export function ShelfList({
       className="space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Raf durumu filtresi">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Raf durumu filtresi">
           {FILTERS.map(({ id, label }) => {
             const active = filter === id;
             return (
@@ -93,20 +87,7 @@ export function ShelfList({
                   onFilterChange(id);
                   setPage(1);
                 }}
-                className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                style={
-                  active
-                    ? {
-                        backgroundColor: "var(--brand-bg)",
-                        borderColor: "var(--brand-bg)",
-                        color: "var(--brand-fg)",
-                      }
-                    : {
-                        backgroundColor: "var(--surface-page)",
-                        borderColor: "var(--border-default)",
-                        color: "var(--text-primary)",
-                      }
-                }
+                className={`${active ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-semibold cursor-pointer tabular-nums`}
               >
                 {`${label} (${filterShelves(shelves, id).length})`}
               </button>
@@ -118,21 +99,18 @@ export function ShelfList({
         )}
       </div>
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
+      <div className="farabi-sheet overflow-x-auto">
         <table
           data-testid="shelves-table"
           className="w-full text-left text-sm border-collapse"
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wide"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
               {canMutate && (
@@ -175,7 +153,7 @@ export function ShelfList({
                 <td
                   colSpan={columnCount}
                   className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   {loading
                     ? "Raflar yükleniyor..."
@@ -204,23 +182,23 @@ export function ShelfList({
       </div>
 
       {pageCount > 1 && (
-        <div className="flex items-center justify-end gap-2 text-xs">
+        <div className="flex items-center justify-end gap-2 text-xs tabular-nums">
           <button
             type="button"
             disabled={currentPage === 1}
             onClick={() => setPage(currentPage - 1)}
-            className="rounded border px-2.5 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            style={fieldColors}
+            className="farabi-btn-secondary rounded px-2.5 py-1 font-semibold cursor-pointer"
           >
             Önceki
           </button>
-          <span>{`Sayfa ${currentPage} / ${pageCount}`}</span>
+          <span style={{ color: "var(--farabi-text-muted)" }}>
+            {`Sayfa ${currentPage} / ${pageCount}`}
+          </span>
           <button
             type="button"
             disabled={currentPage === pageCount}
             onClick={() => setPage(currentPage + 1)}
-            className="rounded border px-2.5 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            style={fieldColors}
+            className="farabi-btn-secondary rounded px-2.5 py-1 font-semibold cursor-pointer"
           >
             Sonraki
           </button>
@@ -291,8 +269,7 @@ function GroupSelect({
         data-testid="shelf-group-select"
         value={chosen?.key ?? ""}
         onChange={(e) => setKey(e.target.value)}
-        className="min-w-0 max-w-64 rounded border px-2 py-1 text-xs"
-        style={fieldColors}
+        className="farabi-input min-w-0 max-w-64 rounded px-2 py-1 text-xs"
       >
         <option value="">Birim veya sıra…</option>
         <optgroup label="Birimler">{units.map(option)}</optgroup>
@@ -305,8 +282,7 @@ function GroupSelect({
         disabled={!chosen}
         onClick={() => chosen && onAdd(chosen.ids)}
         data-testid="shelf-group-add"
-        className="shrink-0 rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-        style={fieldColors}
+        className="farabi-btn-secondary shrink-0 rounded px-3 py-1 text-xs font-semibold cursor-pointer"
       >
         Grubu Seç
       </button>
@@ -336,8 +312,8 @@ function ShelfRow({
       data-testid={`shelf-row-${shelf.code}`}
       className="border-t"
       style={{
-        borderColor: "var(--border-default)",
-        ...(selected ? { backgroundColor: "var(--surface-subtle)" } : {}),
+        borderColor: "var(--farabi-border)",
+        ...(selected ? { backgroundColor: "var(--farabi-surface-subtle)" } : {}),
       }}
     >
       {canMutate && (
@@ -353,7 +329,7 @@ function ShelfRow({
       )}
       <td className="px-3 py-2">
         <span
-          className="rounded px-2 py-0.5 text-xs font-extrabold font-mono"
+          className="rounded px-2 py-0.5 text-xs font-extrabold font-mono tabular-nums"
           style={
             shelf.isActive
               ? {
@@ -379,8 +355,7 @@ function ShelfRow({
               value={draft}
               maxLength={120}
               onChange={(e) => setDraft(e.target.value)}
-              className="rounded border px-2 py-1 text-xs"
-              style={fieldColors}
+              className="farabi-input rounded px-2 py-1 text-xs"
             />
             <button
               type="button"
@@ -389,19 +364,14 @@ function ShelfRow({
                   if (saved) setDraft(null);
                 })
               }
-              className="rounded px-2 py-1 text-[11px] font-bold cursor-pointer"
-              style={{
-                backgroundColor: "var(--farabi-primary)",
-                color: "var(--farabi-on-primary)",
-              }}
+              className="farabi-btn-primary rounded px-2 py-1 text-[11px] font-bold cursor-pointer"
             >
               Kaydet
             </button>
             <button
               type="button"
               onClick={() => setDraft(null)}
-              className="rounded border px-2 py-1 text-[11px] cursor-pointer"
-              style={{ borderColor: "var(--border-default)" }}
+              className="farabi-btn-secondary rounded px-2 py-1 text-[11px] cursor-pointer"
             >
               İptal
             </button>
@@ -410,7 +380,9 @@ function ShelfRow({
           <span>{shelf.label ?? "—"}</span>
         )}
       </td>
-      <td className="px-3 py-2 text-right font-mono text-xs">{shelf.copyCount}</td>
+      <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">
+        {shelf.copyCount}
+      </td>
       <td className="px-3 py-2 text-xs font-semibold">
         {canMutate ? (
           <button
@@ -426,11 +398,11 @@ function ShelfRow({
               className="relative block h-5 w-9 shrink-0 rounded-full border"
               style={{
                 backgroundColor: shelf.isActive
-                  ? "var(--farabi-teal)"
+                  ? "var(--farabi-teal-solid)"
                   : "var(--farabi-surface-subtle)",
                 borderColor: shelf.isActive
-                  ? "var(--farabi-teal)"
-                  : "var(--farabi-text-muted)",
+                  ? "var(--farabi-teal-solid)"
+                  : "var(--farabi-border-control)",
               }}
             >
               <span
@@ -438,7 +410,7 @@ function ShelfRow({
                 style={{
                   left: shelf.isActive ? "18px" : "2px",
                   backgroundColor: shelf.isActive
-                    ? "var(--farabi-surface)"
+                    ? "var(--farabi-on-teal)"
                     : "var(--farabi-text-muted)",
                 }}
               />
@@ -457,8 +429,7 @@ function ShelfRow({
             type="button"
             aria-label={`${shelf.code} rafının etiketini düzenle`}
             onClick={() => setDraft(shelf.label ?? "")}
-            className="rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer"
-            style={{ borderColor: "var(--farabi-border)" }}
+            className="farabi-btn-secondary rounded px-2 py-1 text-[11px] font-semibold cursor-pointer"
           >
             Etiket
           </button>

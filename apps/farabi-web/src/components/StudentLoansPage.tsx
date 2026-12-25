@@ -18,7 +18,7 @@ import {
   getDueDateStatus,
 } from "../lib/date-format";
 import { BookCover } from "./BookCover";
-import { CatalogIcon, LoansIcon, ReserveIcon } from "./Icons";
+import { CatalogIcon } from "./Icons";
 import { StudentSummaryStrip } from "./StudentSummaryStrip";
 
 const DEFAULT_LIMIT = 25;
@@ -111,7 +111,7 @@ export default function StudentLoansPage({
   }
 
   return (
-    <section aria-label="Ödünçlerim ve Rezervasyonlarım" className="space-y-6">
+    <section aria-label="Ödünçlerim ve Rezervasyonlarım" className="space-y-5">
       {studentFullName && onNavigate && (
         <StudentSummaryStrip
           fullName={studentFullName}
@@ -119,11 +119,19 @@ export default function StudentLoansPage({
           externalData={{ loans, reservations }}
         />
       )}
-      <div>
-        <h1 className="text-lg font-bold">Ödünçlerim ve Rezervasyonlarım</h1>
-        <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
-          Üzerinizdeki kitapların teslim sürelerini takip edebilir, uygun
-          olanların süresini uzatabilir ve rezervasyon sıranızı görebilirsiniz.
+      <div
+        className="border-b pb-3"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
+        <h1 className="text-xl font-bold font-editorial tracking-tight">
+          Ödünçlerim ve Rezervasyonlarım
+        </h1>
+        <p
+          className="text-xs sm:text-sm mt-0.5"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
+          Teslim sürelerini izleyin, uygun ödünçlerin süresini uzatın ve
+          rezervasyon sıranızı görün.
         </p>
       </div>
 
@@ -169,50 +177,32 @@ export default function StudentLoansPage({
         </div>
 
         {loans.length === 0 ? (
-          <div
-            className="rounded-lg border p-6 text-center flex flex-col items-center justify-center gap-2.5"
-            style={{
-              backgroundColor: "var(--farabi-surface-subtle)",
-              borderColor: "var(--farabi-border)",
-            }}
-          >
-            <span
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                border: "1px solid var(--farabi-border)",
-                color: "var(--farabi-text-muted)",
-              }}
-            >
-              <LoansIcon width={20} height={20} />
-            </span>
+          <div className="farabi-sheet p-5 text-center space-y-2.5">
             <p
               className="text-sm font-semibold"
               style={{ color: "var(--farabi-text)" }}
             >
-              Şu an elinde ödünç bir kitap yok.
+              Üzerinizde kayıtlı ödünç kitap yok.
             </p>
             <p
-              className="text-xs max-w-xs"
+              className="text-xs max-w-sm mx-auto"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Katalogdan merak ettiğin bir kitabı seçip okul kütüphanemizden
-              hemen ödünç alabilirsin.
+              Katalogdan uygun kitapları inceleyip kütüphaneden ödünç
+              alabilirsiniz.
             </p>
             {onNavigateToCatalog && (
-              <button
-                type="button"
-                onClick={onNavigateToCatalog}
-                data-testid="student-empty-explore-cta"
-                className="mt-1 inline-flex items-center gap-1.5 rounded px-4 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
-              >
-                <CatalogIcon width={15} height={15} />
-                <span>Kataloğu Keşfet</span>
-              </button>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={onNavigateToCatalog}
+                  data-testid="student-empty-explore-cta"
+                  className="farabi-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs min-h-[44px]"
+                >
+                  <CatalogIcon width={15} height={15} />
+                  <span>Kataloğu Keşfet</span>
+                </button>
+              </div>
             )}
           </div>
         ) : (
@@ -257,11 +247,7 @@ export default function StudentLoansPage({
               return (
                 <li
                   key={loan.id}
-                  className="rounded-lg border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                  }}
+                  className="farabi-sheet p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <BookCover
@@ -295,12 +281,12 @@ export default function StudentLoansPage({
                         >
                           {loan.assetNumber}
                         </span>{" "}
-                        • Veriliş: {formatDateTr(loan.loanedAt)} • Son Teslim:{" "}
+                        · Veriliş: {formatDateTr(loan.loanedAt)} · Son Teslim:{" "}
                         <strong style={{ color: "var(--farabi-text)" }}>
                           {formatDateTr(loan.dueAt)}
                         </strong>
                         {loan.returnedAt
-                          ? ` • ${loan.lostAt ? "Kayıp" : "İade"}: ${formatDateTr(loan.returnedAt)}`
+                          ? ` · ${loan.lostAt ? "Kayıp" : "İade"}: ${formatDateTr(loan.returnedAt)}`
                           : ""}
                       </p>
                     </div>
@@ -325,12 +311,7 @@ export default function StudentLoansPage({
                         disabled={busyId === loan.id}
                         onClick={() => handleRenew(loan)}
                         data-testid="student-renew-button"
-                        className="rounded border px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
-                        style={{
-                          backgroundColor: "var(--farabi-surface-subtle)",
-                          borderColor: "var(--farabi-border-strong)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary px-3.5 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-0"
                       >
                         {busyId === loan.id ? "Uzatılıyor..." : "Süre Uzat"}
                       </button>
@@ -356,50 +337,31 @@ export default function StudentLoansPage({
         </div>
 
         {activeReservations.length === 0 ? (
-          <div
-            className="rounded-lg border p-6 text-center flex flex-col items-center justify-center gap-2.5"
-            style={{
-              backgroundColor: "var(--farabi-surface-subtle)",
-              borderColor: "var(--farabi-border)",
-            }}
-          >
-            <span
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                border: "1px solid var(--farabi-border)",
-                color: "var(--farabi-text-muted)",
-              }}
-            >
-              <ReserveIcon width={20} height={20} />
-            </span>
+          <div className="farabi-sheet p-5 text-center space-y-2.5">
             <p
               className="text-sm font-semibold"
               style={{ color: "var(--farabi-text)" }}
             >
-              Şu an beklediğin bir rezervasyon yok.
+              Bekleyen rezervasyonunuz yok.
             </p>
             <p
-              className="text-xs max-w-xs"
+              className="text-xs max-w-sm mx-auto"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Tüm nüshaları ödünçte olan bir kitabı okumak istediğinde sıraya
-              girip dönüşte ilk sen alabilirsin.
+              Tüm nüshaları ödünçte olan bir eser için katalogdan sıraya
+              girebilirsiniz.
             </p>
             {onNavigateToCatalog && (
-              <button
-                type="button"
-                onClick={onNavigateToCatalog}
-                className="mt-1 inline-flex items-center gap-1.5 rounded border px-4 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border-strong)",
-                  color: "var(--farabi-text)",
-                }}
-              >
-                <CatalogIcon width={15} height={15} />
-                <span>Kataloğu Keşfet</span>
-              </button>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={onNavigateToCatalog}
+                  className="farabi-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs min-h-[44px]"
+                >
+                  <CatalogIcon width={15} height={15} />
+                  <span>Kataloğu Keşfet</span>
+                </button>
+              </div>
             )}
           </div>
         ) : (
@@ -407,9 +369,8 @@ export default function StudentLoansPage({
             {activeReservations.map((res) => (
               <li
                 key={res.id}
-                className="rounded-lg border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
+                className="farabi-sheet p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3"
                 style={{
-                  backgroundColor: "var(--farabi-surface)",
                   borderColor:
                     res.status === "ready"
                       ? "var(--farabi-teal)"
@@ -453,8 +414,8 @@ export default function StudentLoansPage({
                       style={{ color: "var(--farabi-text-muted)" }}
                     >
                       {res.status === "ready"
-                        ? `Teslime Hazır • Son alım: ${formatDateTimeTr(res.expiresAt)}`
-                        : `Bekleme kuyruğunda`}
+                        ? `Teslime Hazır · Son alım: ${formatDateTimeTr(res.expiresAt)}`
+                        : "Bekleme sırasında"}
                     </p>
                   </div>
                 </div>
@@ -485,14 +446,11 @@ export default function StudentLoansPage({
                     disabled={busyId === res.id}
                     onClick={() => handleCancelReservation(res)}
                     data-testid="student-cancel-reservation-button"
-                    className="rounded border px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
-                    style={{
-                      backgroundColor: "var(--farabi-surface-subtle)",
-                      borderColor: "var(--farabi-border-strong)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary px-3.5 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-0"
                   >
-                    {busyId === res.id ? "İptal ediliyor..." : "Rezervasyonu İptal Et"}
+                    {busyId === res.id
+                      ? "İptal ediliyor..."
+                      : "Rezervasyonu İptal Et"}
                   </button>
                 </div>
               </li>

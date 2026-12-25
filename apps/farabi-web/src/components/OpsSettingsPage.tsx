@@ -111,7 +111,7 @@ export default function OpsSettingsPage({
     maxRenewals: 1,
     reservationHoldHours: 48,
     blockCheckoutWhenOverdue: true,
-    socialFeedEnabled: true,
+    socialFeedEnabled: false,
     kioskEnabled: true,
   });
   const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(
@@ -200,7 +200,7 @@ export default function OpsSettingsPage({
     try {
       const file = await downloadSchoolBackupSnapshot();
       triggerBrowserDownload(file);
-      setNotice(`KVKK uyumlu okul yedeği indirildi: ${file.filename}`);
+      setNotice(`Okul yedeği indirildi: ${file.filename}`);
 
       const auditRes = await fetchAuditFeed(20);
       setAuditItems(auditRes.items);
@@ -266,7 +266,7 @@ export default function OpsSettingsPage({
         logoFileInputRef.current.value = "";
       }
       onSchoolLogoUpdated?.(res.schoolLogoDataUrl);
-      setNotice("Okul logosu başarıyla güncellendi.");
+      setNotice("Okul logosu güncellendi.");
       const auditRes = await fetchAuditFeed(20);
       setAuditItems(auditRes.items);
     } catch (err) {
@@ -291,7 +291,7 @@ export default function OpsSettingsPage({
         logoFileInputRef.current.value = "";
       }
       onSchoolLogoUpdated?.(null);
-      setNotice("Okul logosu kaldırıldı; monogram görünümüne dönüldü.");
+      setNotice("Okul logosu kaldırıldı; baş harf simgesine dönüldü.");
       const auditRes = await fetchAuditFeed(20);
       setAuditItems(auditRes.items);
     } catch (err) {
@@ -302,16 +302,21 @@ export default function OpsSettingsPage({
   };
 
   return (
-    <div className="space-y-6" data-testid="ops-settings-page">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-5" data-testid="ops-settings-page">
+      <div
+        className="flex flex-wrap items-start justify-between gap-3 pb-2.5 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div>
-          <h2 className="text-lg font-bold">Ayarlar, Denetim ve Yedekleme</h2>
+          <h1 className="text-xl font-bold font-editorial tracking-tight">
+            Ayarlar, Denetim ve Yedekleme
+          </h1>
           <p
-            className="text-sm mt-1"
-            style={{ color: "var(--text-secondary)" }}
+            className="text-xs mt-0.5 tabular-nums"
+            style={{ color: "var(--farabi-text-muted)" }}
           >
             {schoolName
-              ? `${schoolName} (${schoolCode}) için dolaşım politikaları ve güvenli işlem geçmişi.`
+              ? `${schoolName} (${schoolCode}) dolaşım politikaları ve işlem geçmişi.`
               : "Okul dolaşım politikaları, denetim kayıtları ve veri yedekleme."}
           </p>
         </div>
@@ -320,12 +325,7 @@ export default function OpsSettingsPage({
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
         >
           {loading ? "Yükleniyor..." : "Yenile"}
         </button>
@@ -336,9 +336,9 @@ export default function OpsSettingsPage({
           role="alert"
           className="rounded border px-3 py-2 text-sm font-medium"
           style={{
-            backgroundColor: "var(--error-bg, #fef2f2)",
-            borderColor: "var(--error-border, #dc2626)",
-            color: "var(--error-fg, #991b1b)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -350,9 +350,9 @@ export default function OpsSettingsPage({
           role="status"
           className="rounded border px-3 py-2 text-sm font-medium"
           style={{
-            backgroundColor: "var(--badge-bg)",
-            borderColor: "var(--border-default)",
-            color: "var(--badge-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {notice}
@@ -364,11 +364,7 @@ export default function OpsSettingsPage({
       {isSchoolAdmin && (
         <section
           data-testid="school-logo-card"
-          className="rounded border p-4 space-y-3"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-          }}
+          className="farabi-sheet p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center gap-4">
             <SchoolLogoBadge
@@ -377,13 +373,13 @@ export default function OpsSettingsPage({
               size="lg"
             />
             <div className="flex-1 min-w-[200px] space-y-1">
-              <h3 className="text-sm font-bold">Okul Logosu</h3>
+              <h2 className="text-sm font-bold">Okul Logosu</h2>
               <p
                 className="text-xs"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                PNG, JPEG veya WebP · En fazla 128 KB (SVG güvenlik nedeniyle desteklenmez).
-                Logo kaldırıldığında okul adının baş harflerinden monogram gösterilir.
+                PNG, JPEG veya WebP · En fazla 128 KB (SVG desteklenmez). Logo
+                kaldırıldığında okul adının baş harfleri gösterilir.
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1.5">
                 <input
@@ -400,11 +396,7 @@ export default function OpsSettingsPage({
                   onClick={() => void handleSaveLogo()}
                   disabled={!pendingLogoUrl || savingLogo}
                   data-testid="school-logo-save-btn"
-                  className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
+                  className="farabi-btn-primary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   {savingLogo ? "Kaydediliyor..." : "Logoyu Kaydet"}
                 </button>
@@ -414,12 +406,7 @@ export default function OpsSettingsPage({
                     onClick={() => void handleRemoveLogo()}
                     disabled={savingLogo}
                     data-testid="school-logo-remove-btn"
-                    className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                    style={{
-                      backgroundColor: "var(--farabi-surface-subtle)",
-                      borderColor: "var(--farabi-border-strong)",
-                      color: "var(--farabi-danger-text)",
-                    }}
+                    className="farabi-btn-danger rounded px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     Logoyu Kaldır
                   </button>
@@ -433,15 +420,9 @@ export default function OpsSettingsPage({
       <CoverBackfillPanel canControl={isSchoolAdmin} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-        <section
-          className="rounded border p-4 space-y-4"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-          }}
-        >
+        <section className="farabi-sheet p-4 space-y-4">
           <div>
-            <h3 className="text-sm font-bold">Kütüphane Dolaşım Politikası</h3>
+            <h2 className="text-sm font-bold">Kütüphane Dolaşım Politikası</h2>
             {!isSchoolAdmin && (
               <p
                 className="text-xs mt-1 font-medium"
@@ -478,12 +459,7 @@ export default function OpsSettingsPage({
                       maxActiveLoans: Number(e.target.value),
                     }))
                   }
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full rounded px-3 py-1.5 text-sm tabular-nums"
                 />
               </label>
 
@@ -506,12 +482,7 @@ export default function OpsSettingsPage({
                       maxTeacherLoans: Number(e.target.value),
                     }))
                   }
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full rounded px-3 py-1.5 text-sm tabular-nums"
                 />
               </label>
 
@@ -532,12 +503,7 @@ export default function OpsSettingsPage({
                       loanPeriodDays: Number(e.target.value),
                     }))
                   }
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full rounded px-3 py-1.5 text-sm tabular-nums"
                 />
               </label>
 
@@ -560,12 +526,7 @@ export default function OpsSettingsPage({
                       maxRenewals: Number(e.target.value),
                     }))
                   }
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full rounded px-3 py-1.5 text-sm tabular-nums"
                 />
               </label>
 
@@ -588,12 +549,7 @@ export default function OpsSettingsPage({
                       reservationHoldHours: Number(e.target.value),
                     }))
                   }
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full rounded px-3 py-1.5 text-sm tabular-nums"
                 />
               </label>
             </div>
@@ -614,7 +570,8 @@ export default function OpsSettingsPage({
                   }
                 />
                 <span>
-                  Gecikmiş kitabı bulunan öğrenciye veya öğretmene yeni ödünç vermeyi engelle
+                  Gecikmiş kitabı bulunan öğrenciye veya öğretmene yeni ödünç
+                  vermeyi engelle
                 </span>
               </label>
 
@@ -634,7 +591,7 @@ export default function OpsSettingsPage({
                 />
                 <span>
                   Öğrenci okuma akışı ve arkadaş takibine izin ver (isteğe
-                  bağlı, yorumsuz/mesajlaşmasız)
+                  bağlı, yorum ve mesajlaşma kapalı)
                 </span>
               </label>
 
@@ -654,7 +611,7 @@ export default function OpsSettingsPage({
                 />
                 <span>
                   Girişsiz Teneffüs Raf Bulucu (Kiosk) ekranına izin ver
-                  (yalnızca katalog &amp; raf bilgisi, sıfır öğrenci verisi)
+                  (yalnızca katalog ve raf bilgisi)
                 </span>
               </label>
             </div>
@@ -665,11 +622,7 @@ export default function OpsSettingsPage({
                   type="submit"
                   data-testid="policy-save-btn"
                   disabled={loading || savingPolicy}
-                  className="rounded px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
+                  className="farabi-btn-primary rounded px-4 py-2 text-xs font-bold cursor-pointer"
                 >
                   {savingPolicy ? "Kaydediliyor..." : "Politikayı Kaydet"}
                 </button>
@@ -678,15 +631,9 @@ export default function OpsSettingsPage({
           </form>
         </section>
 
-        <section
-          className="rounded border p-4 flex flex-col justify-between gap-4"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-          }}
-        >
+        <section className="farabi-sheet p-4 flex flex-col justify-between gap-4">
           <div className="space-y-2.5">
-            <h3 className="text-sm font-bold">Okul Veri Yedeği (JSON)</h3>
+            <h2 className="text-sm font-bold">Okul Veri Yedeği (JSON)</h2>
             {isSchoolAdmin ? (
               <p
                 className="text-sm leading-relaxed"
@@ -716,10 +663,10 @@ export default function OpsSettingsPage({
                 }}
               >
                 <strong style={{ color: "var(--farabi-text)" }}>
-                  KVKK Koruması:
+                  Veri Gizliliği:
                 </strong>{" "}
-                Parola özetleri, oturum belirteçleri ve ham öğrenci kart kodları
-                dışa aktarıma dahil edilmez.
+                Parola bilgileri, oturum kayıtları ve kart kodları yedek
+                dosyasına dahil edilmez.
               </div>
             )}
           </div>
@@ -731,11 +678,7 @@ export default function OpsSettingsPage({
                 data-testid="backup-download-btn"
                 disabled={downloadingBackup}
                 onClick={() => void handleDownloadBackup()}
-                className="rounded px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
+                className="farabi-btn-primary rounded px-4 py-2 text-xs font-bold cursor-pointer"
               >
                 {downloadingBackup
                   ? "Yedek Hazırlanıyor..."
@@ -748,7 +691,7 @@ export default function OpsSettingsPage({
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold">Son Denetim Kayıtları</h3>
+          <h2 className="text-sm font-bold">Son Denetim Kayıtları</h2>
           <span
             className="text-xs font-semibold tabular-nums"
             style={{ color: "var(--farabi-text-muted)" }}
@@ -757,12 +700,8 @@ export default function OpsSettingsPage({
           </span>
         </div>
         <div
-          className="overflow-x-auto rounded border"
+          className="farabi-sheet overflow-x-auto"
           data-testid="audit-feed-table"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-          }}
         >
           <table className="w-full text-sm text-left border-collapse">
             <thead style={{ backgroundColor: "var(--farabi-surface-subtle)" }}>
@@ -797,7 +736,7 @@ export default function OpsSettingsPage({
                     className="px-3 py-5 text-center text-sm"
                     style={{ color: "var(--farabi-text-muted)" }}
                   >
-                    Henüz kaydedilmiş bir denetim olayı bulunmuyor.
+                    Henüz denetim kaydı bulunmuyor.
                   </td>
                 </tr>
               ) : (

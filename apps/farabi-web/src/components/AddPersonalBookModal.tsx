@@ -114,11 +114,7 @@ function AddPersonalBookDialog({
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="rounded border p-1.5 cursor-pointer"
-            style={{
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary p-1.5"
           >
             <CloseIcon width={16} height={16} />
           </button>
@@ -198,11 +194,7 @@ function AddPersonalBookDialog({
                     )
                   }
                   data-testid="isbn-match-add-btn"
-                  className="w-full rounded px-3 py-2 text-xs font-semibold cursor-pointer min-h-[40px] disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
+                  className="farabi-btn-primary w-full px-3 py-2 text-xs min-h-[40px]"
                 >
                   {saving ? "Ekleniyor..." : "Kütüphane Kitabını Rafıma Ekle"}
                 </button>
@@ -217,12 +209,7 @@ function AddPersonalBookDialog({
               value={shelf}
               onChange={(e) => setShelf(e.target.value as ReadingShelf)}
               data-testid="custom-book-shelf-select"
-              className="w-full rounded border px-3 py-2 text-sm"
-              style={{
-                backgroundColor: "var(--farabi-bg)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-input w-full px-3 py-2 text-sm"
             >
               <option value="currently_reading">Şu An Okuyorum</option>
               <option value="want_to_read">Okumak İstediklerim</option>
@@ -234,11 +221,7 @@ function AddPersonalBookDialog({
             <button
               type="button"
               onClick={onClose}
-              className="rounded border px-3.5 py-2 text-xs font-semibold cursor-pointer"
-              style={{
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary px-3.5 py-2 text-xs"
             >
               Vazgeç
             </button>
@@ -246,11 +229,7 @@ function AddPersonalBookDialog({
               type="submit"
               disabled={saving}
               data-testid="custom-book-save-btn"
-              className="rounded px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--farabi-primary)",
-                color: "var(--farabi-on-primary)",
-              }}
+              className="farabi-btn-primary px-4 py-2 text-xs"
             >
               {saving ? "Ekleniyor..." : "Kitaplığa Ekle"}
             </button>
@@ -261,7 +240,7 @@ function AddPersonalBookDialog({
       <CameraBarcodeScannerModal
         open={cameraOpen}
         title="Kitap ISBN Barkodunu Tara"
-        hint="Kitabın arka kapağındaki EAN-13 / ISBN barkodunu çerçeveye hizalayın."
+        hint="Kitabın arka kapağındaki ISBN barkodunu çerçeveye hizalayın."
         onDetected={(value) => {
           form.changeIsbn(value);
           form.searchNow(value);

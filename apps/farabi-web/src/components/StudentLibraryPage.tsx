@@ -186,29 +186,28 @@ export default function StudentLibraryPage() {
     <section
       aria-label="Kitaplığım"
       data-testid="student-library-page"
-      className="space-y-5 min-w-0"
+      className="space-y-4 min-w-0"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div>
-          <h1 className="font-editorial text-xl sm:text-2xl font-bold leading-snug">
+          <h1 className="font-editorial text-xl sm:text-2xl font-bold tracking-tight leading-snug">
             Kitaplığım
           </h1>
           <p
             className="text-xs sm:text-sm mt-0.5"
             style={{ color: "var(--farabi-text-muted)" }}
           >
-            Kişisel rafların, yıldız puanların ve gizli okuma günlüğün.
+            Kişisel raflarınız, puanlamalarınız ve okuma günlüğünüz.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowAddBookModal(true)}
           data-testid="library-add-custom-book-btn"
-          className="inline-flex items-center gap-1.5 rounded px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-          style={{
-            backgroundColor: "var(--farabi-primary)",
-            color: "var(--farabi-on-primary)",
-          }}
+          className="farabi-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm min-h-[44px] sm:min-h-0"
         >
           <PlusIcon width={16} height={16} />
           <span>Evden Kitap Ekle</span>
@@ -220,13 +219,7 @@ export default function StudentLibraryPage() {
         data-testid="library-all-time-stats"
         className="grid grid-cols-3 gap-2.5 sm:gap-3.5"
       >
-        <div
-          className="rounded-lg border p-3 text-center"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-          }}
-        >
+        <div className="farabi-sheet p-3 text-center">
           <p className="text-lg sm:text-xl font-bold tabular-nums">
             {dashboard?.statsAllTime.totalBooksRead ?? 0}
           </p>
@@ -237,13 +230,7 @@ export default function StudentLibraryPage() {
             Okunan Kitap
           </p>
         </div>
-        <div
-          className="rounded-lg border p-3 text-center"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-          }}
-        >
+        <div className="farabi-sheet p-3 text-center">
           <p className="text-lg sm:text-xl font-bold tabular-nums">
             {dashboard?.statsAllTime.totalPagesRead ?? 0}
           </p>
@@ -254,13 +241,7 @@ export default function StudentLibraryPage() {
             Toplam Sayfa
           </p>
         </div>
-        <div
-          className="rounded-lg border p-3 text-center"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-          }}
-        >
+        <div className="farabi-sheet p-3 text-center">
           <p className="text-lg sm:text-xl font-bold tabular-nums">
             {dashboard?.statsAllTime.totalJournalEntries ?? 0}
           </p>
@@ -305,7 +286,7 @@ export default function StudentLibraryPage() {
         <div
           role="status"
           data-testid="donation-encouragement-banner"
-          className="rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="rounded border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
           style={{
             backgroundColor: "var(--farabi-gold-soft)",
             borderColor: "var(--farabi-gold)",
@@ -313,18 +294,13 @@ export default function StudentLibraryPage() {
           }}
         >
           <p className="text-xs sm:text-sm font-medium">
-            Bu kitabı bitirdin! Okul kütüphanesine bağışlayarak başka
-            arkadaşlarının da okumasını ister misin?
+            Bu kitabı tamamladınız. İsterseniz okul kütüphanesine
+            bağışlayabilirsiniz.
           </p>
           <button
             type="button"
             onClick={() => setShowDonationHint(false)}
-            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary px-2.5 py-1 text-xs"
           >
             Kapat
           </button>
@@ -335,7 +311,8 @@ export default function StudentLibraryPage() {
       <div
         role="tablist"
         aria-label="Kitaplık rafları"
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="flex gap-1.5 overflow-x-auto pb-1 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
       >
         {(
           ["currently_reading", "want_to_read", "read", "dnf"] as const
@@ -350,7 +327,7 @@ export default function StudentLibraryPage() {
               aria-selected={selected}
               onClick={() => setActiveShelf(shelf)}
               data-testid={`shelf-tab-${shelf}`}
-              className="shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold cursor-pointer tabular-nums min-h-[40px]"
+              className="shrink-0 rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer tabular-nums min-h-[38px]"
               style={
                 selected
                   ? {
@@ -379,12 +356,8 @@ export default function StudentLibraryPage() {
       ) : entries.length === 0 ? (
         <div
           data-testid="shelf-empty-state"
-          className="rounded-lg border p-6 text-center text-sm"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text-muted)",
-          }}
+          className="farabi-sheet p-5 text-center text-sm"
+          style={{ color: "var(--farabi-text-muted)" }}
         >
           "{READING_SHELF_LABELS_TR[activeShelf]}" rafında henüz kitap yok.
         </div>
@@ -394,11 +367,7 @@ export default function StudentLibraryPage() {
             <article
               key={entry.id}
               data-testid={`library-entry-card-${entry.id}`}
-              className="rounded-lg border p-4 flex gap-3.5 min-w-0"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-              }}
+              className="farabi-sheet p-4 flex gap-3.5 min-w-0"
             >
               <BookCover
                 title={entry.title}
@@ -450,14 +419,14 @@ export default function StudentLibraryPage() {
                       {entry.progressPercent ?? 0}
                     </p>
                     <div
-                      className="h-1.5 w-full rounded-full overflow-hidden"
+                      className="h-1.5 w-full rounded-sm overflow-hidden"
                       style={{ backgroundColor: "var(--farabi-border)" }}
                     >
                       <div
-                        className="h-full rounded-full"
+                        className="h-full"
                         style={{
                           width: `${entry.progressPercent ?? 0}%`,
-                          backgroundColor: "var(--farabi-teal)",
+                          backgroundColor: "var(--farabi-teal-solid)",
                         }}
                       />
                     </div>
@@ -500,12 +469,7 @@ export default function StudentLibraryPage() {
                       )
                     }
                     aria-label="Rafı değiştir"
-                    className="rounded border px-2 py-1 text-xs font-semibold"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-input px-2 py-1 text-xs font-semibold"
                   >
                     {READING_SHELVES.map((s) => (
                       <option key={s} value={s}>
@@ -518,12 +482,7 @@ export default function StudentLibraryPage() {
                     type="button"
                     onClick={() => void openJournalsModal(entry)}
                     data-testid="open-journals-btn"
-                    className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--farabi-surface-subtle)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs tabular-nums"
                   >
                     <JournalIcon width={14} height={14} />
                     <span>Günlüğüm ({entry.journalCount})</span>
@@ -533,12 +492,7 @@ export default function StudentLibraryPage() {
                     type="button"
                     onClick={() => setEditTarget(entry)}
                     data-testid="edit-reading-entry-btn"
-                    className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary px-2.5 py-1 text-xs"
                   >
                     Düzenle
                   </button>
@@ -546,11 +500,7 @@ export default function StudentLibraryPage() {
                   <button
                     type="button"
                     onClick={() => void handleDeleteEntry(entry.id)}
-                    className="rounded border px-2 py-1 text-xs font-semibold cursor-pointer"
-                    style={{
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-danger-text)",
-                    }}
+                    className="farabi-btn-danger px-2 py-1 text-xs"
                   >
                     Kaldır
                   </button>
@@ -568,7 +518,7 @@ export default function StudentLibraryPage() {
           onClose={() => setJournalTarget(null)}
           busy={savingJournal}
           testId="library-journals-modal"
-          className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border p-5 space-y-4"
+          className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-md border p-5 space-y-4"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -577,18 +527,14 @@ export default function StudentLibraryPage() {
                 className="text-xs truncate"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                {journalTarget.title} · Yalnızca sana özel
+                {journalTarget.title} · Yalnızca size özel
               </p>
             </div>
             <button
               type="button"
               onClick={() => setJournalTarget(null)}
               aria-label="Kapat"
-              className="rounded border p-1 cursor-pointer"
-              style={{
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary p-1"
             >
               <CloseIcon width={16} height={16} />
             </button>
@@ -609,12 +555,7 @@ export default function StudentLibraryPage() {
                   setNewJournalType(e.target.value as ReadingJournalType)
                 }
                 aria-label="Tür"
-                className="rounded border px-2 py-1 text-xs"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input px-2 py-1 text-xs"
               >
                 <option value="note">Not</option>
                 <option value="quote">Alıntı</option>
@@ -627,12 +568,7 @@ export default function StudentLibraryPage() {
                 onChange={(e) => setNewJournalPage(e.target.value)}
                 placeholder="Sayfa No"
                 aria-label="Sayfa No"
-                className="rounded border px-2 py-1 text-xs tabular-nums"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input px-2 py-1 text-xs tabular-nums"
               />
             </div>
             <textarea
@@ -641,23 +577,14 @@ export default function StudentLibraryPage() {
               maxLength={1500}
               value={newJournalContent}
               onChange={(e) => setNewJournalContent(e.target.value)}
-              placeholder="Not veya alıntı ekle..."
+              placeholder="Not veya alıntı ekleyin..."
               aria-label="Not veya alıntı"
-              className="w-full rounded border px-2.5 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-input w-full px-2.5 py-1.5 text-sm"
             />
             <button
               type="submit"
               disabled={savingJournal}
-              className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--farabi-primary)",
-                color: "var(--farabi-on-primary)",
-              }}
+              className="farabi-btn-primary px-3 py-1.5 text-xs"
             >
               {savingJournal ? "Kaydediliyor..." : "Not Ekle"}
             </button>
@@ -675,7 +602,7 @@ export default function StudentLibraryPage() {
               className="text-xs"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Bu kitap için henüz özel bir not veya alıntı eklemedin.
+              Bu kitap için henüz not veya alıntı eklenmedi.
             </p>
           ) : (
             <ul className="space-y-2.5">
@@ -689,7 +616,7 @@ export default function StudentLibraryPage() {
                   }}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-bold">
+                    <span className="font-bold tabular-nums">
                       {READING_JOURNAL_TYPE_LABELS_TR[j.entryType]}
                       {j.pageNumber ? ` · s. ${j.pageNumber}` : ""}
                     </span>

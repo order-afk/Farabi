@@ -77,7 +77,7 @@ function mapMediaError(err: unknown): ScannerErrorState {
 export default function CameraBarcodeScannerModal({
   open,
   title,
-  hint = "Barkodu çerçeve içine hizalayın (Code 128, EAN-13, EAN-8).",
+  hint = "Barkodu çerçeve içine hizalayın.",
   onDetected,
   onClose,
 }: CameraBarcodeScannerModalProps) {
@@ -156,7 +156,7 @@ export default function CameraBarcodeScannerModal({
         kind: "insecure",
         title: "Güvenli bağlantı (HTTPS) gerekli",
         message:
-          "Mobil ve okul ağı (LAN) tarayıcıları düz http:// bağlantılarında kamera erişimini engeller. Lütfen https://<LAN_IP>:8443 adresinden bağlanın (setup-pardus.sh --with-tls) veya sunucu üzerinde http://localhost:8080 kullanın.",
+          "Tarayıcılar düz http:// bağlantılarında kamera erişimini engeller. Okul ağında güvenli https:// adresi üzerinden bağlanın veya sunucuda localhost kullanın.",
       });
       return;
     }
@@ -310,14 +310,14 @@ export default function CameraBarcodeScannerModal({
       labelledBy="camera-scanner-title"
       onClose={handleClose}
       testId="camera-scanner-modal"
-      className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded border p-4 space-y-3"
+      className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-md border p-4 space-y-3"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 id="camera-scanner-title" className="text-base font-bold">
+          <h2 id="camera-scanner-title" className="text-base font-bold font-editorial">
             {title}
           </h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+          <p className="text-xs mt-0.5" style={{ color: "var(--farabi-text-muted)" }}>
             {hint}
           </p>
         </div>
@@ -325,12 +325,7 @@ export default function CameraBarcodeScannerModal({
           type="button"
           onClick={handleClose}
           data-testid="camera-scanner-close"
-          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
         >
           Kapat
         </button>
@@ -342,9 +337,9 @@ export default function CameraBarcodeScannerModal({
           data-testid="camera-scanner-error"
           className="rounded border p-3.5 space-y-2 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           <p className="font-bold">{errorState.title}</p>
@@ -355,7 +350,7 @@ export default function CameraBarcodeScannerModal({
           className="relative w-full overflow-hidden rounded border"
           style={{
             backgroundColor: "#111827",
-            borderColor: "var(--border-default)",
+            borderColor: "var(--farabi-border-strong)",
             aspectRatio: "4 / 3",
           }}
         >
@@ -367,18 +362,29 @@ export default function CameraBarcodeScannerModal({
             data-testid="camera-scanner-video"
             className="w-full h-full object-cover"
           />
-          {/* Static aiming frame — zero animations or blur filters for legacy PCs */}
+          {/* Lightweight 4-corner static reticle — zero large-shadow overdraw on 64 MB VRAM */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
           >
-            <div
-              className="w-full h-24 rounded border-2"
-              style={{
-                borderColor: "#22c55e",
-                boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.28)",
-              }}
-            />
+            <div className="relative w-full h-24 rounded-sm border border-white/50">
+              <span
+                className="absolute -top-0.5 -left-0.5 h-4 w-4 border-t-2 border-l-2"
+                style={{ borderColor: "#22c55e" }}
+              />
+              <span
+                className="absolute -top-0.5 -right-0.5 h-4 w-4 border-t-2 border-r-2"
+                style={{ borderColor: "#22c55e" }}
+              />
+              <span
+                className="absolute -bottom-0.5 -left-0.5 h-4 w-4 border-b-2 border-l-2"
+                style={{ borderColor: "#22c55e" }}
+              />
+              <span
+                className="absolute -bottom-0.5 -right-0.5 h-4 w-4 border-b-2 border-r-2"
+                style={{ borderColor: "#22c55e" }}
+              />
+            </div>
           </div>
           {status === "starting" && (
             <div
@@ -392,12 +398,12 @@ export default function CameraBarcodeScannerModal({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+        <div className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
           {status === "scanning" && engineMode
             ? engineMode === "native"
-              ? "Tarama aktif (Yerleşik motor)"
-              : "Tarama aktif (Çevrimdışı ZXing)"
-            : "100% çevrimdışı tarama"}
+              ? "Tarama aktif (Yerleşik)"
+              : "Tarama aktif (Çevrimdışı)"
+            : "%100 çevrimdışı tarama"}
         </div>
         <div className="flex items-center gap-2">
           {videoDevices.length > 1 && status !== "error" && (
@@ -405,12 +411,7 @@ export default function CameraBarcodeScannerModal({
               type="button"
               onClick={handleSwitchCamera}
               data-testid="camera-scanner-switch"
-              className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-              style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               Kamerayı Değiştir
             </button>
@@ -422,12 +423,7 @@ export default function CameraBarcodeScannerModal({
                 type="button"
                 onClick={handleRetry}
                 data-testid="camera-scanner-retry"
-                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: "var(--brand-bg)",
-                  borderColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
-                }}
+                className="farabi-btn-primary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 Tekrar Dene
               </button>
@@ -435,12 +431,7 @@ export default function CameraBarcodeScannerModal({
           <button
             type="button"
             onClick={handleClose}
-            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
             Vazgeç
           </button>

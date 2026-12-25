@@ -194,12 +194,10 @@ test.describe("FARABİ v2.2-b: Physical Shelves, QR Sticker PDF & Break-Time Kio
       const available = page.getByTestId("kiosk-shelf-available");
       const onLoan = page.getByTestId("kiosk-shelf-on-loan");
       await expect(
-        available.getByRole("heading", { name: "Şu An Bu Rafta (Mevcut)" }),
+        available.getByRole("heading", { name: "Bu Rafta Mevcut" }),
       ).toBeVisible();
       await expect(
-        onLoan.getByRole("heading", {
-          name: "Bu Rafın Ödünçteki Kitapları (Ödünçte)",
-        }),
+        onLoan.getByRole("heading", { name: "Ödünçte" }),
       ).toBeVisible();
 
       await expect(available).toContainText(onShelf);

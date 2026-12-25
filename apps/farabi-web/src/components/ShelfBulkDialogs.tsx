@@ -19,23 +19,12 @@ interface ShelfBulkDialogProps {
   onChanged: (message: string) => void;
 }
 
-const subtleButton = {
-  backgroundColor: "var(--surface-page)",
-  borderColor: "var(--border-default)",
-  color: "var(--text-primary)",
-};
-const primaryButton = {
-  backgroundColor: "var(--brand-bg)",
-  borderColor: "var(--brand-bg)",
-  color: "var(--brand-fg)",
-};
 const alertColors = {
-  backgroundColor: "var(--alert-bg)",
-  borderColor: "var(--alert-border)",
-  color: "var(--alert-fg)",
+  backgroundColor: "var(--farabi-danger-soft)",
+  borderColor: "var(--farabi-danger)",
+  color: "var(--farabi-danger-text)",
 };
-const BUTTON =
-  "rounded border px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed";
+const BUTTON = "rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer";
 
 function useBulkRequest() {
   const [saving, setSaving] = useState(false);
@@ -78,11 +67,11 @@ function BlockedList({ title, blocked }: { title: string; blocked: ShelfBulkBloc
         tabIndex={0}
         aria-label={title}
         className="max-h-48 overflow-y-auto rounded border px-3 py-2 space-y-1"
-        style={{ borderColor: "var(--border-default)" }}
+        style={{ borderColor: "var(--farabi-border)" }}
       >
         {blocked.map((shelf) => (
           <li key={shelf.id}>
-            <span className="font-mono font-bold">{shelf.code}</span>:{" "}
+            <span className="font-mono font-bold tabular-nums">{shelf.code}</span>:{" "}
             {describeBlocked(shelf)}
           </li>
         ))}
@@ -147,7 +136,7 @@ export function DeleteShelvesDialog({
       returnFocusRef={returnFocusRef}
       testId="shelf-delete-dialog"
     >
-      <h2 id="shelf-delete-title" className="text-base font-bold">
+      <h2 id="shelf-delete-title" className="text-base font-bold font-editorial">
         Rafları Sil
       </h2>
 
@@ -184,8 +173,7 @@ export function DeleteShelvesDialog({
           type="button"
           onClick={onClose}
           disabled={saving}
-          className={BUTTON}
-          style={subtleButton}
+          className={`farabi-btn-secondary ${BUTTON}`}
         >
           {result ? "Kapat" : "Vazgeç"}
         </button>
@@ -196,8 +184,7 @@ export function DeleteShelvesDialog({
               onClick={() => void handleDeactivate()}
               disabled={saving}
               data-testid="shelf-blocked-deactivate"
-              className={BUTTON}
-              style={primaryButton}
+              className={`farabi-btn-primary ${BUTTON}`}
             >
               {saving ? "Pasife alınıyor..." : `${toDeactivate.length} Rafı Pasife Al`}
             </button>
@@ -208,8 +195,7 @@ export function DeleteShelvesDialog({
             onClick={() => void handleDelete()}
             disabled={saving}
             data-testid="shelf-delete-confirm"
-            className={BUTTON}
-            style={alertColors}
+            className={`farabi-btn-danger ${BUTTON}`}
           >
             {saving ? "Siliniyor..." : "Sil"}
           </button>
@@ -264,7 +250,7 @@ export function EditShelvesDialog({
       returnFocusRef={returnFocusRef}
       testId="shelf-edit-dialog"
     >
-      <h2 id="shelf-edit-title" className="text-base font-bold">
+      <h2 id="shelf-edit-title" className="text-base font-bold font-editorial">
         Rafları Toplu Düzenle
       </h2>
 
@@ -285,8 +271,7 @@ export function EditShelvesDialog({
               value={unitId}
               disabled={saving}
               onChange={(event) => setUnitId(event.target.value)}
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={subtleButton}
+              className="farabi-input w-full rounded px-3 py-1.5 text-sm"
             >
               <option value="">Değiştirme</option>
               {units.map((unit) => (
@@ -322,8 +307,7 @@ export function EditShelvesDialog({
                 disabled={saving}
                 onChange={(event) => setLabel(event.target.value)}
                 placeholder="Boş bırakılırsa etiket silinir"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={subtleButton}
+                className="farabi-input w-full rounded px-3 py-1.5 text-sm"
               />
             )}
           </div>
@@ -337,8 +321,7 @@ export function EditShelvesDialog({
           type="button"
           onClick={onClose}
           disabled={saving}
-          className={BUTTON}
-          style={subtleButton}
+          className={`farabi-btn-secondary ${BUTTON}`}
         >
           {finished ? "Kapat" : "Vazgeç"}
         </button>
@@ -348,8 +331,7 @@ export function EditShelvesDialog({
             onClick={() => void handleSave()}
             disabled={saving || (!unitId && !changesLabel)}
             data-testid="shelf-edit-save"
-            className={BUTTON}
-            style={primaryButton}
+            className={`farabi-btn-primary ${BUTTON}`}
           >
             {saving ? "Kaydediliyor..." : "Kaydet"}
           </button>

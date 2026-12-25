@@ -51,14 +51,14 @@ export function LostLoanDialog({
       returnFocusRef={returnFocusRef}
       testId="lost-loan-dialog"
     >
-      <h2 id="lost-loan-title" className="text-base font-bold">
+      <h2 id="lost-loan-title" className="text-base font-bold font-editorial">
         Ödüncü Kayıp Olarak Kapat
       </h2>
 
       <div className="text-sm space-y-1">
         <p className="font-semibold">
           {loan.materialTitle}{" "}
-          <span className="font-mono">({loan.assetNumber})</span>
+          <span className="font-mono tabular-nums">({loan.assetNumber})</span>
         </p>
         <p style={{ color: "var(--farabi-text-muted)" }}>
           {borrower.name} • {borrower.detail}
@@ -67,7 +67,7 @@ export function LostLoanDialog({
 
       <p className="text-sm">
         Kitap ödünç alanın üzerinden düşülür, nüsha “Kayıp” olarak işaretlenir.
-        Kapatılan ödünç kaydı yeniden açılamaz; kitap bulunursa materyal
+        Kapatılan ödünç kaydı yeniden açılamaz; kitap bulunursa eser
         sayfasındaki “Bulundu” düğmesiyle yeniden kullanıma alınır.
       </p>
 
@@ -84,12 +84,7 @@ export function LostLoanDialog({
           value={note}
           disabled={saving}
           onChange={(event) => setNote(event.target.value)}
-          className="w-full rounded border px-3 py-1.5 text-sm"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-input w-full rounded px-3 py-1.5 text-sm"
         />
         <p
           id="lost-loan-note-hint"
@@ -106,9 +101,9 @@ export function LostLoanDialog({
           role="alert"
           className="rounded border p-2.5 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -120,12 +115,7 @@ export function LostLoanDialog({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
         >
           Vazgeç
         </button>
@@ -134,12 +124,7 @@ export function LostLoanDialog({
           onClick={() => void handleConfirm()}
           disabled={saving}
           data-testid="lost-loan-confirm"
-          className="rounded border px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
-          }}
+          className="farabi-btn-danger rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer"
         >
           {saving ? "Kapatılıyor..." : "Kayıp Olarak Kapat"}
         </button>

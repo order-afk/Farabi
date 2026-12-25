@@ -114,11 +114,7 @@ function EditPersonalBookDialog({
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="rounded border p-1.5 cursor-pointer"
-            style={{
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary p-1.5"
           >
             <CloseIcon width={16} height={16} />
           </button>
@@ -150,7 +146,7 @@ function EditPersonalBookDialog({
               idPrefix="edit-book"
               inputRef={isbnRef}
               required={hasIsbn}
-                onScan={() => setCameraOpen(true)}
+              onScan={() => setCameraOpen(true)}
             >
               {!hasIsbn && (
                 <p
@@ -158,24 +154,24 @@ function EditPersonalBookDialog({
                   className="text-xs"
                   style={{ color: "var(--farabi-text-muted)" }}
                 >
-                  Bu kitap ISBN olmadan eklenmiş. Kitap elindeyse ISBN'sini ekle;
-                  şimdilik boş bırakıp kaydedebilirsin.
+                  Bu kitap ISBN olmadan eklenmiş. Kitap elindeyse ISBN'sini
+                  ekle; şimdilik boş bırakıp kaydedebilirsin.
                 </p>
               )}
             </IsbnField>
           )}
 
-          <BookDetailFields form={form} idPrefix="edit-book" pagesOnly={!isCustom} />
+          <BookDetailFields
+            form={form}
+            idPrefix="edit-book"
+            pagesOnly={!isCustom}
+          />
 
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded border px-3.5 py-2 text-xs font-semibold cursor-pointer"
-              style={{
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary px-3.5 py-2 text-xs"
             >
               Vazgeç
             </button>
@@ -183,11 +179,7 @@ function EditPersonalBookDialog({
               type="submit"
               disabled={saving}
               data-testid="edit-book-save-btn"
-              className="rounded px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--farabi-primary)",
-                color: "var(--farabi-on-primary)",
-              }}
+              className="farabi-btn-primary px-4 py-2 text-xs"
             >
               {saving ? "Kaydediliyor..." : "Kaydet"}
             </button>
@@ -198,7 +190,7 @@ function EditPersonalBookDialog({
       <CameraBarcodeScannerModal
         open={cameraOpen}
         title="Kitap ISBN Barkodunu Tara"
-        hint="Kitabın arka kapağındaki EAN-13 / ISBN barkodunu çerçeveye hizalayın."
+        hint="Kitabın arka kapağındaki ISBN barkodunu çerçeveye hizalayın."
         onDetected={(value) => {
           form.changeIsbn(value);
           form.searchNow(value);

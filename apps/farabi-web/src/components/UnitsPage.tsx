@@ -72,9 +72,14 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
 
   return (
     <section aria-label="Kütüphane Birimleri" className="space-y-4">
-      <div>
-        <h1 className="text-lg font-bold">Kütüphane Birimleri</h1>
-        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+      <div
+        className="pb-2.5 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
+        <h1 className="text-xl font-bold font-editorial tracking-tight">
+          Kütüphane Birimleri
+        </h1>
+        <p className="text-xs mt-0.5" style={{ color: "var(--farabi-text-muted)" }}>
           Fiziksel nüshaların bulunduğu kütüphane salonları, depolar ve sınıf
           kitaplıkları.
         </p>
@@ -85,9 +90,9 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
@@ -97,17 +102,17 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
       {canMutate && (
         <form
           onSubmit={handleCreate}
-          className="rounded border p-4 flex flex-wrap items-end gap-3"
-          style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-          }}
+          className="farabi-sheet p-4 flex flex-wrap items-end gap-3"
         >
           <div className="flex-1 min-w-48">
-            <label className="block text-xs font-semibold mb-1">
+            <label
+              htmlFor="unit-name-input"
+              className="block text-xs font-semibold mb-1"
+            >
               Birim Adı *
             </label>
             <input
+              id="unit-name-input"
               type="text"
               required
               minLength={2}
@@ -115,29 +120,23 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
               onChange={(e) => setName(e.target.value)}
               placeholder="Örn. Depo, 10-A Sınıf Kitaplığı"
               data-testid="unit-name-input"
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full rounded px-3 py-1.5 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1">
+            <label
+              htmlFor="unit-type-select"
+              className="block text-xs font-semibold mb-1"
+            >
               Birim Türü
             </label>
             <select
+              id="unit-type-select"
               value={unitType}
               onChange={(e) => setUnitType(e.target.value as LibraryUnitType)}
               data-testid="unit-type-select"
-              className="rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input rounded px-3 py-1.5 text-sm"
             >
               {LIBRARY_UNIT_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -151,32 +150,25 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
             type="submit"
             disabled={creating}
             data-testid="unit-create-submit"
-            className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--brand-bg)",
-              color: "var(--brand-fg)",
-            }}
+            className="farabi-btn-primary rounded px-4 py-1.5 text-sm font-semibold cursor-pointer"
           >
             {creating ? "Ekleniyor..." : "+ Birim Ekle"}
           </button>
         </form>
       )}
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
+      <div className="farabi-sheet overflow-x-auto">
         <table
           data-testid="units-table"
           className="w-full text-left text-sm border-collapse"
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wide"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
               <th className="px-3 py-2 font-bold">Birim Adı</th>
@@ -193,7 +185,7 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
                 <td
                   colSpan={canMutate ? 4 : 3}
                   className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Birimler yükleniyor...
                 </td>
@@ -203,7 +195,7 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
                 <td
                   colSpan={canMutate ? 4 : 3}
                   className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Henüz kütüphane birimi tanımlanmamış.
                 </td>
@@ -213,7 +205,7 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
                 <tr
                   key={unit.id}
                   className="border-t"
-                  style={{ borderColor: "var(--border-default)" }}
+                  style={{ borderColor: "var(--farabi-border)" }}
                 >
                   <td className="px-3 py-2 font-semibold">{unit.name}</td>
                   <td className="px-3 py-2">
@@ -242,14 +234,9 @@ export default function UnitsPage({ canMutate }: UnitsPageProps) {
                       <button
                         type="button"
                         onClick={() => handleToggleActive(unit)}
-                        className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                        style={{
-                          backgroundColor: "var(--farabi-surface)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                       >
-                        {unit.isActive ? "Pasife Al" : "Aktifleştir"}
+                        {unit.isActive ? "Pasife Al" : "Aktife Al"}
                       </button>
                     </td>
                   )}

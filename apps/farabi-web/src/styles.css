@@ -25,6 +25,7 @@
   --farabi-surface-subtle: #efeae0;
   --farabi-border: #ddd5c7;
   --farabi-border-strong: #c7bdae;
+  --farabi-border-control: #8d8272;
   --farabi-text: #1f1c18;
   --farabi-text-muted: #5a544b;
 
@@ -36,6 +37,9 @@
   --farabi-on-primary: #ffffff;
 
   --farabi-teal: #39776f;
+  --farabi-teal-solid: #39776f;
+  --farabi-teal-solid-hover: #2d635c;
+  --farabi-on-teal: #ffffff;
   --farabi-teal-soft: #e6f2f0;
   --farabi-teal-text: #23524c;
 
@@ -44,8 +48,16 @@
   --farabi-gold-text: #7d5322;
 
   --farabi-danger: #b91c1c;
+  --farabi-danger-solid: #b91c1c;
+  --farabi-danger-solid-hover: #991b1b;
+  --farabi-on-danger: #ffffff;
   --farabi-danger-soft: #fef2f2;
   --farabi-danger-text: #991b1b;
+
+  /* High-contrast non-opacity disabled tokens (WCAG AA >= 5.9:1) */
+  --farabi-disabled-bg: #efeae0;
+  --farabi-disabled-fg: #5a544b;
+  --farabi-disabled-border: #d5ccbd;
 
   /* Compatibility mappings for existing screens */
   --surface-page: var(--farabi-bg);
@@ -57,8 +69,8 @@
   --brand-bg: var(--farabi-primary);
   --brand-bg-hover: var(--farabi-primary-hover);
   --brand-fg: var(--farabi-on-primary);
-  --badge-bg: var(--farabi-teal-soft);
-  --badge-fg: var(--farabi-teal-text);
+  --badge-bg: var(--farabi-surface-subtle);
+  --badge-fg: var(--farabi-text);
   --alert-bg: var(--farabi-danger-soft);
   --alert-border: var(--farabi-danger);
   --alert-fg: var(--farabi-danger-text);
@@ -85,17 +97,21 @@
   --farabi-surface-subtle: #262a34;
   --farabi-border: #2e3340;
   --farabi-border-strong: #3f4656;
+  --farabi-border-control: #697387;
   --farabi-text: #f0ede6;
   --farabi-text-muted: #aaa69e;
 
   /* Default Accent: Kiremit (Terracotta) — dark */
   --farabi-primary: #b84f2b;
-  --farabi-primary-hover: #c95a34;
+  --farabi-primary-hover: #c2542e;
   --farabi-primary-soft: #332018;
   --farabi-primary-text: #f6b59c;
   --farabi-on-primary: #ffffff;
 
   --farabi-teal: #4fa397;
+  --farabi-teal-solid: #286d64;
+  --farabi-teal-solid-hover: #2f7d73;
+  --farabi-on-teal: #ffffff;
   --farabi-teal-soft: #172d2b;
   --farabi-teal-text: #8ed3c8;
 
@@ -104,8 +120,18 @@
   --farabi-gold-text: #e8c18d;
 
   --farabi-danger: #f87171;
+  --farabi-danger-solid: #b91c1c;
+  --farabi-danger-solid-hover: #991b1b;
+  --farabi-on-danger: #ffffff;
   --farabi-danger-soft: #2f191c;
   --farabi-danger-text: #fecaca;
+
+  --farabi-disabled-bg: #262a34;
+  --farabi-disabled-fg: #aaa69e;
+  --farabi-disabled-border: #363c4b;
+
+  /* Dark focus ring uses high-contrast accent ink (>= 9.3:1 on Night & AMOLED) */
+  --focus-ring: var(--farabi-primary-text);
 }
 
 /* Surface: AMOLED (Pure true-black OLED canvas) */
@@ -117,8 +143,13 @@
   --farabi-surface-subtle: #151820;
   --farabi-border: #262a34;
   --farabi-border-strong: #3a404e;
+  --farabi-border-control: #5f687a;
   --farabi-text: #f5f3ee;
   --farabi-text-muted: #aba79f;
+
+  --farabi-disabled-bg: #151820;
+  --farabi-disabled-fg: #aba79f;
+  --farabi-disabled-border: #2a2f3a;
 }
 
 /* ============================================================================
@@ -188,7 +219,7 @@
 :root[data-surface="night"][data-accent="terracotta"],
 :root[data-surface="amoled"][data-accent="terracotta"] {
   --farabi-primary: #b84f2b;
-  --farabi-primary-hover: #c95a34;
+  --farabi-primary-hover: #c2542e;
   --farabi-primary-soft: #332018;
   --farabi-primary-text: #f6b59c;
 }
@@ -204,7 +235,7 @@
 :root[data-surface="night"][data-accent="green"],
 :root[data-surface="amoled"][data-accent="green"] {
   --farabi-primary: #2c7350;
-  --farabi-primary-hover: #35855d;
+  --farabi-primary-hover: #317e58;
   --farabi-primary-soft: #162d22;
   --farabi-primary-text: #91dbb4;
 }
@@ -228,7 +259,7 @@
 :root[data-surface="night"][data-accent="petrol"],
 :root[data-surface="amoled"][data-accent="petrol"] {
   --farabi-primary: #19727d;
-  --farabi-primary-hover: #208592;
+  --farabi-primary-hover: #1c7c88;
   --farabi-primary-soft: #132c30;
   --farabi-primary-text: #8fdce5;
 }
@@ -268,7 +299,8 @@ body {
 table,
 th,
 td,
-code {
+code,
+input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
@@ -276,9 +308,93 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible,
+[tabindex="0"]:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* Institutional editorial surfaces & controls (zero blur, zero opacity dimming) */
+.farabi-sheet {
+  background-color: var(--farabi-surface);
+  border: 1px solid var(--farabi-border);
+  border-radius: 0.375rem;
+}
+
+.farabi-input {
+  background-color: var(--farabi-surface);
+  border: 1px solid var(--farabi-border-control);
+  color: var(--farabi-text);
+}
+
+.farabi-input:disabled,
+.farabi-input[readonly] {
+  background-color: var(--farabi-disabled-bg);
+  border-color: var(--farabi-disabled-border);
+  color: var(--farabi-text);
+  cursor: default;
+}
+
+.farabi-btn-primary {
+  background-color: var(--farabi-primary);
+  color: var(--farabi-on-primary);
+  border: 1px solid transparent;
+}
+
+.farabi-btn-primary:hover:not(:disabled) {
+  background-color: var(--farabi-primary-hover);
+}
+
+.farabi-btn-secondary {
+  background-color: var(--farabi-surface);
+  color: var(--farabi-text);
+  border: 1px solid var(--farabi-border-control);
+}
+
+.farabi-btn-secondary:hover:not(:disabled) {
+  background-color: var(--farabi-surface-subtle);
+}
+
+.farabi-btn-teal {
+  background-color: var(--farabi-teal-solid);
+  color: var(--farabi-on-teal);
+  border: 1px solid transparent;
+}
+
+.farabi-btn-teal:hover:not(:disabled) {
+  background-color: var(--farabi-teal-solid-hover);
+}
+
+.farabi-btn-danger {
+  background-color: var(--farabi-danger-soft);
+  color: var(--farabi-danger-text);
+  border: 1px solid var(--farabi-danger);
+}
+
+.farabi-btn-danger-solid {
+  background-color: var(--farabi-danger-solid);
+  color: var(--farabi-on-danger);
+  border: 1px solid transparent;
+}
+
+.farabi-btn-danger-solid:hover:not(:disabled) {
+  background-color: var(--farabi-danger-solid-hover);
+}
+
+.farabi-btn-primary:disabled,
+.farabi-btn-secondary:disabled,
+.farabi-btn-teal:disabled,
+.farabi-btn-danger:disabled,
+.farabi-btn-danger-solid:disabled {
+  background-color: var(--farabi-disabled-bg);
+  color: var(--farabi-disabled-fg);
+  border-color: var(--farabi-disabled-border);
+  cursor: not-allowed;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
 
 /* v1.0.1 dark-mode optical barcode quiet-zone protection (non-negotiable) */
@@ -373,7 +489,6 @@ a:focus-visible {
   text-transform: uppercase;
   text-align: center;
   letter-spacing: 0.04em;
-  opacity: 0.85;
 }
 
 /* v2.0-a Editorial serif typography & tactile book surfaces */
@@ -651,17 +766,11 @@ a:focus-visible {
   }
 }
 
-/* v2.2-a Subtle deterministic cloth-cover tint variants for visual diversity */
-.farabi-cover-variant-0 {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
-}
-.farabi-cover-variant-1 {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  filter: brightness(0.97);
-}
+/* v2.2-a Deterministic cloth-cover variants (zero GPU filter/shadow layers) */
+.farabi-cover-variant-0,
+.farabi-cover-variant-1,
 .farabi-cover-variant-2 {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
-  filter: saturate(1.12);
+  border-style: solid;
 }
 
 /* v2.0-a Zero-network 2:3 cloth-bound book cover spine crease */
@@ -712,3 +821,58 @@ a:focus-visible {
 :root.dark .farabi-cover-palette-7, :root[data-theme="dark"] .farabi-cover-palette-7 { background-color: #2f1f24; border-color: #d68594; color: #f6dae0; }
 :root.dark .farabi-cover-palette-8, :root[data-theme="dark"] .farabi-cover-palette-8 { background-color: #1c2a3a; border-color: #6ea8dc; color: #d6e9fb; }
 :root.dark .farabi-cover-palette-9, :root[data-theme="dark"] .farabi-cover-palette-9 { background-color: #29231b; border-color: #c9a275; color: #f2dfc8; }
+
+/* Browser print layout: strip navigation chrome, preserve optical barcodes & table clarity */
+@media print {
+  :root,
+  :root[data-surface="paper"],
+  :root[data-surface="night"],
+  :root[data-surface="amoled"],
+  :root[data-theme="dark"],
+  :root.dark {
+    --farabi-bg: #ffffff;
+    --farabi-surface: #ffffff;
+    --farabi-surface-subtle: #f7f7f7;
+    --farabi-text: #000000;
+    --farabi-text-muted: #374151;
+    --farabi-border: #d1d5db;
+    --farabi-border-strong: #9ca3af;
+    --farabi-border-control: #6b7280;
+  }
+
+  .no-print,
+  aside,
+  header.sticky,
+  nav[data-testid="student-bottom-nav"] {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .farabi-sheet {
+    background: #ffffff !important;
+    border-color: #9ca3af !important;
+    break-inside: avoid;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  .barcode-light-lock {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

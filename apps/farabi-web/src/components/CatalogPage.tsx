@@ -11,7 +11,7 @@ import { getDeweyBadgeInfo } from "../lib/dewey-badge";
 import { materialCoverUrl } from "../lib/cover-url";
 import { BookCover } from "./BookCover";
 import CameraBarcodeScannerModal from "./CameraBarcodeScannerModal";
-import { CameraIcon, CatalogIcon, SearchIcon } from "./Icons";
+import { CameraIcon, SearchIcon } from "./Icons";
 import StudentDiscoverSection from "./StudentDiscoverSection";
 
 interface CatalogPageProps {
@@ -133,15 +133,18 @@ export default function CatalogPage({
 
   return (
     <section aria-label="Katalog">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 pb-2.5 mb-4 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div>
-          <h1 className="text-lg font-bold">
+          <h1 className="text-xl font-bold font-editorial tracking-tight">
             {isStudent ? "Katalog ve Keşif" : "Katalog"}
           </h1>
           <p className="text-xs tabular-nums" style={{ color: "var(--farabi-text-muted)" }}>
             {isStudent
-              ? `Okul kütüphanesinde ${meta.total} aktif materyal`
-              : `Toplam ${meta.total} aktif materyal`}
+              ? `Okul kütüphanesinde ${meta.total} eser`
+              : `Toplam ${meta.total} eser`}
           </p>
         </div>
         {canMutate && (
@@ -149,11 +152,7 @@ export default function CatalogPage({
             type="button"
             onClick={() => setShowCreateForm((prev) => !prev)}
             data-testid="new-material-button"
-            className="rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--brand-bg)",
-              color: "var(--brand-fg)",
-            }}
+            className="farabi-btn-primary rounded px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
           >
             {showCreateForm ? "Formu Kapat" : "+ Yeni Materyal"}
           </button>
@@ -164,21 +163,17 @@ export default function CatalogPage({
         <form
           onSubmit={handleCreateSubmit}
           data-testid="create-material-form"
-          className="rounded border p-4 mb-5 space-y-3"
-          style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-          }}
+          className="farabi-sheet p-4 mb-5 space-y-3"
         >
-          <h2 className="text-sm font-bold">Yeni Materyal Ekle</h2>
+          <h2 className="text-sm font-bold">Yeni Eser Ekle</h2>
           {createError && (
             <div
               role="alert"
               className="rounded border p-2.5 text-sm"
               style={{
-                backgroundColor: "var(--alert-bg)",
-                borderColor: "var(--alert-border)",
-                color: "var(--alert-fg)",
+                backgroundColor: "var(--farabi-danger-soft)",
+                borderColor: "var(--farabi-danger)",
+                color: "var(--farabi-danger-text)",
               }}
             >
               {createError}
@@ -187,71 +182,63 @@ export default function CatalogPage({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label
+                htmlFor="catalog-new-title"
+                className="block text-xs font-semibold mb-1"
+              >
                 Kitap Başlığı *
               </label>
               <input
+                id="catalog-new-title"
                 type="text"
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 data-testid="material-title-input"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full rounded px-3 py-1.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label
+                htmlFor="catalog-new-author"
+                className="block text-xs font-semibold mb-1"
+              >
                 Yazar *
               </label>
               <input
+                id="catalog-new-author"
                 type="text"
                 required
                 value={newAuthor}
                 onChange={(e) => setNewAuthor(e.target.value)}
                 data-testid="material-author-input"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full rounded px-3 py-1.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
-                ISBN (İsteğe bağlı, ISBN-10 veya ISBN-13)
+              <label
+                htmlFor="catalog-new-isbn"
+                className="block text-xs font-semibold mb-1"
+              >
+                ISBN (İsteğe bağlı)
               </label>
               <div className="flex gap-2">
                 <input
+                  id="catalog-new-isbn"
                   type="text"
                   value={newIsbn}
                   onChange={(e) => setNewIsbn(e.target.value)}
                   data-testid="material-isbn-input"
                   placeholder="978..."
-                  className="flex-1 min-w-0 rounded border px-3 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input flex-1 min-w-0 rounded px-3 py-1.5 text-sm font-mono tabular-nums"
                 />
                 <button
                   type="button"
                   onClick={() => setCameraTarget("isbn")}
                   data-testid="material-isbn-camera-button"
-                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-btn-secondary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
                 >
                   Kamera
                 </button>
@@ -259,21 +246,20 @@ export default function CatalogPage({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label
+                htmlFor="catalog-new-type"
+                className="block text-xs font-semibold mb-1"
+              >
                 Materyal Türü
               </label>
               <select
+                id="catalog-new-type"
                 value={newMaterialType}
                 onChange={(e) =>
                   setNewMaterialType(e.target.value as MaterialType)
                 }
                 data-testid="material-type-select"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full rounded px-3 py-1.5 text-sm"
               >
                 {MATERIAL_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -284,82 +270,82 @@ export default function CatalogPage({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label
+                htmlFor="catalog-new-publisher"
+                className="block text-xs font-semibold mb-1"
+              >
                 Yayınevi
               </label>
               <input
+                id="catalog-new-publisher"
                 type="text"
                 value={newPublisher}
                 onChange={(e) => setNewPublisher(e.target.value)}
                 data-testid="material-publisher-input"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full rounded px-3 py-1.5 text-sm"
               />
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label
+                  htmlFor="catalog-new-year"
+                  className="block text-xs font-semibold mb-1"
+                >
                   Basım Yılı
                 </label>
                 <input
+                  id="catalog-new-year"
                   type="number"
                   min={1450}
                   max={2100}
                   value={newYear}
                   onChange={(e) => setNewYear(e.target.value)}
-                  className="w-full rounded border px-2 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2 py-1.5 text-sm tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label
+                  htmlFor="catalog-new-edition"
+                  className="block text-xs font-semibold mb-1"
+                >
                   Basım No
                 </label>
                 <input
+                  id="catalog-new-edition"
                   type="number"
                   min={1}
                   max={1000}
                   value={newEdition}
                   onChange={(e) => setNewEdition(e.target.value)}
-                  className="w-full rounded border px-2 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2 py-1.5 text-sm tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label
+                  htmlFor="catalog-new-dewey"
+                  className="block text-xs font-semibold mb-1"
+                >
                   Dewey
                 </label>
                 <input
+                  id="catalog-new-dewey"
                   type="text"
                   value={newDewey}
                   onChange={(e) => setNewDewey(e.target.value)}
                   placeholder="813"
-                  className="w-full rounded border px-2 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2 py-1.5 text-sm tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label
+                  htmlFor="catalog-new-page-count"
+                  className="block text-xs font-semibold mb-1"
+                >
                   Sayfa Sayısı
                 </label>
                 <input
+                  id="catalog-new-page-count"
                   type="number"
                   min={1}
                   max={20000}
@@ -367,12 +353,7 @@ export default function CatalogPage({
                   onChange={(e) => setNewPageCount(e.target.value)}
                   placeholder="232"
                   data-testid="material-page-count-input"
-                  className="w-full rounded border px-2 py-1.5 text-sm tabular-nums"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2 py-1.5 text-sm tabular-nums"
                 />
               </div>
             </div>
@@ -383,11 +364,7 @@ export default function CatalogPage({
               type="submit"
               disabled={creating}
               data-testid="create-material-submit"
-              className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
-              }}
+              className="farabi-btn-primary rounded px-4 py-1.5 text-sm font-semibold cursor-pointer"
             >
               {creating ? "Kaydediliyor..." : "Materyali Kaydet"}
             </button>
@@ -417,12 +394,7 @@ export default function CatalogPage({
             placeholder="Başlık, yazar, ISBN veya Dewey kodu ara..."
             aria-label="Katalog arama"
             data-testid="catalog-search"
-            className="w-full rounded border pl-9 pr-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input w-full rounded pl-9 pr-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
           />
         </div>
         {!isStudent && (
@@ -434,12 +406,7 @@ export default function CatalogPage({
             }}
             aria-label="Materyal türü filtresi"
             data-testid="catalog-type-filter"
-            className="flex-1 sm:flex-none rounded border px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input flex-1 sm:flex-none rounded px-3 py-2 sm:py-1.5 text-sm min-h-[44px] sm:min-h-0"
           >
             <option value="">Tüm Türler</option>
             {MATERIAL_TYPES.map((type) => (
@@ -453,12 +420,7 @@ export default function CatalogPage({
           type="button"
           onClick={() => setCameraTarget("search")}
           data-testid="catalog-search-camera-button"
-          className="inline-flex items-center justify-center gap-1.5 rounded border px-3 py-2 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0 whitespace-nowrap"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-btn-secondary inline-flex items-center justify-center gap-1.5 rounded px-3 py-2 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0 whitespace-nowrap"
         >
           <CameraIcon width={15} height={15} />
           <span>Kamera</span>
@@ -466,19 +428,7 @@ export default function CatalogPage({
         <button
           type="submit"
           data-testid="catalog-search-submit"
-          className="rounded px-4 py-2 sm:px-3.5 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0"
-          style={
-            isStudent
-              ? {
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }
-              : {
-                  backgroundColor: "var(--farabi-surface-subtle)",
-                  border: "1px solid var(--farabi-border-strong)",
-                  color: "var(--farabi-text)",
-                }
-          }
+          className={`${isStudent ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-4 py-2 sm:px-3.5 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 shrink-0`}
         >
           Ara
         </button>
@@ -498,20 +448,7 @@ export default function CatalogPage({
               setMaterialType("");
               setPage(1);
             }}
-            className="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
-            style={
-              materialType === ""
-                ? {
-                    backgroundColor: "var(--farabi-primary)",
-                    borderColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }
-                : {
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text-muted)",
-                  }
-            }
+            className={`${materialType === "" ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap`}
           >
             Tümü
           </button>
@@ -526,20 +463,7 @@ export default function CatalogPage({
                   setMaterialType(type);
                   setPage(1);
                 }}
-                className="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
-                style={
-                  active
-                    ? {
-                        backgroundColor: "var(--farabi-primary)",
-                        borderColor: "var(--farabi-primary)",
-                        color: "var(--farabi-on-primary)",
-                      }
-                    : {
-                        backgroundColor: "var(--farabi-surface)",
-                        borderColor: "var(--farabi-border)",
-                        color: "var(--farabi-text-muted)",
-                      }
-                }
+                className={`${active ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap`}
               >
                 {MATERIAL_TYPE_LABELS_TR[type]}
               </button>
@@ -553,9 +477,9 @@ export default function CatalogPage({
           role="alert"
           className="rounded border p-3 mb-4 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
@@ -566,44 +490,18 @@ export default function CatalogPage({
         <div data-testid="catalog-table" className="w-full min-w-0">
           {loading ? (
             <div
-              className="rounded-lg border p-8 text-center text-sm"
-              style={{
-                backgroundColor: "var(--farabi-surface-subtle)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text-muted)",
-              }}
+              className="farabi-sheet p-8 text-center text-sm"
+              style={{ color: "var(--farabi-text-muted)" }}
             >
               Katalog yükleniyor...
             </div>
           ) : items.length === 0 ? (
-            <div
-              className="rounded-lg border p-8 text-center flex flex-col items-center justify-center gap-2.5"
-              style={{
-                backgroundColor: "var(--farabi-surface-subtle)",
-                borderColor: "var(--farabi-border)",
-              }}
-            >
-              <span
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  border: "1px solid var(--farabi-border)",
-                  color: "var(--farabi-text-muted)",
-                }}
-              >
-                <CatalogIcon width={20} height={20} />
-              </span>
+            <div className="farabi-sheet p-6 text-center flex flex-col items-center justify-center gap-2">
               <p
                 className="text-sm font-semibold"
                 style={{ color: "var(--farabi-text)" }}
               >
-                Aradığın kitap şu an rafta görünmüyor.
-              </p>
-              <p
-                className="text-xs max-w-xs"
-                style={{ color: "var(--farabi-text-muted)" }}
-              >
-                Farklı bir başlık, yazar ya da türle yeniden bakabilirsin.
+                Bu aramayla eşleşen eser bulunamadı.
               </p>
               {(appliedQuery || materialType) && (
                 <button
@@ -614,12 +512,7 @@ export default function CatalogPage({
                     setMaterialType("");
                     setPage(1);
                   }}
-                  className="mt-1 rounded border px-3.5 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary mt-1 rounded px-3.5 py-2 text-xs font-semibold cursor-pointer min-h-[44px]"
                 >
                   Filtreleri Temizle
                 </button>
@@ -633,11 +526,7 @@ export default function CatalogPage({
                   <li
                     key={item.schoolMaterialId}
                     data-testid="discovery-book-card"
-                    className="rounded-lg border p-3.5 flex gap-3.5 min-w-0"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border)",
-                    }}
+                    className="farabi-sheet p-3.5 flex gap-3.5 min-w-0"
                   >
                     <BookCover
                       title={item.title}
@@ -661,7 +550,7 @@ export default function CatalogPage({
                           style={{ color: "var(--farabi-text-muted)" }}
                         >
                           {item.author ?? "Yazar belirtilmemiş"}
-                          {item.publisher ? ` • ${item.publisher}` : ""}
+                          {item.publisher ? ` · ${item.publisher}` : ""}
                           {item.publicationYear
                             ? ` (${item.publicationYear})`
                             : ""}
@@ -674,12 +563,15 @@ export default function CatalogPage({
                             {MATERIAL_TYPE_LABELS_TR[item.materialType]}
                           </span>
                           {item.isbn && (
-                            <span className="font-mono">• {item.isbn}</span>
+                            <span className="font-mono">· {item.isbn}</span>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: "var(--farabi-border)" }}>
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t"
+                        style={{ borderColor: "var(--farabi-border)" }}
+                      >
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             data-testid="material-availability-badge"
@@ -700,7 +592,7 @@ export default function CatalogPage({
                           </span>
                           {item.shelfSummary && item.shelfSummary.length > 0 && (
                             <span
-                              className="inline-block rounded px-2 py-0.5 text-[11px] font-bold font-mono"
+                              className="inline-block rounded px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums"
                               style={{
                                 backgroundColor: "var(--farabi-surface-subtle)",
                                 color: "var(--farabi-text)",
@@ -725,15 +617,19 @@ export default function CatalogPage({
                           }
                           data-testid="material-detail-button"
                           className="rounded border px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-                          style={{
-                            backgroundColor: hasAvailable
-                              ? "var(--farabi-surface-subtle)"
-                              : "var(--farabi-primary-soft)",
-                            borderColor: "var(--farabi-border-strong)",
-                            color: hasAvailable
-                              ? "var(--farabi-text)"
-                              : "var(--farabi-primary-text)",
-                          }}
+                          style={
+                            hasAvailable
+                              ? {
+                                  backgroundColor: "var(--farabi-surface)",
+                                  borderColor: "var(--farabi-border-control)",
+                                  color: "var(--farabi-text)",
+                                }
+                              : {
+                                  backgroundColor: "var(--farabi-primary-soft)",
+                                  borderColor: "var(--farabi-primary)",
+                                  color: "var(--farabi-primary-text)",
+                                }
+                          }
                         >
                           {hasAvailable ? "Detay" : "Detay / Rezerve"}
                         </button>
@@ -746,13 +642,7 @@ export default function CatalogPage({
           )}
         </div>
       ) : (
-        <div
-          className="overflow-x-auto rounded border"
-          style={{
-            borderColor: "var(--farabi-border)",
-            backgroundColor: "var(--farabi-surface)",
-          }}
-        >
+        <div className="farabi-sheet overflow-x-auto">
           <table
             data-testid="catalog-table"
             className="w-full text-left text-sm border-collapse"
@@ -794,7 +684,7 @@ export default function CatalogPage({
                     className="px-3 py-6 text-center text-sm"
                     style={{ color: "var(--farabi-text-muted)" }}
                   >
-                    Arama kriterlerine uygun materyal bulunamadı.
+                    Filtrelere uyan eser yok.
                   </td>
                 </tr>
               ) : (
@@ -827,7 +717,7 @@ export default function CatalogPage({
                               style={{ color: "var(--farabi-text-muted)" }}
                             >
                               {item.author ?? "Yazar belirtilmemiş"}
-                              {item.publisher ? ` • ${item.publisher}` : ""}
+                              {item.publisher ? ` · ${item.publisher}` : ""}
                               {item.publicationYear
                                 ? ` (${item.publicationYear})`
                                 : ""}
@@ -837,7 +727,7 @@ export default function CatalogPage({
                               style={{ color: "var(--farabi-text-muted)" }}
                             >
                               {MATERIAL_TYPE_LABELS_TR[item.materialType]}
-                              {item.isbn ? ` • ${item.isbn}` : ""}
+                              {item.isbn ? ` · ${item.isbn}` : ""}
                             </p>
                           </div>
                         </div>
@@ -848,7 +738,7 @@ export default function CatalogPage({
                         </p>
                         <p style={{ color: "var(--farabi-text-muted)" }}>
                           {MATERIAL_TYPE_LABELS_TR[item.materialType]}
-                          {item.deweyCode ? ` • ${item.deweyCode}` : ""}
+                          {item.deweyCode ? ` · ${item.deweyCode}` : ""}
                         </p>
                       </td>
                       <td className="px-2 sm:px-3 py-2.5">
@@ -871,7 +761,7 @@ export default function CatalogPage({
                         </span>
                         {item.shelfSummary && item.shelfSummary.length > 0 && (
                           <span
-                            className="block text-[11px] font-bold font-mono mt-1"
+                            className="block text-[11px] font-bold font-mono tabular-nums mt-1"
                             style={{ color: "var(--farabi-text-muted)" }}
                           >
                             Raf: {item.shelfSummary.map((s) => s.code).join(", ")}
@@ -891,12 +781,7 @@ export default function CatalogPage({
                           type="button"
                           onClick={() => onSelectMaterial(item.schoolMaterialId)}
                           data-testid="material-detail-button"
-                          className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-                          style={{
-                            backgroundColor: "var(--farabi-surface)",
-                            borderColor: "var(--farabi-border)",
-                            color: "var(--farabi-text)",
-                          }}
+                          className="farabi-btn-secondary rounded px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
                         >
                           Detay
                         </button>
@@ -911,33 +796,23 @@ export default function CatalogPage({
       )}
 
       {meta.totalPages > 1 && (
-        <div className="flex items-center justify-between gap-2 mt-4 text-sm">
+        <div className="flex items-center justify-between gap-2 mt-4 text-sm tabular-nums">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-50 min-h-[44px] sm:min-h-0"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
           >
             Önceki
           </button>
-          <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <span className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
             Sayfa {meta.page} / {meta.totalPages}
           </span>
           <button
             type="button"
             disabled={page >= meta.totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer disabled:opacity-50 min-h-[44px] sm:min-h-0"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
           >
             Sonraki
           </button>
@@ -952,8 +827,8 @@ export default function CatalogPage({
         }
         hint={
           cameraTarget === "isbn"
-            ? "Kitabın arka kapağındaki EAN-13 ISBN barkodunu çerçeve içine hizalayın."
-            : "EAN-13 ISBN veya demirbaş barkodunu çerçeve içine hizalayın."
+            ? "Kitabın arka kapağındaki ISBN barkodunu çerçeve içine hizalayın."
+            : "ISBN veya demirbaş barkodunu çerçeve içine hizalayın."
         }
         onDetected={(value) => {
           const target = cameraTarget;

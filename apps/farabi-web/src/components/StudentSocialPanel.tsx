@@ -15,26 +15,44 @@ import {
   updateSocialOptIn,
 } from "../lib/reading-api";
 import { BookCover } from "./BookCover";
-import { SearchIcon, StudentsIcon } from "./Icons";
+import { SearchIcon, StarIcon, StudentsIcon } from "./Icons";
 
 type SocialTab = "following" | "class" | "peers";
 
-function renderStars(rating: number | null): string {
-  if (!rating || rating < 1) return "";
+function EventStars({ rating }: { rating: number }) {
   const filled = Math.min(5, Math.max(0, rating));
-  return "★".repeat(filled) + "☆".repeat(5 - filled);
+  return (
+    <span
+      className="inline-flex items-center gap-0.5 align-middle"
+      aria-label={`${filled} / 5 yıldız`}
+    >
+      {[1, 2, 3, 4, 5].map((star) => (
+        <StarIcon key={star} width={11} height={11} filled={star <= filled} />
+      ))}
+    </span>
+  );
 }
 
-function renderEventBadge(event: SocialFeedEventDto): string {
+function EventBadgeContent({ event }: { event: SocialFeedEventDto }) {
   if (event.eventType === "FINISHED_BOOK") {
-    return event.rating
-      ? `Bitirdi · ${renderStars(event.rating)}`
-      : "Bitirdi";
+    return event.rating && event.rating >= 1 ? (
+      <span className="inline-flex items-center gap-1.5">
+        <span>Bitirdi</span>
+        <span aria-hidden="true">·</span>
+        <EventStars rating={event.rating} />
+      </span>
+    ) : (
+      <>Bitirdi</>
+    );
   }
   if (event.eventType === "STARTED_BOOK") {
-    return "Okumaya başladı";
+    return <>Okumaya başladı</>;
   }
-  return `${event.goalYear ?? ""} Hedefine Ulaştı (${event.goalTarget ?? 0} kitap)`.trim();
+  return (
+    <>
+      {`${event.goalYear ?? ""} Hedefine Ulaştı (${event.goalTarget ?? 0} kitap)`.trim()}
+    </>
+  );
 }
 
 export default function StudentSocialPanel() {
@@ -105,7 +123,14 @@ export default function StudentSocialPanel() {
     } else {
       void loadFeed(activeTab);
     }
-  }, [status?.schoolSocialEnabled, status?.socialOptIn, activeTab, appliedPeerQuery, loadFeed, loadPeers]);
+  }, [
+    status?.schoolSocialEnabled,
+    status?.socialOptIn,
+    activeTab,
+    appliedPeerQuery,
+    loadFeed,
+    loadPeers,
+  ]);
 
   const handleToggleOptIn = async (nextOptIn: boolean) => {
     setTogglingOptIn(true);
@@ -158,11 +183,7 @@ export default function StudentSocialPanel() {
       <section
         aria-label="Arkadaş Okuma Akışı"
         data-testid="social-disabled-consent"
-        className="rounded-lg border p-4 space-y-3 min-w-0"
-        style={{
-          backgroundColor: "var(--farabi-surface-subtle)",
-          borderColor: "var(--farabi-border)",
-        }}
+        className="farabi-sheet p-4 space-y-3 min-w-0"
       >
         <h2 className="font-editorial text-base font-bold">
           Arkadaş Okuma Akışı kapalı
@@ -171,9 +192,9 @@ export default function StudentSocialPanel() {
           className="text-xs sm:text-sm leading-relaxed"
           style={{ color: "var(--farabi-text-muted)" }}
         >
-          Okulun bu özelliği kapattı; okumalarını şu anda arkadaşların göremiyor.
-          Katılım onayın ise kayıtlı: özellik yeniden açılırsa paylaşım devam
-          eder. İstersen onayını şimdi geri çekebilirsin.
+          Okul bu özelliği kapattı; okumalarınız şu anda diğer öğrencilere
+          gösterilmiyor. Önceki katılım onayınız kayıtlıdır ve isterseniz geri
+          çekebilirsiniz.
         </p>
         {errorMessage && (
           <p
@@ -189,12 +210,7 @@ export default function StudentSocialPanel() {
           disabled={togglingOptIn}
           onClick={() => void handleToggleOptIn(false)}
           data-testid="social-optout-btn"
-          className="rounded border px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border-strong)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-btn-secondary px-4 py-2 text-xs sm:text-sm min-h-[44px] sm:min-h-0"
         >
           {togglingOptIn ? "Geri çekiliyor..." : "Onayımı Geri Çek"}
         </button>
@@ -207,11 +223,7 @@ export default function StudentSocialPanel() {
       <section
         aria-label="Arkadaş Okuma Akışı"
         data-testid="social-optin-card"
-        className="rounded-lg border p-4 space-y-3 min-w-0"
-        style={{
-          backgroundColor: "var(--farabi-surface-subtle)",
-          borderColor: "var(--farabi-border)",
-        }}
+        className="farabi-sheet p-4 space-y-3 min-w-0"
       >
         <div className="flex items-start gap-2.5">
           <StudentsIcon
@@ -228,9 +240,9 @@ export default function StudentSocialPanel() {
               className="text-xs sm:text-sm leading-relaxed"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Katıldığında aynı okuldaki arkadaşların bitirdiğin kitapları ve
-              yıllık hedef ilerlemeni görebilir. Okuma günlüğü notların her
-              zaman yalnızca sana özel kalır. Yorum ve mesajlaşma yoktur.
+              Katıldığınızda aynı okuldaki arkadaşlarınız tamamladığınız
+              kitapları ve yıllık hedef ilerlemenizi görebilir. Okuma günlüğü
+              notlarınız her zaman gizli kalır; yorum ve mesajlaşma yoktur.
             </p>
           </div>
         </div>
@@ -253,11 +265,7 @@ export default function StudentSocialPanel() {
             disabled={togglingOptIn}
             onClick={() => void handleToggleOptIn(true)}
             data-testid="social-optin-btn"
-            className="rounded px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0 disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }}
+            className="farabi-btn-primary px-4 py-2 text-xs sm:text-sm min-h-[44px] sm:min-h-0"
           >
             {togglingOptIn ? "Katılınıyor..." : "Akışa Katıl"}
           </button>
@@ -270,11 +278,7 @@ export default function StudentSocialPanel() {
     <section
       aria-label="Arkadaş Okuma Akışı"
       data-testid="student-social-panel"
-      className="rounded-lg border p-4 space-y-3.5 min-w-0"
-      style={{
-        backgroundColor: "var(--farabi-surface)",
-        borderColor: "var(--farabi-border)",
-      }}
+      className="farabi-sheet p-4 space-y-3.5 min-w-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -299,12 +303,7 @@ export default function StudentSocialPanel() {
           disabled={togglingOptIn}
           onClick={() => void handleToggleOptIn(false)}
           data-testid="social-optout-btn"
-          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text-muted)",
-          }}
+          className="farabi-btn-secondary px-2.5 py-1 text-xs"
         >
           {togglingOptIn ? "Ayrılınıyor..." : "Akıştan Ayrıl"}
         </button>
@@ -331,7 +330,7 @@ export default function StudentSocialPanel() {
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
               data-testid={`social-tab-${tab.id}`}
-              className="rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
+              className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
               style={
                 active
                   ? {
@@ -340,9 +339,9 @@ export default function StudentSocialPanel() {
                       color: "var(--farabi-primary-text)",
                     }
                   : {
-                      backgroundColor: "var(--farabi-surface-subtle)",
+                      backgroundColor: "var(--farabi-surface)",
                       borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text-muted)",
+                      color: "var(--farabi-text)",
                     }
               }
             >
@@ -386,21 +385,12 @@ export default function StudentSocialPanel() {
                 placeholder="Arkadaş adı ara..."
                 aria-label="Arkadaş adı ara"
                 data-testid="social-peer-search-input"
-                className="w-full rounded border pl-8 pr-2.5 py-1.5 text-xs min-h-[40px] sm:min-h-0"
-                style={{
-                  backgroundColor: "var(--farabi-bg)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input w-full pl-8 pr-2.5 py-1.5 text-xs min-h-[40px] sm:min-h-0"
               />
             </div>
             <button
               type="submit"
-              className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[40px] sm:min-h-0"
-              style={{
-                backgroundColor: "var(--farabi-primary)",
-                color: "var(--farabi-on-primary)",
-              }}
+              className="farabi-btn-primary px-3 py-1.5 text-xs min-h-[40px] sm:min-h-0"
             >
               Ara
             </button>
@@ -422,7 +412,10 @@ export default function StudentSocialPanel() {
               Akışa katılmış eşleşen arkadaş bulunamadı.
             </p>
           ) : (
-            <ul className="divide-y" style={{ borderColor: "var(--farabi-border)" }}>
+            <ul
+              className="divide-y"
+              style={{ borderColor: "var(--farabi-border)" }}
+            >
               {peers.map((peer) => (
                 <li
                   key={peer.userId}
@@ -448,19 +441,10 @@ export default function StudentSocialPanel() {
                     disabled={busyPeerId === peer.userId}
                     onClick={() => void handleFollowToggle(peer)}
                     data-testid={`follow-btn-${peer.userId}`}
-                    className="shrink-0 rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] disabled:opacity-60"
-                    style={
+                    className={
                       peer.isFollowing
-                        ? {
-                            backgroundColor: "var(--farabi-surface-subtle)",
-                            borderColor: "var(--farabi-border)",
-                            color: "var(--farabi-text)",
-                          }
-                        : {
-                            backgroundColor: "var(--farabi-primary)",
-                            borderColor: "var(--farabi-primary)",
-                            color: "var(--farabi-on-primary)",
-                          }
+                        ? "farabi-btn-secondary shrink-0 px-3 py-1.5 text-xs min-h-[36px]"
+                        : "farabi-btn-primary shrink-0 px-3 py-1.5 text-xs min-h-[36px]"
                     }
                   >
                     {peer.isFollowing ? "Takiptesin" : "Takip Et"}
@@ -484,8 +468,8 @@ export default function StudentSocialPanel() {
           }}
         >
           {activeTab === "following"
-            ? "Takip ettiğin arkadaşlarından henüz okuma hareketi yok. 'Arkadaş Bul' sekmesinden katılmış sınıf arkadaşlarını ekleyebilirsin."
-            : "Sınıfından akışa katılmış arkadaşlarının henüz okuma hareketi yok."}
+            ? "Takip ettiğiniz arkadaşlardan henüz kayıt yok. 'Arkadaş Bul' sekmesinden sınıf arkadaşlarınızı ekleyebilirsiniz."
+            : "Sınıfınızdan akışa katılmış öğrencilerin henüz okuma kaydı yok."}
         </p>
       ) : (
         <ul className="space-y-2.5 min-w-0">
@@ -514,7 +498,7 @@ export default function StudentSocialPanel() {
                   </span>
                   {ev.actorGrade && ev.actorSection && (
                     <span
-                      className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                      className="rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
                       style={{
                         backgroundColor: "var(--farabi-surface)",
                         color: "var(--farabi-text-muted)",
@@ -531,7 +515,7 @@ export default function StudentSocialPanel() {
                   </span>
                 </div>
                 <p
-                  className="inline-block rounded px-2 py-0.5 text-[11px] font-bold"
+                  className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
                   style={
                     ev.eventType === "REACHED_GOAL"
                       ? {
@@ -544,7 +528,7 @@ export default function StudentSocialPanel() {
                         }
                   }
                 >
-                  {renderEventBadge(ev)}
+                  <EventBadgeContent event={ev} />
                 </p>
                 {ev.bookTitle && (
                   <p className="font-editorial text-sm font-bold leading-snug break-words">

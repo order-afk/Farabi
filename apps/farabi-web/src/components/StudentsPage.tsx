@@ -434,28 +434,30 @@ export default function StudentsPage() {
 
   return (
     <section aria-label="Öğrenciler ve Kütüphane Kartları" className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div
+        className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div>
-          <h1 className="text-lg font-bold">Öğrenciler</h1>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Öğrenci kayıtları, kütüphane kartı üretimi/iptali ve yazdırılabilir
-            A4 kart çıktısı.
+          <h1 className="text-xl font-bold font-editorial tracking-tight">
+            Öğrenciler
+          </h1>
+          <p
+            className="text-sm mt-0.5"
+            style={{ color: "var(--farabi-text-muted)" }}
+          >
+            Öğrenci kayıtları, kütüphane kartı yönetimi ve A4 kart PDF çıktısı.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 no-print">
           <select
             aria-label="Kart PDF sınıf/şube filtresi"
             data-testid="students-cards-pdf-class-select"
             value={cardPdfGradeSection}
             onChange={(e) => setCardPdfGradeSection(e.target.value)}
             disabled={selectedIds.size > 0}
-            className="rounded border px-2.5 py-1.5 text-sm disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input px-2.5 py-1.5 text-sm"
           >
             <option value="">Tüm Aktif Öğrenciler</option>
             {gradeSections.map((gs) => (
@@ -470,12 +472,7 @@ export default function StudentsPage() {
             disabled={downloadingPdf}
             onClick={() => void handleDownloadCardsPdf()}
             data-testid="students-cards-pdf-btn"
-            className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary px-3 py-1.5 text-sm tabular-nums"
           >
             {downloadingPdf
               ? "PDF Hazırlanıyor..."
@@ -494,12 +491,7 @@ export default function StudentsPage() {
               setStatusMessage(null);
             }}
             data-testid="student-import-toggle"
-            className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary px-3 py-1.5 text-sm"
           >
             {showImportPanel ? "Excel Panelini Kapat" : "Toplu Excel Aktar"}
           </button>
@@ -512,11 +504,7 @@ export default function StudentsPage() {
               setStatusMessage(null);
             }}
             data-testid="student-create-toggle"
-            className="rounded px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--brand-bg)",
-              color: "var(--brand-fg)",
-            }}
+            className="farabi-btn-primary px-3.5 py-1.5 text-sm"
           >
             {showCreateForm ? "Formu Kapat" : "+ Yeni Öğrenci"}
           </button>
@@ -541,9 +529,9 @@ export default function StudentsPage() {
           data-testid="students-error"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
@@ -556,9 +544,9 @@ export default function StudentsPage() {
           data-testid="students-status"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {statusMessage}
@@ -569,20 +557,20 @@ export default function StudentsPage() {
         <div
           role="status"
           data-testid="card-issued-banner"
-          className="rounded border p-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+          className="rounded border p-3 flex flex-wrap items-center justify-between gap-3 text-sm tabular-nums"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           <div>
             <strong>Yeni kart üretildi:</strong> {issuedBanner.studentName} (
-            {issuedBanner.schoolNumber}) • Maskeli Kart:{" "}
-            <code>{issuedBanner.maskedToken}</code> • Tarih:{" "}
-            {formatTurkishDate(issuedBanner.issuedAt)}
+            {issuedBanner.schoolNumber}) · Maskeli Kart:{" "}
+            <code className="font-mono">{issuedBanner.maskedToken}</code> ·
+            Tarih: {formatTurkishDate(issuedBanner.issuedAt)}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 no-print">
             <button
               type="button"
               disabled={downloadingPdf}
@@ -590,24 +578,14 @@ export default function StudentsPage() {
                 void handleDownloadCardsPdf([issuedBanner.studentId])
               }
               data-testid="banner-download-card-pdf-btn"
-              className="rounded border px-3 py-1 text-xs font-bold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--success-border)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary px-3 py-1 text-xs"
             >
               Kart PDF İndir
             </button>
             <button
               type="button"
               onClick={() => setIssuedBanner(null)}
-              className="rounded border px-2 py-1 text-xs cursor-pointer"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary px-2 py-1 text-xs"
             >
               Kapat
             </button>
@@ -619,11 +597,7 @@ export default function StudentsPage() {
         <form
           onSubmit={handleCreateSubmit}
           aria-label="Yeni Öğrenci Kaydı"
-          className="rounded border p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
-          style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-          }}
+          className="farabi-sheet p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
         >
           <div>
             <label
@@ -641,12 +615,7 @@ export default function StudentsPage() {
               onChange={(e) => setNewSchoolNumber(e.target.value)}
               placeholder="Örn. 2026-101"
               data-testid="student-school-number-input"
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm font-mono tabular-nums"
             />
           </div>
 
@@ -667,12 +636,7 @@ export default function StudentsPage() {
               onChange={(e) => setNewFullName(e.target.value)}
               placeholder="Örn. Ayşe Çelik"
               data-testid="student-fullname-input"
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             />
           </div>
 
@@ -692,12 +656,7 @@ export default function StudentsPage() {
               onChange={(e) => setNewGrade(e.target.value)}
               placeholder="Örn. 10"
               data-testid="student-grade-input"
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm tabular-nums"
             />
           </div>
 
@@ -717,12 +676,7 @@ export default function StudentsPage() {
               onChange={(e) => setNewSection(e.target.value)}
               placeholder="Örn. A"
               data-testid="student-section-input"
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             />
           </div>
 
@@ -730,11 +684,7 @@ export default function StudentsPage() {
             type="submit"
             disabled={creating}
             data-testid="student-create-submit"
-            className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--brand-bg)",
-              color: "var(--brand-fg)",
-            }}
+            className="farabi-btn-primary px-4 py-1.5 text-sm"
           >
             {creating ? "Kaydediliyor..." : "Öğrenciyi Kaydet"}
           </button>
@@ -746,25 +696,16 @@ export default function StudentsPage() {
           onSubmit={handleEditSubmit}
           aria-label="Öğrenci Düzenle"
           data-testid="student-edit-form"
-          className="rounded border p-4 space-y-3"
-          style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-          }}
+          className="farabi-sheet p-4 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold">
+            <h2 className="text-sm font-bold tabular-nums">
               Düzenle: {editingStudent.fullName} ({editingStudent.schoolNumber})
             </h2>
             <button
               type="button"
               onClick={() => setEditingStudent(null)}
-              className="rounded border px-2.5 py-1 text-xs cursor-pointer"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary px-2.5 py-1 text-xs"
             >
               Vazgeç
             </button>
@@ -772,30 +713,33 @@ export default function StudentsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label
+                htmlFor="edit-student-school-number"
+                className="block text-xs font-semibold mb-1"
+              >
                 Okul No *
               </label>
               <input
+                id="edit-student-school-number"
                 type="text"
                 required
                 maxLength={32}
                 value={editSchoolNumber}
                 onChange={(e) => setEditSchoolNumber(e.target.value)}
                 data-testid="edit-student-school-number"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full px-3 py-1.5 text-sm font-mono tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label
+                htmlFor="edit-student-fullname"
+                className="block text-xs font-semibold mb-1"
+              >
                 Ad Soyad *
               </label>
               <input
+                id="edit-student-fullname"
                 type="text"
                 required
                 minLength={2}
@@ -803,48 +747,45 @@ export default function StudentsPage() {
                 value={editFullName}
                 onChange={(e) => setEditFullName(e.target.value)}
                 data-testid="edit-student-fullname"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full px-3 py-1.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">Sınıf *</label>
+              <label
+                htmlFor="edit-student-grade"
+                className="block text-xs font-semibold mb-1"
+              >
+                Sınıf *
+              </label>
               <input
+                id="edit-student-grade"
                 type="text"
                 required
                 maxLength={16}
                 value={editGrade}
                 onChange={(e) => setEditGrade(e.target.value)}
                 data-testid="edit-student-grade"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full px-3 py-1.5 text-sm tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">Şube *</label>
+              <label
+                htmlFor="edit-student-section"
+                className="block text-xs font-semibold mb-1"
+              >
+                Şube *
+              </label>
               <input
+                id="edit-student-section"
                 type="text"
                 required
                 maxLength={16}
                 value={editSection}
                 onChange={(e) => setEditSection(e.target.value)}
                 data-testid="edit-student-section"
-                className="w-full rounded border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-input w-full px-3 py-1.5 text-sm"
               />
             </div>
           </div>
@@ -864,11 +805,7 @@ export default function StudentsPage() {
               type="submit"
               disabled={savingEdit}
               data-testid="edit-student-save-btn"
-              className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
-              }}
+              className="farabi-btn-primary px-4 py-1.5 text-sm"
             >
               {savingEdit ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
             </button>
@@ -878,7 +815,7 @@ export default function StudentsPage() {
 
       <form
         onSubmit={handleSearchSubmit}
-        className="flex flex-wrap items-end gap-2"
+        className="flex flex-wrap items-end gap-2 no-print"
       >
         <div className="flex-1 min-w-48">
           <label
@@ -894,12 +831,7 @@ export default function StudentsPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Ad soyad veya okul numarası..."
             data-testid="students-search"
-            className="w-full rounded border px-3 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input w-full px-3 py-1.5 text-sm"
           />
         </div>
 
@@ -920,12 +852,7 @@ export default function StudentsPage() {
             }}
             placeholder="Tümü"
             data-testid="students-grade-filter"
-            className="w-full rounded border px-2.5 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input w-full px-2.5 py-1.5 text-sm tabular-nums"
           />
         </div>
 
@@ -946,12 +873,7 @@ export default function StudentsPage() {
             }}
             placeholder="Tümü"
             data-testid="students-section-filter"
-            className="w-full rounded border px-2.5 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input w-full px-2.5 py-1.5 text-sm"
           />
         </div>
 
@@ -970,12 +892,7 @@ export default function StudentsPage() {
               setActiveFilter(e.target.value as ActiveFilter);
             }}
             data-testid="students-active-filter"
-            className="rounded border px-2.5 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-input px-2.5 py-1.5 text-sm"
           >
             <option value="all">Tümü</option>
             <option value="true">Aktif</option>
@@ -985,35 +902,27 @@ export default function StudentsPage() {
 
         <button
           type="submit"
-          className="rounded border px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary px-3.5 py-1.5 text-sm"
         >
           Ara
         </button>
       </form>
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
+      <div className="farabi-sheet overflow-x-auto">
         <table
           data-testid="students-table"
           className="w-full text-left text-sm border-collapse"
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wider"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
-              <th className="px-2 py-2 w-8">
+              <th className="px-2 py-2.5 w-8 no-print">
                 <input
                   type="checkbox"
                   aria-label="Tüm öğrencileri seç"
@@ -1021,12 +930,14 @@ export default function StudentsPage() {
                   onChange={toggleSelectAllVisible}
                 />
               </th>
-              <th className="px-3 py-2 font-bold">Okul No</th>
-              <th className="px-3 py-2 font-bold">Ad Soyad</th>
-              <th className="px-3 py-2 font-bold">Sınıf / Şube</th>
-              <th className="px-3 py-2 font-bold">Aktif Ödünç</th>
-              <th className="px-3 py-2 font-bold">Kart Durumu</th>
-              <th className="px-3 py-2 font-bold text-right">İşlemler</th>
+              <th className="px-3 py-2.5 font-bold">Okul No</th>
+              <th className="px-3 py-2.5 font-bold">Ad Soyad</th>
+              <th className="px-3 py-2.5 font-bold">Sınıf / Şube</th>
+              <th className="px-3 py-2.5 font-bold">Aktif Ödünç</th>
+              <th className="px-3 py-2.5 font-bold">Kart Durumu</th>
+              <th className="px-3 py-2.5 font-bold text-right no-print">
+                İşlemler
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -1035,7 +946,7 @@ export default function StudentsPage() {
                 <td
                   colSpan={7}
                   className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Öğrenciler yükleniyor...
                 </td>
@@ -1045,7 +956,7 @@ export default function StudentsPage() {
                 <td
                   colSpan={7}
                   className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Kriterlere uygun öğrenci kaydı bulunamadı.
                 </td>
@@ -1058,9 +969,9 @@ export default function StudentsPage() {
                   <tr
                     key={student.id}
                     className="border-t"
-                    style={{ borderColor: "var(--border-default)" }}
+                    style={{ borderColor: "var(--farabi-border)" }}
                   >
-                    <td className="px-2 py-2.5">
+                    <td className="px-2 py-2.5 no-print">
                       <input
                         type="checkbox"
                         aria-label={`${student.fullName} seç`}
@@ -1111,19 +1022,14 @@ export default function StudentsPage() {
                           : "Kart Yok / İptal"}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap no-print">
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           disabled={isBusy || !student.isActive}
                           onClick={() => void handleIssueCard(student)}
                           data-testid="issue-card-btn"
-                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                          style={{
-                            backgroundColor: "var(--farabi-surface)",
-                            borderColor: "var(--farabi-border)",
-                            color: "var(--farabi-text)",
-                          }}
+                          className="farabi-btn-secondary px-2.5 py-1 text-xs whitespace-nowrap"
                         >
                           Kart Üret / Yenile
                         </button>
@@ -1170,18 +1076,16 @@ export default function StudentsPage() {
                               openUp,
                             });
                           }}
-                          className="inline-flex items-center justify-center rounded border px-2 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                          style={{
-                            backgroundColor:
-                              openMenu?.student.id === student.id
-                                ? "var(--farabi-primary-soft)"
-                                : "var(--farabi-surface)",
-                            borderColor:
-                              openMenu?.student.id === student.id
-                                ? "var(--farabi-primary)"
-                                : "var(--farabi-border)",
-                            color: "var(--farabi-text)",
-                          }}
+                          className="farabi-btn-secondary inline-flex items-center justify-center px-2 py-1 text-xs"
+                          style={
+                            openMenu?.student.id === student.id
+                              ? {
+                                  backgroundColor: "var(--farabi-primary-soft)",
+                                  borderColor: "var(--farabi-primary)",
+                                  color: "var(--farabi-primary-text)",
+                                }
+                              : undefined
+                          }
                         >
                           <MoreHorizontalIcon width={16} height={16} />
                         </button>
@@ -1201,7 +1105,7 @@ export default function StudentsPage() {
           role="menu"
           aria-label={`${openMenu.student.fullName} işlemleri`}
           data-testid="student-row-actions-menu"
-          className="fixed z-50 w-48 rounded border py-1 shadow-md"
+          className="fixed z-50 w-48 rounded-md border py-1"
           style={{
             top: openMenu.openUp ? undefined : `${openMenu.top}px`,
             bottom: openMenu.openUp
@@ -1209,7 +1113,7 @@ export default function StudentsPage() {
               : undefined,
             right: `${openMenu.right}px`,
             backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border-strong)",
+            borderColor: "var(--farabi-border-control)",
             color: "var(--farabi-text)",
           }}
         >
@@ -1271,21 +1175,16 @@ export default function StudentsPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span style={{ color: "var(--text-secondary)" }}>
-          Toplam {total} öğrenci • Sayfa {page} / {Math.max(1, totalPages)}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums no-print">
+        <span style={{ color: "var(--farabi-text-muted)" }}>
+          Toplam {total} öğrenci · Sayfa {page} / {Math.max(1, totalPages)}
         </span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={page <= 1 || loading}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded border px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary px-3 py-1"
           >
             Önceki
           </button>
@@ -1293,12 +1192,7 @@ export default function StudentsPage() {
             type="button"
             disabled={page >= totalPages || loading}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded border px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary px-3 py-1"
           >
             Sonraki
           </button>
@@ -1327,12 +1221,7 @@ export default function StudentsPage() {
               onClick={closeResetModal}
               disabled={resetSubmitting}
               data-testid="reset-password-modal-close"
-              className="rounded border px-2 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: "var(--surface-page)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary px-2 py-0.5 text-xs no-print"
             >
               Kapat
             </button>
@@ -1343,9 +1232,9 @@ export default function StudentsPage() {
               role="alert"
               className="rounded border p-2.5 text-sm"
               style={{
-                backgroundColor: "var(--alert-bg, #fef2f2)",
-                borderColor: "var(--alert-border, #dc2626)",
-                color: "var(--alert-fg, #991b1b)",
+                backgroundColor: "var(--farabi-danger-soft)",
+                borderColor: "var(--farabi-danger)",
+                color: "var(--farabi-danger-text)",
               }}
             >
               {resetError}
@@ -1354,8 +1243,11 @@ export default function StudentsPage() {
 
           {!resetResult ? (
             <div className="space-y-4">
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                <strong style={{ color: "var(--text-primary)" }}>
+              <p
+                className="text-sm"
+                style={{ color: "var(--farabi-text-muted)" }}
+              >
+                <strong style={{ color: "var(--farabi-text)" }}>
                   {resetTarget.fullName} ({resetTarget.schoolNumber})
                 </strong>{" "}
                 adlı öğrencinin önceki parolası ve açık oturumları iptal
@@ -1368,12 +1260,7 @@ export default function StudentsPage() {
                   type="button"
                   onClick={closeResetModal}
                   disabled={resetSubmitting}
-                  className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
-                  style={{
-                    backgroundColor: "var(--surface-page)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-btn-secondary px-3 py-1.5 text-sm"
                 >
                   Vazgeç
                 </button>
@@ -1382,11 +1269,7 @@ export default function StudentsPage() {
                   onClick={() => void handleConfirmResetPassword()}
                   disabled={resetSubmitting}
                   data-testid="confirm-reset-password-btn"
-                  className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--brand-bg)",
-                    color: "var(--brand-fg)",
-                  }}
+                  className="farabi-btn-primary px-3.5 py-1.5 text-sm font-bold"
                 >
                   {resetSubmitting ? "Sıfırlanıyor..." : "Onayla ve Sıfırla"}
                 </button>
@@ -1397,9 +1280,9 @@ export default function StudentsPage() {
               <div
                 className="rounded border p-2.5 text-xs font-medium"
                 style={{
-                  backgroundColor: "var(--warning-bg, #fef9c3)",
-                  borderColor: "var(--warning-border, #ca8a04)",
-                  color: "var(--warning-fg, #854d0e)",
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  borderColor: "var(--farabi-gold)",
+                  color: "var(--farabi-gold-text)",
                 }}
               >
                 Bu geçici parola yalnızca bir kez gösterilir. Pencere
@@ -1409,7 +1292,7 @@ export default function StudentsPage() {
               {resetResult.createdAccount && (
                 <p
                   className="text-xs font-semibold"
-                  style={{ color: "var(--success-fg, #166534)" }}
+                  style={{ color: "var(--farabi-teal-text)" }}
                 >
                   Yeni öğrenci giriş hesabı oluşturuldu ve etkinleştirildi.
                 </p>

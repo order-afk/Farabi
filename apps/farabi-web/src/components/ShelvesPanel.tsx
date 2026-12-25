@@ -238,7 +238,7 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setFeedbackMessage("A4 Raf QR Sticker PDF dosyası indirildi.");
+      setFeedbackMessage("A4 QR raf etiketi PDF dosyası indirildi.");
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "QR PDF dosyası indirilemedi.",
@@ -248,21 +248,24 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
     }
   };
 
+  const selectedUnitName =
+    activeUnits.find((u) => u.id === selectedUnitId)?.name ?? null;
+
   return (
     <section
       aria-label="Fiziksel Raflar ve QR Etiketler"
       data-testid="shelves-section"
       className="space-y-4 pt-4 border-t"
-      style={{ borderColor: "var(--border-default)" }}
+      style={{ borderColor: "var(--farabi-border)" }}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">
-            Fiziksel Raflar & QR Etiketler (D&amp;R Sistemi)
+          <h2 className="text-lg font-bold font-editorial tracking-tight">
+            Raf Düzeni ve QR Etiketler
           </h2>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            A1–D4 tarzı raf kodlarını tek tıkla oluşturun, kitap nüshalarına
-            atayın ve taranabilir A4 QR raf etiketlerini yazdırın.
+          <p className="text-xs mt-0.5" style={{ color: "var(--farabi-text-muted)" }}>
+            Birimlere göre A1–D4 raf kodlarını oluşturun, nüshalara atayın ve A4
+            QR raf etiketlerini indirin.
           </p>
         </div>
 
@@ -272,48 +275,39 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
             onClick={() => void handleDownloadPdf()}
             disabled={downloadingPdf || !shelves.some((s) => s.isActive)}
             data-testid="shelf-stickers-pdf-btn"
-            className="rounded px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
-            style={{
-              backgroundColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }}
+            className="farabi-btn-primary rounded px-3.5 py-2 text-xs font-bold cursor-pointer shrink-0"
           >
             {downloadingPdf
               ? "PDF Hazırlanıyor..."
-              : "Raf QR Sticker PDF İndir (A4)"}
+              : "QR Raf Etiketi İndir (A4 PDF)"}
           </button>
         )}
       </div>
 
       {canMutate && activeUnits.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
           {/* Batch Grid Generator */}
           <form
             onSubmit={handleBatchCreate}
-            className="rounded border p-4 space-y-3"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              borderColor: "var(--border-default)",
-            }}
+            className="farabi-sheet p-4 space-y-3"
           >
             <div className="text-sm font-bold">
               Toplu Raf Dizisi Oluştur (A1–D4)
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
-              <div className="col-span-2 sm:col-span-2">
-                <label className="block text-[11px] font-semibold mb-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
+              <div className="col-span-2 sm:col-span-4">
+                <label
+                  htmlFor="shelf-unit-select"
+                  className="block text-[11px] font-semibold mb-1"
+                >
                   Birim
                 </label>
                 <select
+                  id="shelf-unit-select"
                   value={selectedUnitId}
                   onChange={(e) => setSelectedUnitId(e.target.value)}
                   data-testid="shelf-unit-select"
-                  className="w-full rounded border px-2.5 py-1.5 text-xs"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2.5 py-1.5 text-xs"
                 >
                   {activeUnits.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -323,19 +317,18 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">
-                  Başlangıç Harf
+                <label
+                  htmlFor="shelf-start-row-select"
+                  className="block text-[11px] font-semibold mb-1"
+                >
+                  Başlangıç Harfi
                 </label>
                 <select
+                  id="shelf-start-row-select"
                   value={startRow}
                   onChange={(e) => setStartRow(e.target.value)}
                   data-testid="shelf-start-row-select"
-                  className="w-full rounded border px-2 py-1.5 text-xs"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2 py-1.5 text-xs"
                 >
                   {ROW_LETTERS.map((l) => (
                     <option key={l} value={l}>
@@ -345,19 +338,18 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">
-                  Bitiş Harf
+                <label
+                  htmlFor="shelf-end-row-select"
+                  className="block text-[11px] font-semibold mb-1"
+                >
+                  Bitiş Harfi
                 </label>
                 <select
+                  id="shelf-end-row-select"
                   value={endRow}
                   onChange={(e) => setEndRow(e.target.value)}
                   data-testid="shelf-end-row-select"
-                  className="w-full rounded border px-2 py-1.5 text-xs"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-2 py-1.5 text-xs"
                 >
                   {ROW_LETTERS.map((l) => (
                     <option key={l} value={l}>
@@ -366,69 +358,57 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
                   ))}
                 </select>
               </div>
-              <div className="flex gap-1">
-                <div className="flex-1">
-                  <label className="block text-[11px] font-semibold mb-1">
-                    Min
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={startCol}
-                    onChange={(e) => setStartCol(Number(e.target.value) || 1)}
-                    data-testid="shelf-start-col-input"
-                    className="w-full rounded border px-1.5 py-1.5 text-xs"
-                    style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
-                  />
-                </div>
-                <div className="flex-1">
-                  <label className="block text-[11px] font-semibold mb-1">
-                    Max
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={endCol}
-                    onChange={(e) => setEndCol(Number(e.target.value) || 4)}
-                    data-testid="shelf-end-col-input"
-                    className="w-full rounded border px-1.5 py-1.5 text-xs"
-                    style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
-                  />
-                </div>
+              <div>
+                <label
+                  htmlFor="shelf-start-col-input"
+                  className="block text-[11px] font-semibold mb-1"
+                >
+                  İlk No
+                </label>
+                <input
+                  id="shelf-start-col-input"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={startCol}
+                  onChange={(e) => setStartCol(Number(e.target.value) || 1)}
+                  data-testid="shelf-start-col-input"
+                  className="farabi-input w-full rounded px-2.5 py-1.5 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="shelf-end-col-input"
+                  className="block text-[11px] font-semibold mb-1"
+                >
+                  Son No
+                </label>
+                <input
+                  id="shelf-end-col-input"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={endCol}
+                  onChange={(e) => setEndCol(Number(e.target.value) || 4)}
+                  data-testid="shelf-end-col-input"
+                  className="farabi-input w-full rounded px-2.5 py-1.5 text-xs tabular-nums"
+                />
               </div>
             </div>
             <div className="flex flex-wrap gap-2 items-center">
               <input
                 type="text"
+                aria-label="Etiket öneki (isteğe bağlı)"
                 value={labelPrefix}
                 onChange={(e) => setLabelPrefix(e.target.value)}
-                placeholder="Opsiyonel etiket öneki (ör. Edebiyat)"
-                className="flex-1 min-w-40 rounded border px-2.5 py-1.5 text-xs"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                placeholder="İsteğe bağlı etiket öneki (örn. Edebiyat)"
+                className="farabi-input flex-1 min-w-40 rounded px-2.5 py-1.5 text-xs"
               />
               <button
                 type="submit"
                 disabled={batching}
                 data-testid="shelf-batch-submit"
-                className="rounded px-3.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
-                }}
+                className="farabi-btn-primary rounded px-3.5 py-1.5 text-xs font-bold cursor-pointer"
               >
                 {batching ? "Oluşturuluyor..." : "Raf Dizisi Oluştur"}
               </button>
@@ -438,50 +418,56 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
           {/* Single Shelf Quick Add */}
           <form
             onSubmit={handleSingleCreate}
-            className="rounded border p-4 space-y-3"
-            style={{
-              backgroundColor: "var(--surface-subtle)",
-              borderColor: "var(--border-default)",
-            }}
+            className="farabi-sheet p-4 flex flex-col justify-between gap-3"
           >
-            <div className="text-sm font-bold">Tekil Raf Ekle</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">
-                  Raf Kodu *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={singleCode}
-                  onChange={(e) => setSingleCode(e.target.value.toUpperCase())}
-                  placeholder="Örn. TARIH-1 veya C3"
-                  data-testid="shelf-single-code-input"
-                  className="w-full rounded border px-2.5 py-1.5 text-xs font-mono uppercase"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
-                />
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="text-sm font-bold">Tekil Raf Ekle</div>
+                {selectedUnitName && (
+                  <span
+                    className="text-[11px]"
+                    style={{ color: "var(--farabi-text-muted)" }}
+                  >
+                    Birim: {selectedUnitName}
+                  </span>
+                )}
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">
-                  Bölüm / Konu Etiketi
-                </label>
-                <input
-                  type="text"
-                  value={singleLabel}
-                  onChange={(e) => setSingleLabel(e.target.value)}
-                  placeholder="Örn. Türk Edebiyatı"
-                  data-testid="shelf-single-label-input"
-                  className="w-full rounded border px-2.5 py-1.5 text-xs"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="shelf-single-code-input"
+                    className="block text-[11px] font-semibold mb-1"
+                  >
+                    Raf Kodu *
+                  </label>
+                  <input
+                    id="shelf-single-code-input"
+                    type="text"
+                    required
+                    value={singleCode}
+                    onChange={(e) => setSingleCode(e.target.value.toUpperCase())}
+                    placeholder="Örn. TARIH-1 veya C3"
+                    data-testid="shelf-single-code-input"
+                    className="farabi-input w-full rounded px-2.5 py-1.5 text-xs font-mono uppercase tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="shelf-single-label-input"
+                    className="block text-[11px] font-semibold mb-1"
+                  >
+                    Bölüm / Konu Etiketi
+                  </label>
+                  <input
+                    id="shelf-single-label-input"
+                    type="text"
+                    value={singleLabel}
+                    onChange={(e) => setSingleLabel(e.target.value)}
+                    placeholder="Örn. Türk Edebiyatı"
+                    data-testid="shelf-single-label-input"
+                    className="farabi-input w-full rounded px-2.5 py-1.5 text-xs"
+                  />
+                </div>
               </div>
             </div>
             <div className="flex justify-end">
@@ -489,12 +475,7 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
                 type="submit"
                 disabled={creatingSingle}
                 data-testid="shelf-single-submit"
-                className="rounded border px-3.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--surface-card)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }}
+                className="farabi-btn-secondary rounded px-3.5 py-1.5 text-xs font-bold cursor-pointer"
               >
                 {creatingSingle ? "Ekleniyor..." : "+ Raf Ekle"}
               </button>
@@ -526,9 +507,9 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
             role="alert"
             className="rounded border p-3 text-sm"
             style={{
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
+              backgroundColor: "var(--farabi-danger-soft)",
+              borderColor: "var(--farabi-danger)",
+              color: "var(--farabi-danger-text)",
             }}
           >
             {errorMessage}
@@ -540,7 +521,7 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
             className="flex items-center justify-between gap-3 rounded border p-3 text-sm font-medium"
             style={{
               backgroundColor: "var(--farabi-teal-soft)",
-              borderColor: "var(--farabi-border)",
+              borderColor: "var(--farabi-teal)",
               color: "var(--farabi-teal-text)",
             }}
           >
@@ -563,13 +544,13 @@ export function ShelvesPanel({ units, canMutate }: ShelvesPanelProps) {
             role="group"
             aria-label="Seçili raflar için işlemler"
             data-testid="shelf-bulk-bar"
-            className="flex flex-wrap items-center gap-2 rounded border-2 px-3 py-2.5 text-xs"
+            className="flex flex-wrap items-center gap-2 rounded-md border-2 px-3 py-2.5 text-xs"
             style={{
               backgroundColor: "var(--farabi-surface)",
               borderColor: "var(--farabi-primary)",
             }}
           >
-            <span role="status" className="mr-auto text-sm font-bold">
+            <span role="status" className="mr-auto text-sm font-bold tabular-nums">
               {`${selected.length} raf seçili`}
             </span>
             <BulkButton
@@ -644,20 +625,7 @@ function BulkButton({
       type="button"
       data-testid={testId}
       onClick={onClick}
-      className="rounded border px-3 py-1.5 font-bold cursor-pointer"
-      style={
-        danger
-          ? {
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
-            }
-          : {
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }
-      }
+      className={`${danger ? "farabi-btn-danger" : "farabi-btn-secondary"} rounded px-3 py-1.5 font-bold cursor-pointer`}
     >
       {children}
     </button>

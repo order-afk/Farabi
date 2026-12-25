@@ -21,109 +21,109 @@ const WELCOME_SPREADS: readonly BookSpread[] = [
     id: "why-farabi",
     tabLabel: "1. Neden Fârâbî?",
     chapterCode: "BÖLÜM I",
-    kicker: "FİKİR VE İLHAM",
-    title: "Bilgiyi düzenli, sıcak ve herkes için erişilebilir kılmak.",
-    lead: "Platformumuz adını iki güçlü mirastan alır: bilimleri herkesin ulaşabileceği biçimde sınıflandıran \"Muallim-i Sânî\" Fârâbî'den ve pilot uygulamamızın ev sahibi Farabi Anadolu Lisesi'nin \"Bilgiyle Geleceğe\" vizyonundan.",
+    kicker: "KURUMSAL YAKLAŞIM",
+    title: "Düzenli, okunaklı ve erişilebilir okul kütüphanesi.",
+    lead: "Platform, adını bilimleri sistematik biçimde sınıflandıran \"Muallim-i Sânî\" Fârâbî'den ve ilk uygulamanın yapıldığı Farabi Anadolu Lisesi'nden alır.",
     quote:
-      "Bir kitaplık yalnızca raflardaki ciltlerin toplamı değil; merakın düzenli bir yuvaya kavuştuğu sessiz bir okuma odasıdır.",
-    quoteSource: "FARABİ Editoryal Notu • Düzce",
-    highlightsTitle: "Bu Sayfada Ne Var?",
+      "İyi düzenlenmiş bir okul kitaplığı, aranan kitabın kısa sürede bulunabildiği sessiz bir çalışma alanıdır.",
+    quoteSource: "Farabi Anadolu Lisesi · Düzce",
+    highlightsTitle: "Temel İlkeler",
     highlights: [
       {
-        label: "İki İlham Kaynağı",
-        detail: "Fârâbî'nin sınıflandırma geleneği ve modern okul kütüphaneciliği.",
+        label: "Dewey Sınıflandırması",
+        detail: "Eserler ve fiziksel nüshalar ayrı kayıt altında, raf koduyla izlenir.",
       },
       {
-        label: "Sakin Okuma Estetiği",
-        detail: "Yorucu efektler olmadan Kağıt, Gece ve AMOLED yüzey seçenekleri.",
+        label: "Üç Okuma Yüzeyi",
+        detail: "Kağıt, Gece ve AMOLED yüzeyleriyle farklı ekranlarda dengeli kontrast.",
       },
       {
-        label: "Yerel ve Kalıcı",
-        detail: "Okulun kendi sunucusunda çalışan, internet kesilse de durmayan yapı.",
+        label: "Yerel Sunucu Desteği",
+        detail: "Okul sunucusunda çevrimdışı çalışır; internet kesintisinde hizmet durmaz.",
       },
     ],
-    footnote: "Pilot Uygulama: Farabi Anadolu Lisesi, Düzce",
+    footnote: "Pilot Okul: Farabi Anadolu Lisesi, Düzce",
   },
   {
     id: "for-students",
     tabLabel: "2. Öğrenciler",
     chapterCode: "BÖLÜM II",
-    kicker: "OKUYUCU DENEYİMİ",
-    title: "Teslim tarihlerinden fazlası: kendi okuma dünyanı keşfet.",
-    lead: "Öğrenciler için kütüphane sadece borç-iade takibi değildir. Dewey konularına göre kitapları inceleyebilir, ödünçlerini tek bakışta görebilir ve telefonundaki dijital kartla sırayı bekletmeden işlem yapabilirsin.",
+    kicker: "OKUYUCU REHBERİ",
+    title: "Katalog tarama, ödünç takibi ve dijital kütüphane kartı.",
+    lead: "Öğrenciler konuya veya yazara göre kitap arayabilir, aktif ödünçlerin teslim tarihlerini izleyebilir ve barkodlu dijital kartla kütüphane masasında hızlı işlem yapabilir.",
     quote:
-      "Rafta seni bekleyen bir kitap var — bugün birkaç sayfa başlamak ister misin?",
+      "Kitap arama, teslim takibi ve kişisel okuma kayıtları tek bir düzenli ekranda toplanır.",
     quoteSource: "Okuyucu Rehberi",
-    highlightsTitle: "Öğrenciler İçin Öne Çıkanlar",
+    highlightsTitle: "Öğrenci Araçları",
     highlights: [
       {
-        label: "Konu Tabanlı Keşif",
-        detail: "Dewey rengine ve tipografik cildine göre kitapları hızla tanı.",
+        label: "Konu ve Raf Arama",
+        detail: "Dewey sınıfı, yazar adı veya ISBN ile katalogda hızlı arama.",
       },
       {
-        label: "Dijital Kütüphane Kartı",
-        detail: "Sadece rastgele bir token içeren, okutmaya hazır güvenli barkod.",
+        label: "Dijital Kart",
+        detail: "Yalnızca iptal edilebilir rastgele belirteç içeren Code 128 barkod.",
       },
       {
-        label: "Kolay Takip & Rezervasyon",
-        detail: "Son teslim günlerini gör, uygun kitapların süresini uzat, sıraya gir.",
+        label: "Ödünç ve Rezervasyon",
+        detail: "Teslim tarihlerini görme, süre uzatma ve bekleme sırasına girme.",
       },
     ],
-    footnote: "Öğrenci arayüzü telefon ekranlarında tek elle kullanım için tasarlandı.",
+    footnote: "Masaüstü ve mobil ekranlar için sade, okunaklı düzen.",
   },
   {
     id: "for-school",
     tabLabel: "3. Kütüphane",
     chapterCode: "BÖLÜM III",
-    kicker: "OPERASYONEL HIZ",
-    title: "Yoğun teneffüslerde bile hızlı, eski bilgisayarda bile akıcı.",
-    lead: "Kütüphaneci ve okul yönetimi için tasarlanan yoğun çalışma ekranları; USB barkod okuyucuyla iki okutmada ödünç/iade, MEB 6 sütunlu Excel aktarımı ve çevrimdışı PDF etiket üretimini bir araya getirir.",
+    kicker: "MASA İŞLEMLERİ",
+    title: "Teneffüs yoğunluğuna uygun, hafif masaüstü kullanımı.",
+    lead: "Görevli ekranları; USB barkod okuyucuyla iki okutmada ödünç/iade, MEB 6 sütunlu Excel aktarımı, raf QR etiketleri ve dönem sonu raporlarını bir araya getirir.",
     quote:
-      "Okul donanımını yenilemek zorunda kalmadan, eldeki 3 GB RAM'li Pardus bilgisayarda bile sıfır takılma.",
-    quoteSource: "Mimari İlke",
-    highlightsTitle: "Okul Yönetimi İçin Araçlar",
+      "Ek donanım yatırımı gerektirmeden, okuldaki mevcut Linux ve Windows bilgisayarlarda akıcı çalışır.",
+    quoteSource: "Sistem İlkesi",
+    highlightsTitle: "Kütüphane Yönetimi",
     highlights: [
       {
-        label: "2 Okutmada Dolaşım",
-        detail: "Öğrenci kartı + demirbaş barkodu ile saniyeler içinde ödünç ve iade.",
+        label: "İki Okutmada Ödünç / İade",
+        detail: "Öğrenci kartı ve demirbaş barkodu ile hızlı dolaşım işlemi.",
       },
       {
-        label: "MEB Uyumlu Aktarım",
-        detail: "6 sütunlu Excel içe/dışa aktarım ve dönem sonu ilişik kesme raporu.",
+        label: "MEB 6 Sütunlu Aktarım",
+        detail: "Excel içe/dışa aktarım ve dönem sonu ilişik kesme listesi.",
       },
       {
-        label: "Çevrimdışı Baskı",
-        detail: "Harici servise ihtiyaç duymadan Code 128 sırt etiketi ve kart PDF'i.",
+        label: "Çevrimdışı Etiket Baskısı",
+        detail: "A4 Code 128 sırt etiketi ve raf QR etiketi PDF üretimi.",
       },
     ],
-    footnote: "Materyal ≠ Nüsha modeli ile her fiziksel kopya ayrı takip edilir.",
+    footnote: "Eser ve fiziksel nüsha kayıtları birbirinden bağımsız yönetilir.",
   },
   {
     id: "open-source",
     tabLabel: "4. Açık Kaynak",
     chapterCode: "BÖLÜM IV",
-    kicker: "GÜVEN VE ŞEFFAFLIK",
-    title: "Okula ait, lisans ücreti olmayan, KVKK odaklı açık yazılım.",
-    lead: "FARABİ tamamen açık kaynaklıdır ve hiçbir ticari kilit içermez. Öğrencilerin T.C. Kimlik numarası, telefonu veya adresi sistemde tutulmaz; tüm veriler okulun kendi yerel sunucusunda saklanır.",
+    kicker: "VERİ VE GÜVENLİK",
+    title: "Veri minimizasyonu ve okul mülkiyetinde açık kaynak yazılım.",
+    lead: "FARABİ açık kaynaklıdır ve abonelik bağımlılığı içermez. Öğrencilerin T.C. Kimlik numarası, telefon veya adres bilgisi tutulmaz; veriler okulun kendi sunucusunda saklanır.",
     quote:
-      "Kütüphanenin verisi okula aittir; hiçbir abonelik bitince kaybolmaz.",
-    quoteSource: "Açık Kaynak & Veri İlkeleri",
-    highlightsTitle: "Güvenlik ve Pilota Hazırlık",
+      "Kütüphane kayıtları kuruma aittir; standart dosya biçimleriyle her zaman dışa aktarılabilir.",
+    quoteSource: "Veri Politikası",
+    highlightsTitle: "Güvenlik Esasları",
     highlights: [
       {
         label: "Minimum Veri (KVKK)",
-        detail: "Hassas kimlik verisi yok; iptal edilebilir rastgele kart belirteci.",
+        detail: "Hassas kimlik bilgisi saklanmaz; kart belirteçleri gerektiğinde iptal edilir.",
       },
       {
-        label: "Sıfır Lisans Ücreti",
-        detail: "Bir okuldan ulusal ağa kadar ölçeklenebilir modüler monolit yapı.",
+        label: "Açık Standartlar",
+        detail: "Lisans ücreti olmadan yerel kuruluma uygun modüler yapı.",
       },
       {
-        label: "Çevrimdışı Kurulum",
-        detail: "Docker Compose ile yerel Linux sunucuya dakikalar içinde kurulur.",
+        label: "Kolay Kurulum",
+        detail: "Docker Compose ile okul sunucusuna dakikalar içinde kurulur.",
       },
     ],
-    footnote: "Fârâbî'nin izinde, Türkiye'deki okullar için geliştirilmektedir.",
+    footnote: "Türkiye'deki okul kütüphaneleri için geliştirilmiştir.",
   },
 ];
 
@@ -591,12 +591,7 @@ export function FarabiWelcomeBook() {
                       aria-label="Kitabı Kapat"
                       title="Kitabı Kapat"
                       onClick={handleCloseBook}
-                      className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer min-h-[30px] whitespace-nowrap"
-                      style={{
-                        backgroundColor: "var(--farabi-surface)",
-                        borderColor: "var(--farabi-border-strong)",
-                        color: "var(--farabi-text)",
-                      }}
+                      className="farabi-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] min-h-[30px] whitespace-nowrap"
                     >
                       <span>Kapat</span>
                       <span aria-hidden="true" className="text-xs leading-none">
@@ -796,12 +791,7 @@ export function FarabiWelcomeBook() {
                     onClick={activeIndex === 0 ? handleCloseBook : goPrev}
                     aria-label={activeIndex === 0 ? "Kapağı Kapat" : "Önceki sayfa"}
                     data-testid="welcome-book-prev"
-                    className="sm:justify-self-start rounded border px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border-strong)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary sm:justify-self-start px-2.5 sm:px-3 py-1.5 text-xs min-h-[36px] whitespace-nowrap"
                   >
                     {activeIndex === 0 ? "← Kapağı Kapat" : "← Önceki"}
                   </button>
@@ -860,12 +850,7 @@ export function FarabiWelcomeBook() {
                     disabled={activeIndex === totalPages - 1}
                     aria-label="Sonraki sayfa"
                     data-testid="welcome-book-next"
-                    className="sm:justify-self-end rounded border px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[36px] whitespace-nowrap"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border-strong)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary sm:justify-self-end px-2.5 sm:px-3 py-1.5 text-xs min-h-[36px] whitespace-nowrap"
                   >
                     Sonraki →
                   </button>
