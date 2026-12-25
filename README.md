@@ -1,56 +1,78 @@
-# FARABİ (Bilgiyle Geleceğe) — v2.2.0
+Türkçe | [English](README.en.md)
 
-**FARABİ** is a multi-tenant **School Library Management & Student Platform** built for on-premise, isolated school LANs (**Pardus 23 / Debian 12**, including legacy 3–4 GB RAM PCs with HDD storage). It is designed for **Farabi Anadolu Lisesi (Düzce, Türkiye)** and portable to a single centralized Linux server/VPS.
+# FARABİ — Bilgiyle Geleceğe
 
-**Status:** **v2.2.0 — Production-ready** for school LAN deployment (Phases 1–4, Modern Academic Library UI/UX, Student Reading Platform, v2.1 Identity/Covers/Reading Culture, and v2.2 Physical Shelves/QR Stickers/Kiosk complete). See [CHANGELOG.md](CHANGELOG.md) for the full release summary.
+**Sürüm:** `v2.3.0` · **Lisans:** [GNU AGPL v3](LICENSE)
 
-> End-user UI is in Turkish (`tr-TR`, `DD.MM.YYYY`). Repository documentation remains in English.
+**FARABİ**, yerel okul ağlarında (**Pardus 23 / Debian 12**, 3–4 GB RAM ve HDD donanımlı kütüphane istemcileri dâhil) çevrimdışı öncelikli çalışmak üzere geliştirilmiş, çok kiracılı bir **Okul Kütüphanesi Yönetim ve Öğrenci Okuma Platformu**dur. İlk pilot kurulumu **Farabi Anadolu Lisesi (Düzce)** için hazırlanmıştır; tek bir merkezi Linux sunucusuna veya okul içi sunucuya ek mikroservis bağımlılığı olmadan kurulabilir.
 
-## Key Features (Phases 1–4, v2.0.0–v2.2.0)
+![FARABİ Dolaşım Masası — Kağıt + Kiremit varsayılan arayüzü](docs/assets/circulation-desk.png)
 
-- **Authentication, RBAC & Multi-Tenancy:** School-isolated `school_id` scoping, Argon2id passwords, rotating `HttpOnly` refresh cookies with reuse detection, 5 roles (`school_admin`, `librarian`, `student_assistant`, `student`, `teacher`), and append-only non-PII `audit_logs`.
-- **Catalog, Inventory & USB HID Scanning:** Strict `Material != Copy` model, units and shelf locations, automatic/manual asset barcodes, keyboard-wedge USB HID scanner lookup, and Turkish-aware search.
-- **Circulation & FIFO Reservations:** Atomic 2-scan checkout, 1-scan return, renewal limits, overdue checks, and transactional FIFO reservation queues with automatic promotion on return.
-- **MEB Excel Transfer & Offline Label Printing:** MEB 6-column `.xlsx` preview/commit import & export with formula-injection neutralization, plus offline A4 Code 128 book label PDFs using bundled `DejaVuSans` Turkish UTF-8 fonts.
-- **Student Registry & Digital Library Cards:** Staff student CRUD, revocable cryptographic card tokens (`frb_card_` + 24-byte `base64url`), automatic revocation on rotation/deactivation, and printable A4 2×4 student card PDFs.
-- **Mobile-First Student Experience:** Pure offline TypeScript ISO/IEC 15417 Code 128B SVG renderer, dark-mode-safe white quiet zone, full-screen `Okutma Modu (Büyüt)`, and zero-overflow mobile bottom navigation (`375×812`).
-- **Reports, Policy Settings & Safe Backups:** Overview KPIs, `Europe/Istanbul` 6-month trend chart, top borrowed materials, overdue `.xlsx` export, `school_admin` circulation policy editor (`schools.settings_json`), Turkish audit activity feed, and KVKK-safe tenant JSON snapshot export.
-- **Bulk Student Excel Import & Class-Filtered Card PDFs:** Preview → transactional Commit flow with strict 4-column KVKK allowlist (`Okul No`, `Ad`, `Soyad`, `Sınıf / Şube`), safe grade promotion, auto-issued `frb_card_` tokens, and class/section-filtered A4 2×4 card PDFs.
-- **Offline Camera Barcode Scanner & Optional LAN HTTPS/TLS:** Client-side Code 128 + EAN-13/EAN-8 scanner (`BarcodeDetector` + lazy `@zxing/library` fallback) in Circulation Desk, Catalog, and Quick Lookup, plus optional `--with-tls` offline OpenSSL CA/SAN setup (`https://<LAN_IP>:8443`).
-- **End-of-Term Clearance & Password Reset:** Class-filtered clearance UI with formula-safe `.xlsx` export, student-only staff one-time password reset/activation (CSPRNG, refresh-token revocation, `no-store`), and self-service `Parola Değiştir` modal.
-- **Modern Academic Library UI/UX (v1.2.0):** Warm Ivory / Reading Room Anthracite themes, inline monochrome SVG icons, grouped `240px` staff sidebar, top-bar `BarcodeLookupBar`, 2-step Circulation Desk, Dewey spine badges, 3-tab Reports, editorial student Digital Library Card, and expanded visual regression checks.
-- **Student Reading Platform & Editorial UI (v2.0.0):** Zero-CDN editorial serif typography and interactive 4-spread `FarabiWelcomeBook`, cloth-bound Dewey `BookCover` cards, personal reading hub (**Okuma Alanım**, **Kitaplığım**, private journals, annual goals, checkout auto-sync), offline Dewey/author recommendations, linear ISBN lookup with camera scan for personal books, and KVKK-safe opt-in peer milestone feed with school-admin kill-switch.
-- **Identity, Theme Engine, Book Covers & Reading Culture (v2.1.0):** 3×8 theme engine (`Kağıt`, `Gece`, `AMOLED` × 8 WCAG AA accents, default `Kiremit`), closed-to-open `FarabiWelcomeBook`, multi-school raster logo upload (`<= 128 KB`, magic-byte verified), 32 offline daily literary quotes, tenant-scoped offline book covers (`<= 180 KB`, client-side `<canvas>` compression), `Ayın Okurları` report tab with A4 Turkish UTF-8 PDF award sheet, KVKK-safe `Bu Ayın En Aktif Sınıfı` badge, and copy donation attribution (`Bağış Nüshası`).
-- **Physical Shelves, Vector QR Stickers, Kiosk & UX Polish (v2.2.0):** Fixed dark/AMOLED 24/24 WCAG AA accents, comfortable 100% desktop scaling, bidirectional 3D `FarabiWelcomeBook`, SSRF-hardened Open Library ISBN cover fetch, `EditPersonalBookModal` with linear ISBN checksum validation, offline similar-author clusters, D&R-style batch shelf coding (`A1..D4`), pure TypeScript ISO/IEC 18004 QR matrix encoder with A4 3×5 vector QR sticker PDF, copy shelf badges & return-desk prompts, and login-free zero-PII **Teneffüs Raf Bulucu (Kiosk)** with admin kill-switch.
+> Aşağıdaki tüm ekran görüntüleri gerçek öğrenci verisi içermez; yalnızca sentetik demo verileriyle (`SYN-*`, kamu malı eserler) [`pnpm run screenshots:readme`](scripts/capture-readme-screenshots.ts) komutuyla yeniden üretilir.
 
-## Architecture
+## Temel Mimari ve Tasarım İlkeleri
 
-Modular monolith backed by **PostgreSQL 16** (no microservices, Redis, Kafka, or mandatory third-party cloud services):
+### 64 MB VRAM ve Çevrimdışı Öncelikli Arayüz
+- **Harici bağımlılık yok:** Arayüzde dış CDN, harici yazı tipi, `backdrop-filter` veya sürekli `@keyframes` animasyonu kullanılmaz.
+- **3 Yüzey × 8 Vurgu Tema Motoru:** `Kağıt` (varsayılan, `#f7f3eb`), `Gece` (`#15171c`) ve `AMOLED` (`#000000`) yüzeylerinin tamamı 8 vurgu rengiyle (varsayılan `Kiremit`, `#a34323`) 24/24 WCAG AA (≥ 4.5:1) kontrast sağlar; barkod alanlarında beyaz sessiz bölge koruması korunur.
+- **Düşük bellek bütçesi:** Okul yerel ağı Docker yığını (PostgreSQL 16 + Fastify API + Nginx) toplam `~1,15 GB` RAM sınırıyla çalışır; sayfa yanıtları kapak görsellerini ayrı önbellekli uç noktadan yükler.
 
-- `apps/farabi-api` — Fastify + TypeScript + Drizzle ORM + Zod + offline PDF/Excel generation (`pdf-lib`, `bwip-js`, `read-excel-file`, `write-excel-file`)
-- `apps/farabi-web` — React + Vite + Tailwind CSS legacy-friendly web client (no heavy animations, blur filters, or unpaginated tables)
-- `packages/farabi-shared` — Shared domain constants, Zod schemas, and barcode parsers
+### Sıfır Kişisel Verili Teneffüs Raf Bulucu (Kiosk)
+- Oturum açmadan (`/?kiosk=<OKUL_KODU>&shelf=<RAF>`) teneffüs bilgisayarı veya raf QR kodu üzerinden çalışır; okul yöneticisi dilediğinde tek anahtarla kapatabilir.
+- Kayıp, hasarlı, onarımda, ayıklanmış, rezerve ve ödünç verilemeyen nüshalar gizlenir; seçili raf **“Bu Rafta Mevcut”** ve **“Ödünçte”** olarak iki bölümde gösterilir.
+- Ödünçteki kitaplarda yalnızca tahmini dönüş tarihi (`GG.AA.YYYY`) gösterilir; ödünç alan kişi, öğrenci numarası veya bağış notu API yanıtına eklenmez. Kiosk açıldığında tarayıcıdaki mevcut personel/öğrenci oturumu sunucu onayıyla kapatılır.
 
-## KVKK & Privacy Guarantees
+### Gerçek Okul Kütüphanesi İş Akışları
+- **`Materyal != Nüsha` ayrımı:** Bibliyografik kayıtlar ile fiziksel demirbaş nüshaları ayrı tutulur; ödünç, iade, raf atama ve hasar kayıtları her zaman nüsha (`copy_id`) üzerinden işlenir.
+- **Barkod ve dolaşım masası:** USB HID klavye-barkod okuyucularla 2 okutmalı ödünç verme, 1 okutmalı iade, süre uzatma, FIFO rezervasyon kuyruğu, kayıp ödünç kapatma/bulundu işlemi, öğretmen hesapları ve ayrı öğretmen ödünç limiti (`maxTeacherLoans`). İsteğe bağlı yerel ağ HTTPS (`--with-tls`) ile çevrimdışı kamera tarama (Code 128, EAN-13/EAN-8).
+- **Fiziksel raf düzeni ve çevrimdışı etiketler:** `Birimler` ekranında `A1`–`D4` toplu raf dizisi oluşturma, toplu aktif/pasif/taşıma/silme ve saf TypeScript ISO/IEC 18004 vektör QR raf etiketi (A4 3×5 PDF). Ayrıca dahili `DejaVuSans` Türkçe yazı tipleriyle A4 Code 128 kitap etiketi ve sınıf/şube filtreli A4 2×4 öğrenci kartı PDF üretimi.
+- **MEB Excel aktarımı ve raporlar:** MEB 6 sütunlu `.xlsx` önizleme/onaylı içe-dışa aktarım (formül enjeksiyon korumalı), 4 sütunlu KVKK izin listeli toplu öğrenci aktarımı, gecikenler ve dönem sonu ilişik kesme `.xlsx` dışa aktarımı, `Ayın Okurları` A4 ödül belgesi.
+- **Öğrenci okuma platformu ve kapaklar:** `Okuma Alanım`, `Kitaplığım`, özel günlük/alıntı notları, yıllık okuma hedefi, çevrimdışı Dewey/yazar önerileri, doğrulanmış ISBN-13 araması ile evden kitap ekleme ve sunucu tarafında duraklatılabilir/devam ettirilebilir eksik kapak tamamlama (Open Library / isteğe bağlı Google Books).
 
-- Never requests, stores, or logs Turkish National ID numbers.
-- Digital student cards encode only revocable random tokens (`card_token`).
-- Soft-delete semantics (`is_active = false` / `deleted_at`) preserve historical circulation and audit integrity.
-- Synthetic test data only in seeds, fixtures, and tests.
+### KVKK ve Güvenlik İlkeleri
+- Hiçbir veritabanı tablosunda, formda, kullanıcı adında veya günlükte **T.C. Kimlik No** istenmez, saklanmaz veya kaydedilmez.
+- Dijital öğrenci kartları yalnızca iptal edilebilir kriptografik belirteç (`frb_card_`) kodlar; kart yenileme veya öğrenci pasifleştirmede eski belirteçler ve oturumlar atomik olarak iptal edilir.
+- Geçmiş kaydı bulunan öğrenci ve nüshalar fiziksel olarak silinmez (`is_active = false` / `deleted_at`).
+- Okul bazlı sıkı `school_id` izolasyonu (PostgreSQL kısıtları dâhil), Argon2id parola özetleme, dönen `HttpOnly` yenileme çerezleri, katı Content-Security-Policy ve kişisel veri içermeyen uygulama/sunucu günlükleri.
+- Arkadaş okuma akışı okul ve öğrenci düzeyinde varsayılan olarak kapalıdır; yalnızca isteğe bağlı kilometre taşı paylaşımı sunar (yorum ve mesajlaşma yoktur).
 
-## School LAN Deployment (Pardus 23 / Debian 12)
+## Ekran Görüntüleri
 
-Deploy the low-RAM Docker Compose stack (`~1.15 GB` total cap) with a single command:
+### Teneffüs Raf Bulucu (Kiosk)
+Oturumsuz kiosk ekranı seçili raftaki nüshaları **Bu Rafta Mevcut** ve **Ödünçte** başlıklarıyla ayırır; ödünçteki nüshalarda yalnızca tahmini dönüş tarihini gösterir.
+
+![FARABİ Teneffüs Raf Bulucu — Bu Rafta Mevcut ve Ödünçte görünümü](docs/assets/kiosk-shelf-locator.png)
+
+### Öğrenci Okuma Alanı ve Dijital Kütüphane Kartı
+Öğrenciler okuma ilerlemelerini, yıllık hedeflerini ve kişisel kitaplıklarını takip eder; mobil cihazlarda çevrimdışı Code 128B SVG barkodlu dijital kartlarını okutma modunda kullanır.
+
+| Okuma Alanım (Masaüstü — `1366×768`) | Dijital Kartım (Mobil — `390×844`) |
+| --- | --- |
+| ![FARABİ Öğrenci Okuma Alanı](docs/assets/student-reading-home.png) | <img src="docs/assets/student-card-mobile.png" alt="FARABİ Dijital Kütüphane Kartı (Mobil)" width="260" /> |
+
+### Toplu Raf Düzeni (`A1`–`B4`) ve Çevrimdışı QR Etiketler
+Kütüphane birimleri altında satır/sütun aralığıyla toplu raf dizisi oluşturulabilir, raflar topluca yönetilebilir ve A4 vektör QR raf etiketleri tek tıkla üretilebilir.
+
+![FARABİ Toplu Raf Düzeni ve QR Etiketler](docs/assets/shelves-and-qr.png)
+
+### Tema Motoru (`Kağıt` / `Gece` / `AMOLED`)
+Üç yüzeyin tamamı aynı katalog görünümünde WCAG AA kontrast kurallarını korur ve tarayıcıda boyama öncesi senkronize edilir.
+
+![FARABİ Tema Motoru — Kağıt, Gece ve AMOLED karşılaştırması](docs/assets/theme-engine.png)
+
+## Hızlı Kurulum ve Geliştirme
+
+### Okul Yerel Ağı Sunucusu (Pardus 23 / Debian 12)
+Düşük RAM tüketimli Docker Compose yığınını (`Nginx :8080`, dahili `PostgreSQL 16` ve `Fastify API`) tek komutla kurmak için:
 
 ```bash
 bash scripts/ops/setup-pardus.sh
 ```
 
-Only the Nginx reverse proxy (`:8080`) is published to the school LAN; PostgreSQL (`:5432`) and the API (`:3000`) remain internal. For prerequisites, firewall rules, HTTP cookie settings, 14-day rotating `pg_dump`/`pg_restore` backups, and smoke verification, see [docs/lan-deployment.md](docs/lan-deployment.md).
+Ön koşullar, ilk okul yöneticisinin oluşturulması (`create-school-admin`), güvenlik duvarı kuralları, 14 günlük dönen `pg_dump` / `restore-db.sh` yedekleme-geri yükleme akışı ve isteğe bağlı yerel ağ HTTPS/TLS (`--with-tls`) kurulumu için [docs/lan-deployment.md](docs/lan-deployment.md) belgesine bakın.
 
-## Local Development Quickstart
-
-Requirements: Node.js `>= 22`, `pnpm >= 9.15.0`, and PostgreSQL 16 (or Docker Compose).
+### Yerel Geliştirme Ortamı
+Gereksinimler: Node.js `>= 22`, `pnpm >= 9.15.0` ve Docker Compose (veya yerel PostgreSQL 16).
 
 ```bash
 pnpm install --frozen-lockfile
@@ -61,15 +83,36 @@ pnpm --filter @farabi/shared test
 pnpm --filter @farabi/web build
 ```
 
-Run the API and web dev servers in separate terminals:
+API ve web geliştirme sunucularını ayrı uçbirimlerde başlatın:
 
 ```bash
 pnpm dev:api
 pnpm dev:web
 ```
 
-## Documentation
+### README Ekran Görüntülerini Yeniden Üretme
+`docs/assets/` altındaki tüm ekran görüntüleri ve `1280×640` GitHub sosyal önizleme görseli (`docs/assets/social-preview.png`) sentetik verilerle tek komutla yeniden üretilebilir:
 
-- [Release Notes (v2.2.0)](CHANGELOG.md)
-- [School LAN Deployment Guide](docs/lan-deployment.md)
-- [Engineering & Agent Constitution](AGENTS.md)
+```bash
+pnpm db:up
+pnpm run screenshots:readme
+```
+
+## Teknoloji Yığını ve Depo Yapısı
+
+Harici mikroservis, Redis veya Kafka gerektirmeyen modüler monolit yapı:
+
+| Paket / Dizin | Sorumluluk |
+| --- | --- |
+| `apps/farabi-api` | Fastify 5, TypeScript, Drizzle ORM, PostgreSQL 16, Zod, çevrimdışı PDF/Excel üretimi (`pdf-lib`, `bwip-js`, `read-excel-file`, `write-excel-file`) |
+| `apps/farabi-web` | React 19, Vite 8, Tailwind CSS 4, çevrimdışı Code 128B / ISO 18004 QR istemci/sunucu desteği ve `@zxing/library` kamera tarama yedeği |
+| `packages/farabi-shared` | Paylaşılan alan sabitleri, Zod şemaları, barkod ve ISBN ayrıştırıcıları |
+| `database/` | Sıralı PostgreSQL 16 SQL geçişleri (`0000`–`0013`) ve sentetik pilot başlangıç verisi |
+| `scripts/ops/` | Pardus kurulum, geçiş, 14 günlük yedekleme, geri yükleme, LAN TLS ve duman testi betikleri |
+
+## Belgeler ve Lisans
+
+- [Sürüm Notları (`v2.3.0`)](CHANGELOG.md)
+- [Okul Yerel Ağı Kurulum ve Yedekleme Kılavuzu (Pardus 23 / Debian 12)](docs/lan-deployment.md)
+- [Mühendislik ve Ajan Anayasası](AGENTS.md)
+- [Lisans — GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)
