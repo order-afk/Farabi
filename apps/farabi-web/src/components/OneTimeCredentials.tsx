@@ -35,20 +35,20 @@ export function OneTimeCredentials({
   return (
     <>
       <dl
-        className="rounded border p-3 space-y-2 text-sm"
+        className="rounded border p-3 space-y-2 text-sm tabular-nums"
         style={{
-          backgroundColor: "var(--surface-page)",
-          borderColor: "var(--border-default)",
+          backgroundColor: "var(--farabi-surface-subtle)",
+          borderColor: "var(--farabi-border)",
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <dt style={{ color: "var(--text-secondary)" }}>Okul Kodu</dt>
+          <dt style={{ color: "var(--farabi-text-muted)" }}>Okul Kodu</dt>
           <dd className="font-mono font-bold" data-testid="reset-school-code">
             {schoolCode}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt style={{ color: "var(--text-secondary)" }}>Kullanıcı Adı</dt>
+          <dt style={{ color: "var(--farabi-text-muted)" }}>Kullanıcı Adı</dt>
           <dd
             className="font-mono font-bold break-all"
             data-testid="reset-username"
@@ -57,7 +57,7 @@ export function OneTimeCredentials({
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt style={{ color: "var(--text-secondary)" }}>Geçici Parola</dt>
+          <dt style={{ color: "var(--farabi-text-muted)" }}>Geçici Parola</dt>
           <dd
             className="font-mono font-bold select-all"
             data-testid="reset-temp-password"
@@ -71,35 +71,26 @@ export function OneTimeCredentials({
         <p
           role="status"
           data-testid="reset-copy-feedback"
-          className="text-xs font-medium"
-          style={{ color: "var(--text-secondary)" }}
+          className="text-xs font-medium no-print"
+          style={{ color: "var(--farabi-text-muted)" }}
         >
           {copyFeedback}
         </p>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-2 no-print">
         <button
           type="button"
           onClick={() => void handleCopy()}
           data-testid="copy-reset-credentials-btn"
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary px-3 py-1.5 text-sm"
         >
           Kopyala
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer"
-          style={{
-            backgroundColor: "var(--brand-bg)",
-            color: "var(--brand-fg)",
-          }}
+          className="farabi-btn-primary px-3.5 py-1.5 text-sm font-bold"
         >
           Tamam, Kapat
         </button>

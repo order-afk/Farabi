@@ -152,7 +152,7 @@ export function KioskPage({
     >
       {/* Top Bar */}
       <header
-        className="border-b px-4 py-3"
+        className="no-print border-b px-4 py-3"
         style={{
           backgroundColor: "var(--farabi-surface)",
           borderColor: "var(--farabi-border)",
@@ -177,15 +177,14 @@ export function KioskPage({
                     color: "var(--farabi-teal-text)",
                   }}
                 >
-                  Teneffüs Kitap & Raf Bulucu
+                  Teneffüs Kitap &amp; Raf Bulucu
                 </span>
               </div>
               <p
                 className="text-xs"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Giriş yapmadan yalnızca kitap, müsaitlik ve raf konumunu
-                görüntüleyin (KVKK güvenli).
+                Giriş yapmadan kitap, müsaitlik ve raf konumunu görüntüleyin.
               </p>
             </div>
           </div>
@@ -196,12 +195,7 @@ export function KioskPage({
               type="button"
               onClick={onExit}
               data-testid="kiosk-exit-btn"
-              className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-              style={{
-                backgroundColor: "var(--farabi-bg)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               Giriş Ekranına Dön
             </button>
@@ -209,15 +203,11 @@ export function KioskPage({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 space-y-5">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-5 space-y-5">
         {loadingOverview ? (
           <div
-            className="rounded border p-8 text-center text-sm"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text-muted)",
-            }}
+            className="farabi-sheet p-8 text-center text-sm"
+            style={{ color: "var(--farabi-text-muted)" }}
             role="status"
           >
             Kiosk ekranı hazırlanıyor...
@@ -226,11 +216,7 @@ export function KioskPage({
           <div
             data-testid="kiosk-disabled-notice"
             role="alert"
-            className="rounded border p-6 max-w-xl mx-auto text-center space-y-3"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-            }}
+            className="farabi-sheet p-6 max-w-xl mx-auto text-center space-y-3"
           >
             <h2 className="font-editorial text-lg font-bold">
               Teneffüs Raf Bulucu Kullanılamıyor
@@ -241,11 +227,7 @@ export function KioskPage({
             <button
               type="button"
               onClick={onExit}
-              className="rounded px-4 py-2 text-sm font-semibold cursor-pointer"
-              style={{
-                backgroundColor: "var(--farabi-primary)",
-                color: "var(--farabi-on-primary)",
-              }}
+              className="farabi-btn-primary rounded px-4 py-2 text-sm font-semibold cursor-pointer"
             >
               Giriş Ekranına Dön
             </button>
@@ -255,18 +237,13 @@ export function KioskPage({
             {/* Search Box */}
             <form
               onSubmit={handleSubmit}
-              className="rounded border p-4 space-y-3"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-              }}
+              className="farabi-sheet p-4 space-y-3"
             >
               <label
                 htmlFor="kiosk-search-input"
                 className="block text-sm font-semibold"
               >
-                Aradığınız kitabın adını, yazarını, ISBN numarasını veya raf QR
-                kodunu girin
+                Kitap adı, yazar, ISBN veya raf kodu arayın
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -277,22 +254,13 @@ export function KioskPage({
                   onChange={(e) => setQueryInput(e.target.value)}
                   placeholder="Kitap adı, yazar, ISBN veya barkod okutun..."
                   data-testid="kiosk-search-input"
-                  className="flex-1 min-w-0 rounded border px-4 py-3 text-base"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input flex-1 min-w-0 rounded px-4 py-3 text-base"
                 />
                 <div className="flex gap-2 shrink-0">
                   <button
                     type="submit"
                     data-testid="kiosk-search-submit"
-                    className="rounded px-5 py-3 text-sm font-bold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--farabi-primary)",
-                      color: "var(--farabi-on-primary)",
-                    }}
+                    className="farabi-btn-primary rounded px-5 py-3 text-sm font-bold cursor-pointer"
                   >
                     Ara
                   </button>
@@ -300,12 +268,7 @@ export function KioskPage({
                     type="button"
                     onClick={handleClear}
                     data-testid="kiosk-clear-btn"
-                    className="rounded border px-4 py-3 text-sm font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary rounded px-4 py-3 text-sm font-semibold cursor-pointer"
                   >
                     Temizle
                   </button>
@@ -314,7 +277,7 @@ export function KioskPage({
 
               {/* Shelf Quick-Filter Chips */}
               {overview && overview.shelves.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span
                     className="text-xs font-semibold mr-1"
                     style={{ color: "var(--farabi-text-muted)" }}
@@ -325,20 +288,7 @@ export function KioskPage({
                     type="button"
                     onClick={() => setSelectedShelf("")}
                     data-testid="kiosk-shelf-chip-all"
-                    className="rounded border px-3 py-1 text-xs font-bold cursor-pointer"
-                    style={
-                      selectedShelf === ""
-                        ? {
-                            backgroundColor: "var(--farabi-primary)",
-                            borderColor: "var(--farabi-primary)",
-                            color: "var(--farabi-on-primary)",
-                          }
-                        : {
-                            backgroundColor: "var(--farabi-bg)",
-                            borderColor: "var(--farabi-border)",
-                            color: "var(--farabi-text)",
-                          }
-                    }
+                    className={`${selectedShelf === "" ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-bold cursor-pointer tabular-nums`}
                   >
                     Tümü ({overview.totalActiveMaterials})
                   </button>
@@ -350,20 +300,7 @@ export function KioskPage({
                         type="button"
                         onClick={() => setSelectedShelf(shelf.code)}
                         data-testid={`kiosk-shelf-chip-${shelf.code}`}
-                        className="rounded border px-3 py-1 text-xs font-bold cursor-pointer"
-                        style={
-                          active
-                            ? {
-                                backgroundColor: "var(--farabi-primary)",
-                                borderColor: "var(--farabi-primary)",
-                                color: "var(--farabi-on-primary)",
-                              }
-                            : {
-                                backgroundColor: "var(--farabi-bg)",
-                                borderColor: "var(--farabi-border)",
-                                color: "var(--farabi-text)",
-                              }
-                        }
+                        className={`${active ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-bold font-mono cursor-pointer tabular-nums`}
                       >
                         {shelf.code}
                         {shelf.bookCount > 0 ? ` (${shelf.bookCount})` : ""}
@@ -379,9 +316,9 @@ export function KioskPage({
                 role="alert"
                 className="rounded border p-3 text-sm"
                 style={{
-                  backgroundColor: "var(--alert-bg)",
-                  borderColor: "var(--alert-border)",
-                  color: "var(--alert-fg)",
+                  backgroundColor: "var(--farabi-danger-soft)",
+                  borderColor: "var(--farabi-danger)",
+                  color: "var(--farabi-danger-text)",
                 }}
               >
                 {searchError}
@@ -391,15 +328,15 @@ export function KioskPage({
             {/* Results Meta */}
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums"
             >
               <span style={{ color: "var(--farabi-text-muted)" }}>
                 {searching
                   ? "Kitaplar aranıyor..."
                   : results?.kind === "shelf"
-                    ? `${results.data.shelfCode} rafı: ${results.data.available.total} kitap rafta, ${results.data.onLoan.total} kitap ödünçte.`
+                    ? `${results.data.shelfCode} rafı · ${results.data.available.total} kitap rafta, ${results.data.onLoan.total} kitap ödünçte`
                     : results
-                      ? `Toplam ${results.data.total} eser listeleniyor.`
+                      ? `Toplam ${results.data.total} eser`
                       : ""}
               </span>
             </div>
@@ -413,18 +350,14 @@ export function KioskPage({
               />
             ) : !searching && results.data.items.length === 0 ? (
               <div
-                className="rounded border p-8 text-center text-sm"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text-muted)",
-                }}
+                className="farabi-sheet p-8 text-center text-sm"
+                style={{ color: "var(--farabi-text-muted)" }}
               >
-                Arama kriterlerinize uygun kitap bulunamadı. Farklı bir kelime
-                deneyin veya raf filtresini temizleyin.
+                Aramanızla eşleşen kitap bulunamadı. Farklı bir sözcük deneyin
+                veya raf filtresini temizleyin.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                 {results.data.items.map((item) => {
                   const primaryShelf = item.shelves[0] ?? null;
                   const isAvailable = item.availableCopies > 0;
@@ -432,11 +365,7 @@ export function KioskPage({
                     <article
                       key={item.materialId}
                       data-testid="kiosk-result-card"
-                      className="rounded border p-4 flex gap-3 min-w-0"
-                      style={{
-                        backgroundColor: "var(--farabi-surface)",
-                        borderColor: "var(--farabi-border)",
-                      }}
+                      className="farabi-sheet p-4 flex gap-3.5 min-w-0"
                     >
                       <BookCover
                         title={item.title}
@@ -445,7 +374,7 @@ export function KioskPage({
                         publicCover
                         size="md"
                       />
-                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
                         <div className="space-y-1 min-w-0">
                           <h2 className="font-editorial text-base font-bold leading-snug line-clamp-2">
                             {item.title}
@@ -467,7 +396,7 @@ export function KioskPage({
                               {MATERIAL_TYPE_LABELS_TR[item.materialType]}
                             </span>
                             <span
-                              className="rounded px-2 py-0.5 text-[11px] font-bold"
+                              className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
                               style={
                                 isAvailable
                                   ? {
@@ -489,15 +418,16 @@ export function KioskPage({
                           </div>
                         </div>
 
-                        {/* Giant High-Contrast Shelf Badge */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t"
+                        {/* High-Contrast Shelf Badge for stand-back kiosk readability */}
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t"
                           style={{ borderColor: "var(--farabi-border)" }}
                         >
                           {primaryShelf ? (
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 data-testid="kiosk-shelf-badge"
-                                className="rounded px-2.5 py-1 text-base font-extrabold tracking-wide shrink-0"
+                                className="rounded px-2.5 py-1 text-base font-extrabold font-mono tracking-wide tabular-nums shrink-0"
                                 style={{
                                   backgroundColor: "var(--farabi-primary)",
                                   color: "var(--farabi-on-primary)",
@@ -521,7 +451,7 @@ export function KioskPage({
                             </div>
                           ) : (
                             <span
-                              className="text-xs font-medium"
+                              className="text-xs font-medium tabular-nums"
                               style={{ color: "var(--farabi-text-muted)" }}
                             >
                               {item.deweyCode

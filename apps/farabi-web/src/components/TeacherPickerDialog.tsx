@@ -72,20 +72,11 @@ export function TeacherPickerDialog({
           placeholder="Öğretmen adı..."
           aria-label="Öğretmen adıyla ara"
           data-testid="teacher-picker-search"
-          className="min-w-0 flex-1 rounded border px-3 py-2 text-sm"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border-strong)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-input min-w-0 flex-1 px-3 py-2 text-sm"
         />
         <button
           type="submit"
-          className="rounded px-3 py-2 text-xs font-semibold cursor-pointer shrink-0"
-          style={{
-            backgroundColor: "var(--farabi-primary)",
-            color: "var(--farabi-on-primary)",
-          }}
+          className="farabi-btn-primary px-3 py-2 text-xs shrink-0"
         >
           Ara
         </button>
@@ -96,9 +87,9 @@ export function TeacherPickerDialog({
           role="alert"
           className="rounded border p-2.5 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -126,7 +117,7 @@ export function TeacherPickerDialog({
                   {teacher.fullName}
                 </span>
                 <span
-                  className="block text-xs"
+                  className="block text-xs font-mono"
                   style={{ color: "var(--farabi-text-muted)" }}
                 >
                   {teacher.username}
@@ -139,7 +130,7 @@ export function TeacherPickerDialog({
 
       <p
         role="status"
-        className="text-xs"
+        className="text-xs tabular-nums"
         style={{ color: "var(--farabi-text-muted)" }}
       >
         {teachers === null
@@ -157,12 +148,7 @@ export function TeacherPickerDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary px-3 py-1.5 text-sm"
         >
           Vazgeç
         </button>

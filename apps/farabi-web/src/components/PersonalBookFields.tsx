@@ -7,12 +7,6 @@ import type {
 } from "../lib/use-personal-book-form";
 import { CameraIcon } from "./Icons";
 
-const inputStyle = {
-  backgroundColor: "var(--farabi-bg)",
-  borderColor: "var(--farabi-border)",
-  color: "var(--farabi-text)",
-};
-
 const SOURCE_LABELS: Record<BookMetadataSource, string> = {
   school_catalog: "okul kataloğundan",
   google_books: "Google Books'tan",
@@ -44,8 +38,10 @@ export function IsbnField({
   const { isbn, isbnError, lookup, changeIsbn, searchNow } = form;
   const typed = isbn.replace(/[\s-]/g, "");
   const complete =
-    typed.length >= 13 || (normalizeStudentIsbn(isbn) !== "" && !/^97[89]/.test(typed));
-  const error = isbnError && (form.isbnErrorShown || complete) ? isbnError : null;
+    typed.length >= 13 ||
+    (normalizeStudentIsbn(isbn) !== "" && !/^97[89]/.test(typed));
+  const error =
+    isbnError && (form.isbnErrorShown || complete) ? isbnError : null;
   const errorId = `${idPrefix}-isbn-error`;
   const search = () => {
     if (isbnError) {
@@ -72,12 +68,7 @@ export function IsbnField({
           type="button"
           onClick={onScan}
           data-testid="personal-book-isbn-scan-btn"
-          className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer min-h-[36px]"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs min-h-[36px]"
         >
           <CameraIcon width={14} height={14} />
           <span>Barkod / ISBN Tara</span>
@@ -104,19 +95,13 @@ export function IsbnField({
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
           data-testid={`${idPrefix}-isbn-input`}
-          className="flex-1 min-w-0 rounded border px-2.5 py-1.5 text-sm tabular-nums min-h-[40px]"
-          style={inputStyle}
+          className="farabi-input flex-1 min-w-0 px-2.5 py-1.5 text-sm font-mono tabular-nums min-h-[40px]"
         />
         <button
           type="button"
           onClick={search}
           data-testid="personal-book-isbn-lookup-btn"
-          className="shrink-0 rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[40px]"
-          style={{
-            backgroundColor: "var(--farabi-primary)",
-            borderColor: "var(--farabi-primary)",
-            color: "var(--farabi-on-primary)",
-          }}
+          className="farabi-btn-primary shrink-0 px-3 py-1.5 text-xs min-h-[40px]"
         >
           Bilgileri Getir
         </button>
@@ -158,8 +143,8 @@ function LookupNotice({ lookup }: { lookup: IsbnLookupState }) {
         className="text-xs font-medium"
         style={{ color: "var(--farabi-teal-text)" }}
       >
-        Kitap bilgileri {SOURCE_LABELS[lookup.result.source]} getirildi. Kontrol edip
-        gerekirse düzeltebilirsin.
+        Kitap bilgileri {SOURCE_LABELS[lookup.result.source]} getirildi. Kontrol
+        edip gerekirse düzeltebilirsiniz.
       </p>
     );
   }
@@ -174,8 +159,8 @@ function LookupNotice({ lookup }: { lookup: IsbnLookupState }) {
       }}
     >
       {lookup.status === "failed"
-        ? `${lookup.message} Kitap bilgilerini elle de yazabilirsin.`
-        : "Bu ISBN için bilgi bulunamadı veya internete ulaşılamadı. Kitabın adını ve yazarını kapağına bakarak yazabilirsin; kitap “ISBN doğrulanmadı” notuyla eklenir."}
+        ? `${lookup.message} Kitap bilgilerini elle de yazabilirsiniz.`
+        : "Bu ISBN için bilgi bulunamadı veya internete ulaşılamadı. Kitabın adını ve yazarını kapağına bakarak yazabilirsiniz; kitap “ISBN doğrulanmadı” notuyla eklenir."}
     </p>
   );
 }
@@ -189,8 +174,20 @@ const TEXT_FIELDS: ReadonlyArray<{
   half?: boolean;
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
 }> = [
-  { key: "title", label: "Kitap Başlığı", testId: "title", maxLength: 240, required: true },
-  { key: "author", label: "Yazar", testId: "author", maxLength: 160, required: true },
+  {
+    key: "title",
+    label: "Kitap Başlığı",
+    testId: "title",
+    maxLength: 240,
+    required: true,
+  },
+  {
+    key: "author",
+    label: "Yazar",
+    testId: "author",
+    maxLength: 160,
+    required: true,
+  },
   { key: "publisher", label: "Yayınevi", testId: "publisher", maxLength: 255 },
   {
     key: "publishedYear",
@@ -221,29 +218,30 @@ export function BookDetailFields({
 }) {
   return (
     <div className="grid grid-cols-2 gap-3">
-      {TEXT_FIELDS.map(({ key, label, testId, maxLength, required, half, inputMode }) => (
-        <label
-          key={key}
-          className={`block space-y-1 text-xs ${half ? "" : "col-span-2"}`}
-        >
-          <span className="font-semibold">
-            {label}
-            {required && !pagesOnly ? " *" : ""}
-          </span>
-          <input
-            type="text"
-            disabled={pagesOnly && key !== "totalPages"}
-            inputMode={inputMode}
-            maxLength={maxLength}
-            aria-required={required && !pagesOnly}
-            value={form.values[key]}
-            onChange={(e) => form.changeValue(key, e.target.value)}
-            data-testid={`${idPrefix}-${testId}-input`}
-            className="w-full rounded border px-3 py-2 text-sm"
-            style={inputStyle}
-          />
-        </label>
-      ))}
+      {TEXT_FIELDS.map(
+        ({ key, label, testId, maxLength, required, half, inputMode }) => (
+          <label
+            key={key}
+            className={`block space-y-1 text-xs ${half ? "" : "col-span-2"}`}
+          >
+            <span className="font-semibold">
+              {label}
+              {required && !pagesOnly ? " *" : ""}
+            </span>
+            <input
+              type="text"
+              disabled={pagesOnly && key !== "totalPages"}
+              inputMode={inputMode}
+              maxLength={maxLength}
+              aria-required={required && !pagesOnly}
+              value={form.values[key]}
+              onChange={(e) => form.changeValue(key, e.target.value)}
+              data-testid={`${idPrefix}-${testId}-input`}
+              className={`farabi-input w-full px-3 py-2 text-sm${inputMode === "numeric" ? " tabular-nums" : ""}`}
+            />
+          </label>
+        ),
+      )}
     </div>
   );
 }

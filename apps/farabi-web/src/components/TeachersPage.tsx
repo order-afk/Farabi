@@ -8,17 +8,6 @@ import { ResetTeacherPasswordDialog } from "./ResetTeacherPasswordDialog";
 
 const PAGE_SIZE = 25;
 
-const secondaryStyle = {
-  backgroundColor: "var(--surface-page)",
-  borderColor: "var(--border-default)",
-  color: "var(--text-primary)",
-};
-
-const primaryStyle = {
-  backgroundColor: "var(--brand-bg)",
-  color: "var(--brand-fg)",
-};
-
 export default function TeachersPage() {
   const [teachers, setTeachers] = useState<TeacherAccountDto[]>([]);
   const [total, setTotal] = useState(0);
@@ -102,10 +91,18 @@ export default function TeachersPage() {
 
   return (
     <section aria-label="Öğretmen Hesapları" className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div
+        className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div>
-          <h1 className="text-lg font-bold">Öğretmenler</h1>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <h1 className="text-xl font-bold font-editorial tracking-tight">
+            Öğretmenler
+          </h1>
+          <p
+            className="text-sm mt-0.5"
+            style={{ color: "var(--farabi-text-muted)" }}
+          >
             Öğretmen giriş hesapları. Etkin öğretmenlere Dolaşım Masası’ndan
             kitap ödünç verilir.
           </p>
@@ -117,8 +114,7 @@ export default function TeachersPage() {
             clearMessages();
             setCreating(true);
           }}
-          className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer"
-          style={primaryStyle}
+          className="farabi-btn-primary px-3.5 py-1.5 text-sm font-bold no-print"
         >
           + Yeni Öğretmen
         </button>
@@ -129,9 +125,9 @@ export default function TeachersPage() {
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -143,16 +139,19 @@ export default function TeachersPage() {
           data-testid="teachers-status"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {notice}
         </div>
       )}
 
-      <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2">
+      <form
+        onSubmit={handleSearch}
+        className="flex flex-wrap items-center gap-2 no-print"
+      >
         <input
           ref={searchRef}
           type="search"
@@ -162,8 +161,7 @@ export default function TeachersPage() {
           placeholder="Ad soyad veya kullanıcı adı..."
           aria-label="Öğretmenlerde ara"
           data-testid="teachers-search"
-          className="min-w-0 flex-1 basis-48 rounded border px-3 py-1.5 text-sm"
-          style={secondaryStyle}
+          className="farabi-input min-w-0 flex-1 basis-48 px-3 py-1.5 text-sm"
         />
         <select
           aria-label="Hesap durumu"
@@ -176,8 +174,7 @@ export default function TeachersPage() {
               event.target.value as TeacherAccountsListQuery["isActive"],
             );
           }}
-          className="rounded border px-2.5 py-1.5 text-sm"
-          style={secondaryStyle}
+          className="farabi-input px-2.5 py-1.5 text-sm"
         >
           <option value="all">Tümü</option>
           <option value="true">Aktif</option>
@@ -185,17 +182,13 @@ export default function TeachersPage() {
         </select>
         <button
           type="submit"
-          className="rounded px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
-          style={primaryStyle}
+          className="farabi-btn-primary px-3.5 py-1.5 text-sm"
         >
           Ara
         </button>
       </form>
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
+      <div className="farabi-sheet overflow-x-auto">
         <table
           data-testid="teachers-table"
           aria-busy={loading}
@@ -203,18 +196,20 @@ export default function TeachersPage() {
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wider"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
-              <th className="px-3 py-2 font-bold">Ad Soyad</th>
-              <th className="px-3 py-2 font-bold">Kullanıcı Adı</th>
-              <th className="px-3 py-2 font-bold">Aktif Ödünç</th>
-              <th className="px-3 py-2 font-bold">Durum</th>
-              <th className="px-3 py-2 font-bold text-right">İşlem</th>
+              <th className="px-3 py-2.5 font-bold">Ad Soyad</th>
+              <th className="px-3 py-2.5 font-bold">Kullanıcı Adı</th>
+              <th className="px-3 py-2.5 font-bold">Aktif Ödünç</th>
+              <th className="px-3 py-2.5 font-bold">Durum</th>
+              <th className="px-3 py-2.5 font-bold text-right no-print">
+                İşlem
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -223,7 +218,7 @@ export default function TeachersPage() {
                 <td
                   colSpan={5}
                   className="px-3 py-5 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   {loading
                     ? "Öğretmenler yükleniyor..."
@@ -237,9 +232,11 @@ export default function TeachersPage() {
                 <tr
                   key={teacher.userId}
                   className="border-t"
-                  style={{ borderColor: "var(--border-default)" }}
+                  style={{ borderColor: "var(--farabi-border)" }}
                 >
-                  <td className="px-3 py-2.5 font-semibold">{teacher.fullName}</td>
+                  <td className="px-3 py-2.5 font-semibold">
+                    {teacher.fullName}
+                  </td>
                   <td className="px-3 py-2.5 font-mono text-xs">
                     {teacher.username}
                   </td>
@@ -248,12 +245,12 @@ export default function TeachersPage() {
                   </td>
                   <td className="px-3 py-2.5">
                     <span
-                      className="rounded px-1.5 py-0.5 text-xs font-semibold"
+                      className="rounded px-2 py-0.5 text-xs font-semibold"
                       style={
                         teacher.isActive
                           ? {
-                              backgroundColor: "var(--success-bg)",
-                              color: "var(--success-fg)",
+                              backgroundColor: "var(--farabi-teal-soft)",
+                              color: "var(--farabi-teal-text)",
                             }
                           : {
                               backgroundColor: "var(--farabi-gold-soft)",
@@ -264,7 +261,7 @@ export default function TeachersPage() {
                       {teacher.isActive ? "Aktif" : "Pasif"}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap no-print">
                     {teacher.isActive ? (
                       <span className="inline-flex gap-2">
                         <button
@@ -274,8 +271,7 @@ export default function TeachersPage() {
                             clearMessages();
                             setResetting(teacher);
                           }}
-                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                          style={secondaryStyle}
+                          className="farabi-btn-secondary px-2.5 py-1 text-xs"
                         >
                           Parola Sıfırla
                         </button>
@@ -286,8 +282,7 @@ export default function TeachersPage() {
                             clearMessages();
                             setDeactivating(teacher);
                           }}
-                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                          style={secondaryStyle}
+                          className="farabi-btn-secondary px-2.5 py-1 text-xs"
                         >
                           Pasife Al
                         </button>
@@ -298,8 +293,7 @@ export default function TeachersPage() {
                         aria-label={`Yeniden Etkinleştir: ${teacher.fullName}`}
                         disabled={reactivatingId !== null}
                         onClick={() => void handleReactivate(teacher)}
-                        className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                        style={secondaryStyle}
+                        className="farabi-btn-secondary px-2.5 py-1 text-xs"
                       >
                         Yeniden Etkinleştir
                       </button>
@@ -312,17 +306,16 @@ export default function TeachersPage() {
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span style={{ color: "var(--text-secondary)" }}>
-          Toplam {total} öğretmen • Sayfa {page} / {Math.max(1, totalPages)}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums no-print">
+        <span style={{ color: "var(--farabi-text-muted)" }}>
+          Toplam {total} öğretmen · Sayfa {page} / {Math.max(1, totalPages)}
         </span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={page <= 1 || loading}
             onClick={() => setPage((current) => current - 1)}
-            className="rounded border px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            style={secondaryStyle}
+            className="farabi-btn-secondary px-3 py-1"
           >
             Önceki
           </button>
@@ -330,8 +323,7 @@ export default function TeachersPage() {
             type="button"
             disabled={page >= totalPages || loading}
             onClick={() => setPage((current) => current + 1)}
-            className="rounded border px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            style={secondaryStyle}
+            className="farabi-btn-secondary px-3 py-1"
           >
             Sonraki
           </button>

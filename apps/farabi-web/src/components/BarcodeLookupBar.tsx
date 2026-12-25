@@ -152,11 +152,11 @@ export function BarcodeLookupBar({
           }}
         >
           <p className="font-bold">
-            Fiziksel Raf QR Algılandı: {detectedShelf.shelfCode}
+            Raf QR Algılandı: {detectedShelf.shelfCode}
           </p>
           <p className="text-xs">
             Bu etiket {detectedShelf.shelfCode} rafına aittir. Raf içeriğini
-            görmek için Teneffüs Raf Bulucu (Kiosk) ekranını açabilirsiniz.
+            görmek için Kiosk ekranını açabilirsiniz.
           </p>
           {detectedShelf.schoolCode && (
             <>
@@ -173,7 +173,7 @@ export function BarcodeLookupBar({
                   )
                 }
                 data-testid="barcode-open-kiosk"
-                className="rounded px-2.5 py-1 text-xs font-bold underline cursor-pointer disabled:opacity-60"
+                className="rounded px-2.5 py-1 text-xs font-bold underline cursor-pointer"
                 style={{ color: "var(--farabi-teal-text)" }}
               >
                 {detectedShelf.shelfCode} Rafını Kiosk&apos;ta Aç
@@ -231,13 +231,13 @@ export function BarcodeLookupBar({
                     className="text-xs mt-0.5 tabular-nums"
                     style={{ color: "var(--farabi-text-muted)" }}
                   >
-                    Demirbaş: {result.copy.assetNumber} • Birim:{" "}
+                    Demirbaş: {result.copy.assetNumber} · Birim:{" "}
                     {result.copy.unitName}
                     {result.copy.shelfLocation
-                      ? ` • Raf: ${result.copy.shelfLocation.code}`
+                      ? ` · Raf: ${result.copy.shelfLocation.code}`
                       : ""}{" "}
-                    • Durum:{" "}
-                    {COPY_LOAN_STATUS_LABELS_TR[result.copy.loanStatus]} •
+                    · Durum:{" "}
+                    {COPY_LOAN_STATUS_LABELS_TR[result.copy.loanStatus]} ·
                     Kondisyon: {COPY_CONDITION_LABELS_TR[result.copy.condition]}
                   </p>
                 </div>
@@ -247,12 +247,7 @@ export function BarcodeLookupBar({
                     onClick={() =>
                       handleOpenAndDismiss(result.copy!.schoolMaterialId)
                     }
-                    className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--farabi-surface-subtle)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
                   >
                     Materyale Git
                   </button>
@@ -260,7 +255,7 @@ export function BarcodeLookupBar({
               </div>
             ) : (
               <p style={{ color: "var(--farabi-text-muted)" }}>
-                Bu demirbaş numarasına ait aktif nüsha okulunuzda bulunamadı.
+                Bu demirbaş numarasına ait aktif nüsha bulunamadı.
               </p>
             )}
           </div>
@@ -272,11 +267,11 @@ export function BarcodeLookupBar({
               className="text-xs font-bold uppercase mb-1 tabular-nums"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              ISBN-13 Eşleşmeleri ({result.normalizedCode})
+              ISBN Eşleşmeleri ({result.normalizedCode})
             </p>
             {result.materials.length === 0 ? (
               <p style={{ color: "var(--farabi-text-muted)" }}>
-                Bu ISBN ile kayıtlı aktif materyal bulunamadı.
+                Bu ISBN ile kayıtlı eser bulunamadı.
               </p>
             ) : (
               <ul className="space-y-2">
@@ -292,7 +287,7 @@ export function BarcodeLookupBar({
                         className="text-xs tabular-nums"
                         style={{ color: "var(--farabi-text-muted)" }}
                       >
-                        {mat.author ?? "Yazar belirtilmemiş"} • Müsait:{" "}
+                        {mat.author ?? "Yazar belirtilmemiş"} · Müsait:{" "}
                         {mat.availableCopies}/{mat.totalCopies}
                       </p>
                     </div>
@@ -300,12 +295,7 @@ export function BarcodeLookupBar({
                       <button
                         type="button"
                         onClick={() => handleOpenAndDismiss(mat.schoolMaterialId)}
-                        className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-                        style={{
-                          backgroundColor: "var(--farabi-surface-subtle)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
                       >
                         Detay
                       </button>
@@ -332,9 +322,9 @@ export function BarcodeLookupBar({
             >
               Okul No: {result.student.schoolNumber}
               {result.student.grade && result.student.section
-                ? ` • Sınıf: ${result.student.grade}/${result.student.section}`
+                ? ` · Sınıf: ${result.student.grade}/${result.student.section}`
                 : ""}{" "}
-              • Durum:{" "}
+              · Durum:{" "}
               {result.student.isActive ? "Aktif" : "Pasif"}
             </p>
           </div>
@@ -375,15 +365,10 @@ export function BarcodeLookupBar({
               type="text"
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value)}
-              placeholder="ISBN, demirbaş kodu (örn. FRB-000001) veya öğrenci kartı okutun..."
+              placeholder="Demirbaş, ISBN veya kart..."
               aria-label="Barkod veya demirbaş kodu"
               data-testid="barcode-input"
-              className="w-full min-w-0 rounded border pl-8 pr-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--farabi-bg)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-input w-full min-w-0 rounded pl-8 pr-3 py-1.5 text-sm tabular-nums"
             />
           </div>
           <button
@@ -391,12 +376,7 @@ export function BarcodeLookupBar({
             disabled={loading}
             onClick={() => setCameraOpen(true)}
             data-testid="barcode-camera-button"
-            className="inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
           >
             <CameraIcon width={15} height={15} />
             <span className="hidden sm:inline">Kamera</span>
@@ -405,11 +385,7 @@ export function BarcodeLookupBar({
             type="submit"
             disabled={loading || codeInput.trim().length === 0}
             data-testid="barcode-submit"
-            className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-            style={{
-              backgroundColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }}
+            className="farabi-btn-primary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
           >
             {loading ? "..." : "Sorgula"}
           </button>
@@ -418,10 +394,10 @@ export function BarcodeLookupBar({
         {hasFeedback && (
           <div
             data-testid="barcode-result-popover"
-            className="absolute left-0 right-0 top-full mt-2 z-40 rounded border p-3 shadow-md"
+            className="absolute left-0 right-0 top-full mt-2 z-40 rounded-md border p-3"
             style={{
               backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
+              borderColor: "var(--farabi-border-control)",
             }}
           >
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -429,19 +405,14 @@ export function BarcodeLookupBar({
                 className="text-xs font-bold uppercase tracking-wide"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Hızlı Barkod Sorgu Sonucu
+                Sorgu Sonucu
               </span>
               <button
                 type="button"
                 onClick={clearLookup}
                 aria-label="Barkod sonucunu kapat"
                 data-testid="barcode-result-close"
-                className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium cursor-pointer"
-                style={{
-                  backgroundColor: "var(--farabi-surface-subtle)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium cursor-pointer"
               >
                 <CloseIcon width={13} height={13} />
                 <span>Kapat</span>
@@ -469,19 +440,15 @@ export function BarcodeLookupBar({
   return (
     <section
       aria-label="Hızlı Barkod Sorgu"
-      className="rounded border p-4 mb-5"
-      style={{
-        backgroundColor: "var(--farabi-surface-subtle)",
-        borderColor: "var(--farabi-border)",
-      }}
+      className="farabi-sheet p-4 mb-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h2 className="text-sm font-bold">Hızlı Barkod Sorgu</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <h1 className="text-base font-bold font-editorial">Hızlı Barkod Sorgu</h1>
         <span
           className="text-xs"
           style={{ color: "var(--farabi-text-muted)" }}
         >
-          USB barkod okuyucu hazır (ISBN, Demirbaş veya Öğrenci Kartı)
+          USB okuyucu hazır · ISBN, demirbaş veya öğrenci kartı
         </span>
       </div>
 
@@ -490,27 +457,17 @@ export function BarcodeLookupBar({
           type="text"
           value={codeInput}
           onChange={(e) => setCodeInput(e.target.value)}
-          placeholder="ISBN, demirbaş kodu (örn. FRB-000001) veya öğrenci kartı okutun..."
+          placeholder="Demirbaş, ISBN veya öğrenci kartı okutun..."
           aria-label="Barkod veya demirbaş kodu"
           data-testid="barcode-input"
-          className="flex-1 min-w-56 rounded border px-3 py-1.5 text-sm"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-input flex-1 min-w-56 rounded px-3 py-1.5 text-sm tabular-nums"
         />
         <button
           type="button"
           disabled={loading}
           onClick={() => setCameraOpen(true)}
           data-testid="barcode-camera-button"
-          className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-btn-secondary inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
         >
           <CameraIcon width={16} height={16} />
           <span>Kamera</span>
@@ -519,11 +476,7 @@ export function BarcodeLookupBar({
           type="submit"
           disabled={loading || codeInput.trim().length === 0}
           data-testid="barcode-submit"
-          className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--farabi-primary)",
-            color: "var(--farabi-on-primary)",
-          }}
+          className="farabi-btn-primary rounded px-4 py-1.5 text-sm font-semibold cursor-pointer"
         >
           {loading ? "Sorgulanıyor..." : "Sorgula"}
         </button>
@@ -531,12 +484,7 @@ export function BarcodeLookupBar({
           <button
             type="button"
             onClick={clearLookup}
-            className="rounded border px-3 py-1.5 text-sm font-medium cursor-pointer"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1.5 text-sm font-medium cursor-pointer"
           >
             Temizle
           </button>

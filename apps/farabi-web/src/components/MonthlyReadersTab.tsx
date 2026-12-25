@@ -86,12 +86,7 @@ export default function MonthlyReadersTab() {
                 setMonth(e.target.value);
               }
             }}
-            className="rounded border px-3 py-1.5 text-sm font-medium"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-input rounded px-3 py-1.5 text-sm font-medium tabular-nums"
           />
         </div>
 
@@ -100,11 +95,7 @@ export default function MonthlyReadersTab() {
           onClick={handleDownloadPdf}
           disabled={downloading}
           data-testid="monthly-readers-pdf-btn"
-          className="rounded px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
-          style={{
-            backgroundColor: "var(--farabi-primary)",
-            color: "var(--farabi-on-primary)",
-          }}
+          className="farabi-btn-primary rounded px-4 py-2 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
         >
           {downloading
             ? "PDF Hazırlanıyor..."
@@ -131,9 +122,9 @@ export default function MonthlyReadersTab() {
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -148,15 +139,9 @@ export default function MonthlyReadersTab() {
         <>
           {/* Summary KPI strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div
-              className="rounded-lg border p-4"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-              }}
-            >
+            <div className="farabi-sheet p-4">
               <p
-                className="text-xs font-semibold"
+                className="text-xs font-bold uppercase tracking-wider"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
                 Ay İçinde İade Edilen Kitap
@@ -166,15 +151,9 @@ export default function MonthlyReadersTab() {
               </p>
             </div>
 
-            <div
-              className="rounded-lg border p-4"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-              }}
-            >
+            <div className="farabi-sheet p-4">
               <p
-                className="text-xs font-semibold"
+                className="text-xs font-bold uppercase tracking-wider"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
                 Aktif Okur Sayısı
@@ -184,15 +163,9 @@ export default function MonthlyReadersTab() {
               </p>
             </div>
 
-            <div
-              className="rounded-lg border p-4"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-              }}
-            >
+            <div className="farabi-sheet p-4">
               <p
-                className="text-xs font-semibold"
+                className="text-xs font-bold uppercase tracking-wider"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
                 Ayın En Aktif Sınıfı
@@ -207,27 +180,22 @@ export default function MonthlyReadersTab() {
 
           {/* Top 5 Classes */}
           <div className="space-y-2.5">
-            <h3 className="text-sm font-bold">En Aktif Sınıflar (İlk 5)</h3>
+            <h2 className="text-sm font-bold">En Aktif Sınıflar (İlk 5)</h2>
             {!report || report.topClasses.length === 0 ? (
               <div
-                className="rounded-lg border p-4 text-sm"
-                style={{
-                  backgroundColor: "var(--farabi-surface-subtle)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text-muted)",
-                }}
+                className="farabi-sheet p-4 text-sm"
+                style={{ color: "var(--farabi-text-muted)" }}
               >
-                {report?.monthLabelTr ?? month} ayı için henüz doğrulanmış kitap
-                iadesi bulunmamaktadır.
+                {report?.monthLabelTr ?? month} ayı için tamamlanmış kitap
+                iadesi yok.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                 {report.topClasses.map((cls) => (
                   <div
                     key={`${cls.grade}-${cls.section}`}
-                    className="rounded-lg border p-3.5 space-y-1"
+                    className="farabi-sheet p-3.5 space-y-1"
                     style={{
-                      backgroundColor: "var(--farabi-surface)",
                       borderColor:
                         cls.rank === 1
                           ? "var(--farabi-gold)"
@@ -251,7 +219,7 @@ export default function MonthlyReadersTab() {
                         {cls.returnedBooksCount} kitap
                       </span>
                     </div>
-                    <p className="font-editorial text-lg font-bold">
+                    <p className="font-editorial text-lg font-bold tabular-nums">
                       {formatGradeSection(cls.grade, cls.section)}
                     </p>
                     <p
@@ -268,17 +236,14 @@ export default function MonthlyReadersTab() {
 
           {/* Top 10 Students Table */}
           <div className="space-y-2.5">
-            <h3 className="text-sm font-bold">
+            <h2 className="text-sm font-bold">
               En Çok Okuyan Öğrenciler (İlk 10)
-            </h3>
-            <div
-              className="overflow-x-auto rounded-lg border"
-              style={{ borderColor: "var(--farabi-border)" }}
-            >
+            </h2>
+            <div className="farabi-sheet overflow-x-auto">
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
                   <tr
-                    className="border-b text-xs uppercase"
+                    className="border-b text-xs uppercase tracking-wide"
                     style={{
                       backgroundColor: "var(--farabi-surface-subtle)",
                       borderColor: "var(--farabi-border)",
@@ -302,7 +267,7 @@ export default function MonthlyReadersTab() {
                         className="px-3 py-6 text-center text-sm"
                         style={{ color: "var(--farabi-text-muted)" }}
                       >
-                        Bu ay için listelenecek öğrenci okuma kaydı bulunamadı.
+                        Bu ay için öğrenci okuma kaydı yok.
                       </td>
                     </tr>
                   ) : (
@@ -318,7 +283,7 @@ export default function MonthlyReadersTab() {
                         <td className="px-3 py-2 font-semibold">
                           {st.fullName}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-2 tabular-nums">
                           {formatGradeSection(st.grade, st.section)}
                         </td>
                         <td className="px-3 py-2 font-mono text-xs tabular-nums">

@@ -61,14 +61,13 @@ export function TemporaryPasswordPage({
         <section
           aria-labelledby="temporary-password-heading"
           data-testid="temporary-password-page"
-          className="w-full max-w-md rounded-lg border p-5 sm:p-6 space-y-4"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-          }}
+          className="farabi-sheet w-full max-w-md p-5 sm:p-6 space-y-4"
         >
           <div className="space-y-1">
-            <h1 id="temporary-password-heading" className="text-lg font-bold">
+            <h1
+              id="temporary-password-heading"
+              className="text-xl font-bold font-editorial tracking-tight"
+            >
               Yeni parolanızı belirleyin
             </h1>
             <p
@@ -91,8 +90,7 @@ export function TemporaryPasswordPage({
             onClick={() => void handleLogout()}
             disabled={busy || loggingOut}
             data-testid="logout-button"
-            className="text-sm font-medium underline cursor-pointer disabled:opacity-60"
-            style={{ color: "var(--farabi-text-muted)" }}
+            className="farabi-btn-secondary px-3 py-1.5 text-xs"
           >
             {loggingOut ? "Çıkış yapılıyor..." : "Çıkış Yap"}
           </button>

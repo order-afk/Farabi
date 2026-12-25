@@ -104,20 +104,7 @@ export function CoverBackfillPanel({ canControl }: { canControl: boolean }) {
       disabled={busy || options.disabled}
       onClick={() => void run(change)}
       data-testid={testId}
-      className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-      style={
-        options.primary
-          ? {
-              backgroundColor: "var(--farabi-primary)",
-              borderColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }
-          : {
-              backgroundColor: "var(--farabi-surface-subtle)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }
-      }
+      className={`${options.primary ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1.5 text-xs font-semibold cursor-pointer`}
     >
       {label}
     </button>
@@ -128,16 +115,12 @@ export function CoverBackfillPanel({ canControl }: { canControl: boolean }) {
       data-testid="cover-backfill-panel"
       data-status={job?.status ?? "none"}
       aria-labelledby="cover-backfill-heading"
-      className="rounded border p-4 space-y-3"
-      style={{
-        backgroundColor: "var(--farabi-surface)",
-        borderColor: "var(--farabi-border)",
-      }}
+      className="farabi-sheet p-4 space-y-3"
     >
       <div className="space-y-1">
-        <h3 id="cover-backfill-heading" className="text-sm font-bold">
+        <h2 id="cover-backfill-heading" className="text-sm font-bold">
           Eksik Kapakları İnternetten Tamamla
-        </h3>
+        </h2>
         <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
           Kapağı olmayan kitaplar Open Library ve Google Books&apos;ta ISBN ile, ISBN
           yoksa kitap ve yazar adıyla aranır. Yalnızca bu bilgiler gönderilir. Emin
@@ -151,9 +134,9 @@ export function CoverBackfillPanel({ canControl }: { canControl: boolean }) {
           role="alert"
           className="rounded border px-3 py-2 text-xs"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}

@@ -640,7 +640,7 @@ export function AppShell({
       {/* Desktop full-height left sidebar (240px) */}
       {isDesktop && (
         <aside
-          className="hidden lg:block w-60 shrink-0 border-r sticky top-0 h-screen"
+          className="no-print hidden lg:block w-60 shrink-0 border-r sticky top-0 h-screen"
           style={{
             backgroundColor: "var(--farabi-surface-subtle)",
             borderColor: "var(--farabi-border)",
@@ -657,7 +657,7 @@ export function AppShell({
           onClose={() => setMobileNavOpen(false)}
           closeOnBackdropClick
           testId="mobile-nav-drawer"
-          backdropClassName=""
+          backdropClassName="no-print"
           className="w-64 max-w-[85vw] h-full border-r flex flex-col"
           style={{ backgroundColor: "var(--farabi-surface-subtle)" }}
         >
@@ -666,12 +666,7 @@ export function AppShell({
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Menüyü kapat"
-              className="rounded border p-1.5 cursor-pointer"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary rounded p-1.5 cursor-pointer"
             >
               <CloseIcon width={16} height={16} />
             </button>
@@ -686,7 +681,7 @@ export function AppShell({
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar (56px, solid background, zero blur) */}
         <header
-          className="sticky top-0 z-30 h-14 border-b px-3 lg:px-6 flex items-center justify-between gap-2 lg:gap-4"
+          className="no-print sticky top-0 z-30 h-14 border-b px-3 lg:px-6 flex items-center justify-between gap-2 lg:gap-4"
           style={{
             backgroundColor: "var(--farabi-surface)",
             borderColor: "var(--farabi-border)",
@@ -715,7 +710,7 @@ export function AppShell({
                       className="text-xs truncate"
                       style={{ color: "var(--farabi-text-muted)" }}
                     >
-                      • {modeLabel}
+                      · {modeLabel}
                     </span>
                   </div>
                 )}
@@ -745,12 +740,7 @@ export function AppShell({
                   type="button"
                   onClick={handleOpenChangePassword}
                   data-testid="change-password-button"
-                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap"
                 >
                   <KeyIcon width={15} height={15} />
                   <span>Parola Değiştir</span>
@@ -760,12 +750,7 @@ export function AppShell({
                   onClick={handleLogoutClick}
                   disabled={loggingOut}
                   data-testid="logout-button"
-                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap"
                 >
                   <LogoutIcon width={15} height={15} />
                   <span>{loggingOut ? "Çıkış..." : "Çıkış Yap"}</span>
@@ -782,12 +767,7 @@ export function AppShell({
                     onClick={() => setMobileNavOpen(true)}
                     aria-label="Gezinme menüsünü aç"
                     data-testid="mobile-menu-button"
-                    className="inline-flex items-center justify-center rounded border p-1.5 cursor-pointer shrink-0"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary inline-flex items-center justify-center rounded p-1.5 cursor-pointer shrink-0"
                   >
                     <MenuIcon width={18} height={18} />
                   </button>
@@ -821,12 +801,7 @@ export function AppShell({
                   aria-expanded={accountMenuOpen}
                   aria-label="Hesap menüsü"
                   data-testid="account-menu-button"
-                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
                 >
                   <UserIcon width={15} height={15} />
                   <span>Hesap</span>
@@ -837,10 +812,10 @@ export function AppShell({
                     role="menu"
                     aria-label="Hesap ve Görünüm"
                     data-testid="account-menu-popover"
-                    className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] z-50 rounded border p-3 shadow-md space-y-2.5"
+                    className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] z-50 rounded-md border p-3 space-y-2.5"
                     style={{
                       backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border-strong)",
+                      borderColor: "var(--farabi-border-control)",
                     }}
                   >
                     <div
@@ -879,12 +854,7 @@ export function AppShell({
                         type="button"
                         onClick={handleOpenChangePassword}
                         data-testid="change-password-button"
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-sm font-medium cursor-pointer"
-                        style={{
-                          backgroundColor: "var(--farabi-surface)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary w-full inline-flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium cursor-pointer"
                       >
                         <KeyIcon width={16} height={16} />
                         <span>Parola Değiştir</span>
@@ -894,12 +864,7 @@ export function AppShell({
                         onClick={handleLogoutClick}
                         disabled={loggingOut}
                         data-testid="logout-button"
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-sm font-medium cursor-pointer disabled:opacity-60"
-                        style={{
-                          backgroundColor: "var(--farabi-surface-subtle)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary w-full inline-flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium cursor-pointer"
                       >
                         <LogoutIcon width={16} height={16} />
                         <span>
@@ -917,7 +882,7 @@ export function AppShell({
         {/* Compact mobile staff barcode bar (only for staff outside Circulation Desk) */}
         {!isDesktop && showTopbarLookup && (
           <div
-            className="border-b px-3 py-2"
+            className="no-print border-b px-3 py-2"
             style={{
               backgroundColor: "var(--farabi-surface-subtle)",
               borderColor: "var(--farabi-border)",
@@ -933,19 +898,13 @@ export function AppShell({
           </div>
         )}
 
-        {/* Fluid main content workspace */}
+        {/* Fluid main content workspace directly on warm canvas (no card-in-card wrapper) */}
         <div
-          className={`w-full max-w-7xl mx-auto flex-1 px-4 sm:px-6 lg:px-8 py-5 lg:py-8 min-w-0 ${
-            isStudent && !isDesktop ? "pb-28" : ""
+          className={`w-full max-w-7xl mx-auto flex-1 px-4 sm:px-5 lg:px-7 py-4 lg:py-5 min-w-0 ${
+            isStudent && !isDesktop ? "pb-24" : ""
           }`}
         >
-          <main
-            className="rounded-lg border p-5 sm:p-6 lg:p-7 min-w-0"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-            }}
-          >
+          <main className="min-w-0">
             <Suspense
               fallback={
                 <p
@@ -967,7 +926,7 @@ export function AppShell({
         <nav
           aria-label="Mobil Öğrenci Menüsü"
           data-testid="student-bottom-nav"
-          className="fixed bottom-0 left-0 right-0 z-40 border-t grid grid-cols-5"
+          className="no-print fixed bottom-0 left-0 right-0 z-40 border-t grid grid-cols-5"
           style={{
             backgroundColor: "var(--farabi-surface)",
             borderColor: "var(--farabi-border)",
@@ -1030,12 +989,7 @@ export function AppShell({
               onClick={closeChangePasswordModal}
               disabled={changingPassword}
               data-testid="change-password-modal-close"
-              className="rounded border px-2.5 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: "var(--farabi-surface-subtle)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary px-2.5 py-0.5 text-xs"
             >
               Kapat
             </button>

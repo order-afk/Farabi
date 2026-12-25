@@ -149,18 +149,17 @@ export default function StudentBulkImportPanel({
   return (
     <div
       data-testid="student-import-panel"
-      className="rounded border p-4 space-y-3"
-      style={{
-        backgroundColor: "var(--surface-subtle)",
-        borderColor: "var(--border-default)",
-      }}
+      className="farabi-sheet p-4 space-y-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold">Toplu Öğrenci Excel Aktarımı</h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-            Mevcut öğrenciler okul numarasına göre güvenle güncellenir (sınıf
-            atlama). Aktif ödünç kayıtları ve mevcut kart kodları korunur.
+          <p
+            className="text-xs mt-0.5"
+            style={{ color: "var(--farabi-text-muted)" }}
+          >
+            Mevcut öğrenciler okul numarasına göre güncellenir; aktif ödünçler
+            ve mevcut kart kodları korunur.
           </p>
         </div>
 
@@ -170,12 +169,7 @@ export default function StudentBulkImportPanel({
             disabled={downloadingTemplate}
             onClick={() => void handleDownloadTemplate()}
             data-testid="student-import-template-btn"
-            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary px-3 py-1.5 text-xs"
           >
             {downloadingTemplate
               ? "Şablon İndiriliyor..."
@@ -186,12 +180,7 @@ export default function StudentBulkImportPanel({
             <button
               type="button"
               onClick={onClose}
-              className="rounded border px-2.5 py-1.5 text-xs cursor-pointer"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary px-2.5 py-1.5 text-xs"
             >
               Kapat
             </button>
@@ -202,18 +191,17 @@ export default function StudentBulkImportPanel({
       <div
         className="rounded border px-3 py-2 text-xs"
         style={{
-          backgroundColor: "var(--surface-card)",
-          borderColor: "var(--border-default)",
-          color: "var(--text-secondary)",
+          backgroundColor: "var(--farabi-surface-subtle)",
+          borderColor: "var(--farabi-border)",
+          color: "var(--farabi-text-muted)",
         }}
       >
-        <strong style={{ color: "var(--text-primary)" }}>
+        <strong style={{ color: "var(--farabi-text)" }}>
           KVKK Veri Minimizasyonu:
         </strong>{" "}
         Yalnızca <strong>Okul No</strong>, <strong>Ad</strong>,{" "}
         <strong>Soyad</strong> ve <strong>Sınıf / Şube</strong> sütunları
-        kabul edilir. Fazladan sütun içeren dosyalar güvenlik gereği işlenmeden
-        otomatik olarak reddedilir.
+        kabul edilir. Fazladan sütun içeren dosyalar işlenmeden reddedilir.
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -228,12 +216,7 @@ export default function StudentBulkImportPanel({
             setPreview(null);
             setErrorMessage(null);
           }}
-          className="text-xs rounded border px-2 py-1.5 max-w-full"
-          style={{
-            backgroundColor: "var(--surface-card)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-input text-xs px-2 py-1.5 max-w-full"
         />
 
         <button
@@ -241,11 +224,7 @@ export default function StudentBulkImportPanel({
           disabled={!selectedFile || previewing}
           onClick={() => void handlePreview()}
           data-testid="student-import-preview-btn"
-          className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--brand-bg)",
-            color: "var(--brand-fg)",
-          }}
+          className="farabi-btn-primary px-3.5 py-1.5 text-xs"
         >
           {previewing ? "Önizleniyor..." : "Önizle"}
         </button>
@@ -257,9 +236,9 @@ export default function StudentBulkImportPanel({
           data-testid="student-import-error"
           className="rounded border p-2.5 text-xs"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
@@ -268,7 +247,7 @@ export default function StudentBulkImportPanel({
 
       {preview && (
         <div className="space-y-3 pt-1" data-testid="student-import-preview">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
             <span
               className="rounded border px-2.5 py-1 font-semibold"
               data-testid="student-import-count-create"
@@ -318,24 +297,26 @@ export default function StudentBulkImportPanel({
           <div
             className="overflow-x-auto rounded border max-h-72 overflow-y-auto"
             style={{
-              backgroundColor: "var(--surface-card)",
-              borderColor: "var(--border-default)",
+              backgroundColor: "var(--farabi-surface)",
+              borderColor: "var(--farabi-border)",
             }}
           >
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr
+                  className="uppercase tracking-wider"
                   style={{
-                    backgroundColor: "var(--surface-subtle)",
-                    borderBottom: "1px solid var(--border-default)",
+                    backgroundColor: "var(--farabi-surface-subtle)",
+                    borderBottom: "1px solid var(--farabi-border)",
+                    color: "var(--farabi-text-muted)",
                   }}
                 >
-                  <th className="px-2.5 py-2 font-semibold">Satır</th>
-                  <th className="px-2.5 py-2 font-semibold">Durum</th>
-                  <th className="px-2.5 py-2 font-semibold">Okul No</th>
-                  <th className="px-2.5 py-2 font-semibold">Ad Soyad</th>
-                  <th className="px-2.5 py-2 font-semibold">Sınıf / Şube</th>
-                  <th className="px-2.5 py-2 font-semibold">Açıklama</th>
+                  <th className="px-2.5 py-2 font-bold">Satır</th>
+                  <th className="px-2.5 py-2 font-bold">Durum</th>
+                  <th className="px-2.5 py-2 font-bold">Okul No</th>
+                  <th className="px-2.5 py-2 font-bold">Ad Soyad</th>
+                  <th className="px-2.5 py-2 font-bold">Sınıf / Şube</th>
+                  <th className="px-2.5 py-2 font-bold">Açıklama</th>
                 </tr>
               </thead>
               <tbody>
@@ -352,10 +333,10 @@ export default function StudentBulkImportPanel({
                     <tr
                       key={`${row.rowNumber}-${row.schoolNumber}`}
                       style={{
-                        borderBottom: "1px solid var(--border-default)",
+                        borderBottom: "1px solid var(--farabi-border)",
                       }}
                     >
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 whitespace-nowrap font-mono tabular-nums">
                         {row.rowNumber}
                       </td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap">
@@ -370,18 +351,18 @@ export default function StudentBulkImportPanel({
                           {meta.label}
                         </span>
                       </td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap font-mono">
+                      <td className="px-2.5 py-1.5 whitespace-nowrap font-mono tabular-nums">
                         {row.schoolNumber || "—"}
                       </td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap">
                         {`${row.firstName} ${row.lastName}`.trim() || "—"}
                       </td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 whitespace-nowrap tabular-nums">
                         {classDisplay || "—"}
                       </td>
                       <td
                         className="px-2.5 py-1.5"
-                        style={{ color: "var(--text-secondary)" }}
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         {row.messages.join(" ")}
                       </td>
@@ -408,11 +389,7 @@ export default function StudentBulkImportPanel({
               disabled={actionableCount === 0 || committing}
               onClick={() => void handleCommit()}
               data-testid="student-import-commit-btn"
-              className="rounded px-4 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
-              }}
+              className="farabi-btn-primary px-4 py-1.5 text-xs"
             >
               {committing ? "İçe Aktarılıyor..." : "Onayla ve İçe Aktar"}
             </button>

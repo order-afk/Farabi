@@ -650,22 +650,26 @@ export default function CirculationDeskPage({
     <section
       ref={sectionRef}
       aria-label="Dolaşım Masası"
-      className="space-y-5"
+      className="space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div>
-          <h1 className="text-lg font-bold">Dolaşım Masası</h1>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            USB HID barkod okuyucu aktif (2 okutma ile hızlı ödünç, 1 okutma ile
-            hızlı iade • Esc: sıfırla)
+          <h1 className="text-xl font-bold font-editorial tracking-tight">
+            Dolaşım Masası
+          </h1>
+          <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
+            USB barkod okuyucu hazır · 2 okutma ödünç, 1 okutma iade · Esc: sıfırla
           </p>
         </div>
 
         <div
-          className="inline-flex rounded border p-1 gap-1"
+          className="inline-flex rounded border p-0.5 gap-1"
           style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
+            backgroundColor: "var(--farabi-surface)",
+            borderColor: "var(--farabi-border-control)",
           }}
         >
           <button
@@ -677,16 +681,16 @@ export default function CirculationDeskPage({
               setFeedback(null);
               setPromotedReservation(null);
             }}
-            className="rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
+            className="rounded-sm px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
             style={
               mode === "checkout"
                 ? {
-                    backgroundColor: "var(--brand-bg)",
-                    color: "var(--brand-fg)",
+                    backgroundColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
                   }
                 : {
                     backgroundColor: "transparent",
-                    color: "var(--text-primary)",
+                    color: "var(--farabi-text)",
                   }
             }
           >
@@ -701,16 +705,16 @@ export default function CirculationDeskPage({
               setFeedback(null);
               setPromotedReservation(null);
             }}
-            className="rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
+            className="rounded-sm px-3.5 py-1.5 text-sm font-semibold cursor-pointer"
             style={
               mode === "return"
                 ? {
-                    backgroundColor: "var(--brand-bg)",
-                    color: "var(--brand-fg)",
+                    backgroundColor: "var(--farabi-primary)",
+                    color: "var(--farabi-on-primary)",
                   }
                 : {
                     backgroundColor: "transparent",
-                    color: "var(--text-primary)",
+                    color: "var(--farabi-text)",
                   }
             }
           >
@@ -723,11 +727,11 @@ export default function CirculationDeskPage({
         <div
           role="alert"
           data-testid="desk-missed-scans"
-          className="rounded border-2 p-4 flex flex-wrap items-center justify-between gap-3"
+          className="rounded border-2 p-3.5 flex flex-wrap items-center justify-between gap-3"
           style={getFeedbackStyle("error")}
         >
-          <div className="space-y-1 min-w-0">
-            <p className="text-sm font-bold">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-sm font-bold tabular-nums">
               Kaydedilmedi — yeniden okutun: {missedScans.join(", ")}
             </p>
             <p className="text-xs">
@@ -738,12 +742,7 @@ export default function CirculationDeskPage({
             type="button"
             onClick={() => setMissedScans([])}
             data-testid="desk-missed-dismiss"
-            className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
           >
             Uyarıyı Kapat
           </button>
@@ -754,7 +753,7 @@ export default function CirculationDeskPage({
         <div
           role={feedback.tone === "error" ? "alert" : "status"}
           data-testid="desk-feedback"
-          className="rounded border p-3.5 text-sm font-medium"
+          className="rounded border p-3 text-sm font-medium"
           style={getFeedbackStyle(feedback.tone)}
         >
           {feedback.message}
@@ -765,26 +764,29 @@ export default function CirculationDeskPage({
         <div
           role="alert"
           data-testid="desk-promoted-reservation"
-          className="rounded border-2 p-4 space-y-1"
+          className="rounded border-2 p-3.5 space-y-1"
           style={{
-            backgroundColor: "var(--warning-bg)",
-            borderColor: "var(--warning-border)",
-            color: "var(--warning-fg)",
+            backgroundColor: "var(--farabi-gold-soft)",
+            borderColor: "var(--farabi-gold)",
+            color: "var(--farabi-gold-text)",
           }}
         >
-          <p className="text-sm font-bold uppercase">
+          <p className="text-sm font-bold uppercase tracking-wide">
             Rezerve Edildi — Ayırma Rafına Koyun
           </p>
           <p className="text-sm">
             <strong>{promotedReservation.materialTitle}</strong> (
-            <span className="font-mono">
+            <span className="font-mono tabular-nums">
               {promotedReservation.assignedCopyAssetNumber ?? "—"}
             </span>
             ) nüshası sıradaki öğrenci{" "}
             <strong>{promotedReservation.studentFullName}</strong> (
-            {promotedReservation.studentSchoolNumber}) için ayrıldı.
+            <span className="tabular-nums">
+              {promotedReservation.studentSchoolNumber}
+            </span>
+            ) için ayrıldı.
           </p>
-          <p className="text-xs font-semibold">
+          <p className="text-xs font-semibold tabular-nums">
             Son Teslim Alma Tarihi:{" "}
             {formatDateTimeTr(promotedReservation.expiresAt)}
           </p>
@@ -792,11 +794,11 @@ export default function CirculationDeskPage({
       )}
 
       {mode === "checkout" ? (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {borrower && (
             <div
               data-testid="desk-selected-student"
-              className="rounded border-2 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+              className="rounded-md border-2 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
               style={{
                 backgroundColor: "var(--farabi-teal-soft)",
                 borderColor: "var(--farabi-teal)",
@@ -805,7 +807,7 @@ export default function CirculationDeskPage({
             >
               <div className="flex flex-wrap items-center gap-3 min-w-0">
                 <span
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full shrink-0"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded shrink-0"
                   style={{
                     backgroundColor: "var(--farabi-surface)",
                     color: "var(--farabi-teal-text)",
@@ -826,7 +828,7 @@ export default function CirculationDeskPage({
                     </span>
                     {selectedClass && (
                       <span
-                        className="rounded px-2 py-0.5 text-[11px] font-bold"
+                        className="rounded px-2 py-0.5 text-[11px] font-bold tabular-nums"
                         style={{
                           backgroundColor: "var(--farabi-surface)",
                           color: "var(--farabi-text)",
@@ -890,22 +892,17 @@ export default function CirculationDeskPage({
                 type="button"
                 onClick={clearBorrower}
                 data-testid="desk-clear-student"
-                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border-strong)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary rounded px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
               >
                 Değiştir / Temizle
               </button>
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
             {/* Step 1: Student Selection */}
             <div
-              className="rounded p-4 space-y-3"
+              className="rounded-md p-4 space-y-2.5"
               style={
                 !borrower
                   ? {
@@ -913,7 +910,7 @@ export default function CirculationDeskPage({
                       border: "2px solid var(--farabi-primary)",
                     }
                   : {
-                      backgroundColor: "var(--farabi-surface-subtle)",
+                      backgroundColor: "var(--farabi-surface)",
                       border: "1px solid var(--farabi-border)",
                     }
               }
@@ -921,7 +918,7 @@ export default function CirculationDeskPage({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold flex items-center gap-2">
                   <span
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-[11px] font-bold tabular-nums"
                     style={
                       !borrower
                         ? {
@@ -954,8 +951,7 @@ export default function CirculationDeskPage({
                 className="text-xs"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Öğrenci kütüphane kartını USB okuyucu ile okutun veya okul
-                numarası / kart kodu girin.
+                Öğrenci kartını okutun veya okul numarası girin.
               </p>
 
               <form
@@ -970,12 +966,7 @@ export default function CirculationDeskPage({
                   placeholder="Okul no veya kart kodu..."
                   aria-label="Öğrenci okul numarası veya kart kodu"
                   data-testid="desk-student-input"
-                  className="min-w-0 flex-1 w-full rounded border px-3 py-2 text-sm tabular-nums"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input min-w-0 flex-1 w-full rounded px-3 py-2 text-sm tabular-nums"
                 />
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                   <button
@@ -983,12 +974,7 @@ export default function CirculationDeskPage({
                     disabled={busy}
                     onClick={() => setCameraTarget("student")}
                     data-testid="desk-student-camera-button"
-                    className="inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary inline-flex items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <CameraIcon width={14} height={14} />
                     <span>Kamera</span>
@@ -997,19 +983,7 @@ export default function CirculationDeskPage({
                     type="submit"
                     disabled={studentInput.trim().length === 0}
                     data-testid="desk-select-student-submit"
-                    className="flex-1 sm:flex-none rounded px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
-                    style={
-                      !borrower
-                        ? {
-                            backgroundColor: "var(--farabi-primary)",
-                            color: "var(--farabi-on-primary)",
-                          }
-                        : {
-                            backgroundColor: "var(--farabi-surface)",
-                            border: "1px solid var(--farabi-border)",
-                            color: "var(--farabi-text)",
-                          }
-                    }
+                    className={`${!borrower ? "farabi-btn-primary" : "farabi-btn-secondary"} flex-1 sm:flex-none rounded px-3 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap`}
                   >
                     Öğrenciyi Seç
                   </button>
@@ -1022,12 +996,7 @@ export default function CirculationDeskPage({
                   disabled={busy}
                   onClick={() => setTeacherPickerOpen(true)}
                   data-testid="desk-pick-teacher"
-                  className="inline-flex items-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   <UserIcon width={14} height={14} />
                   <span>Öğretmene Ödünç Ver</span>
@@ -1038,7 +1007,7 @@ export default function CirculationDeskPage({
             {/* Step 2: Physical Copy Checkout */}
             <form
               onSubmit={handleCopySubmit}
-              className="rounded p-4 space-y-3"
+              className="rounded-md p-4 space-y-2.5"
               style={
                 borrower
                   ? {
@@ -1046,7 +1015,7 @@ export default function CirculationDeskPage({
                       border: "2px solid var(--farabi-primary)",
                     }
                   : {
-                      backgroundColor: "var(--farabi-surface-subtle)",
+                      backgroundColor: "var(--farabi-surface)",
                       border: "1px solid var(--farabi-border)",
                     }
               }
@@ -1054,7 +1023,7 @@ export default function CirculationDeskPage({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold flex items-center gap-2">
                   <span
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-[11px] font-bold tabular-nums"
                     style={
                       borrower
                         ? {
@@ -1062,8 +1031,9 @@ export default function CirculationDeskPage({
                             color: "var(--farabi-on-primary)",
                           }
                         : {
+                            backgroundColor: "var(--farabi-surface-subtle)",
                             border: "1px solid var(--farabi-border-strong)",
-                            color: "var(--farabi-text-muted)",
+                            color: "var(--farabi-text)",
                           }
                     }
                   >
@@ -1091,8 +1061,7 @@ export default function CirculationDeskPage({
                 className="text-xs"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Ödünç alan seçiliyken kitabın demirbaş barkodunu okuttuğunuzda
-                ödünç işlemi otomatik olarak tamamlanır.
+                Demirbaş barkodu okutulduğunda ödünç işlemi otomatik tamamlanır.
               </p>
 
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
@@ -1101,15 +1070,10 @@ export default function CirculationDeskPage({
                   type="text"
                   value={copyInput}
                   onChange={(e) => setCopyInput(e.target.value)}
-                  placeholder="Demirbaş barkodu (örn. FRB-000001)"
+                  placeholder="Demirbaş kodu (FRB-000001)"
                   aria-label="Demirbaş barkod kodu"
                   data-testid="desk-copy-input"
-                  className="min-w-0 flex-1 w-full rounded border px-3 py-2 text-sm font-mono tabular-nums"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input min-w-0 flex-1 w-full rounded px-3 py-2 text-sm font-mono tabular-nums"
                 />
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                   <button
@@ -1117,12 +1081,7 @@ export default function CirculationDeskPage({
                     disabled={busy}
                     onClick={() => setCameraTarget("checkout_copy")}
                     data-testid="desk-checkout-camera-button"
-                    className="inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-                    style={{
-                      backgroundColor: "var(--farabi-surface)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary inline-flex items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <CameraIcon width={14} height={14} />
                     <span>Kamera</span>
@@ -1131,11 +1090,7 @@ export default function CirculationDeskPage({
                     type="submit"
                     disabled={copyInput.trim().length === 0}
                     data-testid="desk-checkout-submit"
-                    className="flex-1 sm:flex-none rounded px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
-                    style={{
-                      backgroundColor: "var(--farabi-primary)",
-                      color: "var(--farabi-on-primary)",
-                    }}
+                    className="farabi-btn-primary flex-1 sm:flex-none rounded px-3.5 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     {busy ? "İşleniyor..." : "Ödünç Ver"}
                   </button>
@@ -1147,7 +1102,7 @@ export default function CirculationDeskPage({
       ) : (
         <form
           onSubmit={handleCopySubmit}
-          className="rounded p-4 space-y-3"
+          className="rounded-md p-4 space-y-3"
           style={{
             backgroundColor: "var(--farabi-surface)",
             border: "2px solid var(--farabi-primary)",
@@ -1156,7 +1111,6 @@ export default function CirculationDeskPage({
           <h2 className="text-sm font-bold">Hızlı İade Alma (1 Okutma)</h2>
           <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
             Fiziksel kondisyonu seçip kitabın demirbaş barkodunu okutun.
-            Rezervasyon sırası varsa sistem otomatik olarak uyarı gösterir.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
             <div>
@@ -1183,12 +1137,7 @@ export default function CirculationDeskPage({
                     copyInputRef.current?.focus();
                   }
                 }}
-                className="w-full rounded border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border-strong)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input w-full rounded px-3 py-2 text-sm"
               >
                 {COPY_CONDITIONS.map((cond) => (
                   <option key={cond} value={cond}>
@@ -1207,12 +1156,7 @@ export default function CirculationDeskPage({
                 placeholder="Demirbaş barkodu (örn. FRB-000001)"
                 aria-label="İade alınacak demirbaş kodu"
                 data-testid="desk-copy-input"
-                className="min-w-0 flex-1 w-full rounded border px-3 py-2 text-sm font-mono tabular-nums"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border-strong)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input min-w-0 flex-1 w-full rounded px-3 py-2 text-sm font-mono tabular-nums"
               />
               <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                 <button
@@ -1220,12 +1164,7 @@ export default function CirculationDeskPage({
                   disabled={busy}
                   onClick={() => setCameraTarget("return_copy")}
                   data-testid="desk-return-camera-button"
-                  className="inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary inline-flex items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <CameraIcon width={14} height={14} />
                   <span>Kamera</span>
@@ -1234,11 +1173,7 @@ export default function CirculationDeskPage({
                   type="submit"
                   disabled={copyInput.trim().length === 0}
                   data-testid="desk-return-submit"
-                  className="flex-1 sm:flex-none rounded px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
+                  className="farabi-btn-primary flex-1 sm:flex-none rounded px-4 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   {busy ? "İşleniyor..." : "İade Al"}
                 </button>
@@ -1263,23 +1198,13 @@ export default function CirculationDeskPage({
         </div>
         {sessionLog.length === 0 ? (
           <div
-            className="rounded border px-4 py-6 text-center text-xs"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text-muted)",
-            }}
+            className="farabi-sheet px-4 py-5 text-center text-xs"
+            style={{ color: "var(--farabi-text-muted)" }}
           >
             Bu oturumda henüz ödünç veya iade işlemi yapılmadı.
           </div>
         ) : (
-          <div
-            className="overflow-x-auto rounded border"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-            }}
-          >
+          <div className="farabi-sheet overflow-x-auto">
             <table
               data-testid="desk-session-log"
               className="w-full text-left text-sm border-collapse"

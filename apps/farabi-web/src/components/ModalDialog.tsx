@@ -66,7 +66,7 @@ export function ModalDialog({
   returnFocusRef,
   testId,
   backdropClassName = "items-center justify-center p-4",
-  className = "w-full max-w-md max-h-[90vh] overflow-y-auto rounded-lg border p-5 space-y-4",
+  className = "w-full max-w-md max-h-[90vh] overflow-y-auto rounded-md border p-5 space-y-4",
   style,
   children,
 }: ModalDialogProps) {
@@ -139,7 +139,7 @@ export function ModalDialog({
   return (
     <div
       className={`fixed inset-0 z-50 flex ${backdropClassName}`}
-      style={{ backgroundColor: "rgba(19, 21, 26, 0.6)" }}
+      style={{ backgroundColor: "rgba(19, 21, 26, 0.62)" }}
       onClick={
         closeOnBackdropClick
           ? (event) => {
@@ -161,7 +161,7 @@ export function ModalDialog({
         className={`outline-none ${className}`}
         style={{
           backgroundColor: "var(--farabi-surface)",
-          borderColor: "var(--farabi-border-strong)",
+          borderColor: "var(--farabi-border-control)",
           color: "var(--farabi-text)",
           ...style,
         }}

@@ -393,12 +393,7 @@ export default function MaterialDetailPage({
           type="button"
           onClick={onBack}
           data-testid="back-to-catalog"
-          className="rounded border px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-          style={{
-            backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-btn-secondary rounded px-3 py-2 sm:py-1 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
         >
           ← Kataloğa Dön
         </button>
@@ -409,12 +404,7 @@ export default function MaterialDetailPage({
               onClick={handleDownloadMaterialLabels}
               disabled={downloadingLabels || material.totalCopies === 0}
               data-testid="material-labels-pdf-button"
-              className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--surface-page)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
             >
               {downloadingLabels ? "PDF Hazırlanıyor..." : "Etiket PDF İndir"}
             </button>
@@ -422,12 +412,7 @@ export default function MaterialDetailPage({
               type="button"
               onClick={handleDeleteMaterial}
               data-testid="delete-material-button"
-              className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-              style={{
-                backgroundColor: "var(--alert-bg)",
-                borderColor: "var(--alert-border)",
-                color: "var(--alert-fg)",
-              }}
+              className="farabi-btn-danger rounded px-3 py-1 text-xs font-semibold cursor-pointer"
             >
               Materyali Pasife Al
             </button>
@@ -443,9 +428,9 @@ export default function MaterialDetailPage({
           data-testid="material-action-success"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {actionSuccess}
@@ -459,9 +444,9 @@ export default function MaterialDetailPage({
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {actionError}
@@ -474,14 +459,9 @@ export default function MaterialDetailPage({
         const donatedCopyCount = (material.copies ?? []).filter(
           (c) => Boolean(c.donorNote && c.donorNote.trim().length > 0),
         ).length;
+        const canFetchIsbnCover = !savingCover && Boolean(material.isbn);
         return (
-          <div
-            className="rounded-lg border p-4 sm:p-5"
-            style={{
-              backgroundColor: "var(--farabi-surface-subtle)",
-              borderColor: "var(--farabi-border)",
-            }}
-          >
+          <div className="farabi-sheet p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-start gap-4 min-w-0">
                 <div className="flex flex-col items-center gap-2 shrink-0">
@@ -511,31 +491,34 @@ export default function MaterialDetailPage({
                         disabled={savingCover}
                         onClick={() => coverFileInputRef.current?.click()}
                         data-testid="material-cover-upload-button"
-                        className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
-                        style={{
-                          backgroundColor: "var(--farabi-surface)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary w-full rounded px-2 py-1 text-[11px] font-semibold cursor-pointer"
                       >
                         {savingCover ? "Kaydediliyor..." : "Kapak Yükle"}
                       </button>
                       <button
                         type="button"
-                        disabled={savingCover || !material.isbn}
+                        disabled={!canFetchIsbnCover}
                         title={
                           material.isbn
-                            ? "ISBN ile internette bulunan kapağı indirip yerel olarak kaydeder."
-                            : "Bu materyalde kayıtlı ISBN kodu yok."
+                            ? "ISBN ile kapağı indirip yerel olarak kaydeder."
+                            : "Bu eserde kayıtlı ISBN yok."
                         }
                         onClick={() => void handleFetchCoverByIsbn()}
                         data-testid="material-cover-fetch-isbn-btn"
-                        className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        style={{
-                          backgroundColor: "var(--farabi-primary-soft)",
-                          borderColor: "var(--farabi-primary)",
-                          color: "var(--farabi-primary-text)",
-                        }}
+                        className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                        style={
+                          canFetchIsbnCover
+                            ? {
+                                backgroundColor: "var(--farabi-primary-soft)",
+                                borderColor: "var(--farabi-primary)",
+                                color: "var(--farabi-primary-text)",
+                              }
+                            : {
+                                backgroundColor: "var(--farabi-disabled-bg)",
+                                borderColor: "var(--farabi-disabled-border)",
+                                color: "var(--farabi-disabled-fg)",
+                              }
+                        }
                       >
                         ISBN'den Kapak Getir
                       </button>
@@ -545,12 +528,7 @@ export default function MaterialDetailPage({
                           disabled={savingCover}
                           onClick={handleRemoveCover}
                           data-testid="material-cover-remove-button"
-                          className="w-full rounded border px-2 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
-                          style={{
-                            backgroundColor: "var(--alert-bg)",
-                            borderColor: "var(--alert-border)",
-                            color: "var(--alert-fg)",
-                          }}
+                          className="farabi-btn-danger w-full rounded px-2 py-1 text-[11px] font-semibold cursor-pointer"
                         >
                           Kapağı Kaldır
                         </button>
@@ -563,7 +541,7 @@ export default function MaterialDetailPage({
                           style={{ color: "var(--farabi-text-muted)" }}
                         >
                           {material.hasCover
-                            ? "Kapak internetten eklendi. Yanlışsa kaldırın veya yenisini yükleyin."
+                            ? "Kapak internetten eklendi. Yanlışsa kaldırıp yenisini yükleyebilirsiniz."
                             : "Kapak internette aranacak."}
                         </p>
                       )}
@@ -571,12 +549,14 @@ export default function MaterialDetailPage({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p
-                    className="text-[11px] font-bold uppercase tracking-wider mb-1"
-                    style={{ color: "var(--farabi-text-muted)" }}
-                  >
-                    Bibliyografik Kayıt
-                  </p>
+                  {!isStudent && (
+                    <p
+                      className="text-[11px] font-bold uppercase tracking-wider mb-1"
+                      style={{ color: "var(--farabi-text-muted)" }}
+                    >
+                      Bibliyografik Kayıt
+                    </p>
+                  )}
                   <h1
                     className="font-editorial text-xl sm:text-2xl font-bold leading-snug break-words"
                     data-testid="material-detail-title"
@@ -592,7 +572,7 @@ export default function MaterialDetailPage({
                   {donatedCopyCount > 0 && (
                     <span
                       data-testid="material-donor-badge"
-                      className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold mt-2"
+                      className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold mt-2 tabular-nums"
                       style={{
                         backgroundColor: "var(--farabi-gold-soft)",
                         color: "var(--farabi-gold-text)",
@@ -633,9 +613,12 @@ export default function MaterialDetailPage({
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-xs">
+            <dl
+              className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-3.5 border-t text-xs"
+              style={{ borderColor: "var(--farabi-border)" }}
+            >
               <div>
-                <dt style={{ color: "var(--farabi-text-muted)" }}>ISBN-13</dt>
+                <dt style={{ color: "var(--farabi-text-muted)" }}>ISBN</dt>
                 <dd className="font-semibold font-mono tabular-nums mt-0.5">
                   {material.isbn ?? "—"}
                 </dd>
@@ -700,12 +683,7 @@ export default function MaterialDetailPage({
                     const next = e.target.value as ReadingShelf | "";
                     if (next) void handleShelfChange(next);
                   }}
-                  className="rounded border px-3 py-2 sm:py-1.5 text-sm font-semibold min-h-[44px] sm:min-h-0"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input rounded px-3 py-2 sm:py-1.5 text-sm font-semibold min-h-[44px] sm:min-h-0"
                 >
                   <option value="">Raf seçin...</option>
                   {READING_SHELVES.map((shelf) => (
@@ -726,19 +704,15 @@ export default function MaterialDetailPage({
                   className="text-xs"
                   style={{ color: "var(--farabi-text-muted)" }}
                 >
-                  Şu anda tüm nüshalar ödünçtedir. Sıraya girerek kitap iade
-                  edildiğinde öncelikli olarak teslim alabilirsiniz.
+                  Tüm nüshalar ödünçte. Sıraya girerseniz iade edildiğinde
+                  sizin için ayrılır.
                 </p>
                 <button
                   type="button"
                   disabled={reserving}
                   onClick={handleReserve}
                   data-testid="student-reserve-button"
-                  className="rounded px-4 py-2.5 sm:py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] sm:min-h-0"
-                  style={{
-                    backgroundColor: "var(--farabi-primary)",
-                    color: "var(--farabi-on-primary)",
-                  }}
+                  className="farabi-btn-primary rounded px-4 py-2.5 sm:py-1.5 text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
                 >
                   {reserving ? "İşleniyor..." : "Sıraya Gir (Rezerve Et)"}
                 </button>
@@ -750,26 +724,26 @@ export default function MaterialDetailPage({
 
       {/* Physical Copies Section (Desk roles only) */}
       {isDeskRole && (
-        <div className="space-y-4">
-          <h2 className="text-base font-bold">Fiziksel Nüshalar</h2>
+        <div className="space-y-3.5">
+          <h2 className="text-base font-bold font-editorial">Fiziksel Nüshalar</h2>
 
           {canMutate && (
             <form
               onSubmit={handleAddCopy}
               data-testid="add-copy-form"
-              className="rounded border p-4 space-y-3"
-              style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-              }}
+              className="farabi-sheet p-4 space-y-3"
             >
-              <h3 className="text-sm font-bold">+ Yeni Nüsha Ekle</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <h3 className="text-sm font-bold">Yeni Nüsha Ekle</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
+                  <label
+                    htmlFor="copy-unit-select"
+                    className="block text-xs font-semibold mb-1"
+                  >
                     Kütüphane Birimi *
                   </label>
                   <select
+                    id="copy-unit-select"
                     required
                     value={selectedUnitId}
                     onChange={(e) => {
@@ -777,12 +751,7 @@ export default function MaterialDetailPage({
                       setSelectedShelfId("");
                     }}
                     data-testid="copy-unit-select"
-                    className="w-full rounded border px-3 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
+                    className="farabi-input w-full rounded px-3 py-1.5 text-sm"
                   >
                     {units.map((u) => (
                       <option key={u.id} value={u.id}>
@@ -793,19 +762,18 @@ export default function MaterialDetailPage({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Raf Konumu (Opsiyonel)
+                  <label
+                    htmlFor="copy-shelf-select"
+                    className="block text-xs font-semibold mb-1"
+                  >
+                    Raf Konumu (İsteğe bağlı)
                   </label>
                   <select
+                    id="copy-shelf-select"
                     value={selectedShelfId}
                     onChange={(e) => setSelectedShelfId(e.target.value)}
                     data-testid="copy-shelf-select"
-                    className="w-full rounded border px-3 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
+                    className="farabi-input w-full rounded px-3 py-1.5 text-sm"
                   >
                     <option value="">Raf atanmadı</option>
                     {shelves
@@ -820,60 +788,57 @@ export default function MaterialDetailPage({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Demirbaş Numarası (Opsiyonel)
+                  <label
+                    htmlFor="copy-asset-input"
+                    className="block text-xs font-semibold mb-1"
+                  >
+                    Demirbaş No (İsteğe bağlı)
                   </label>
                   <input
+                    id="copy-asset-input"
                     type="text"
                     value={assetNumberInput}
                     onChange={(e) => setAssetNumberInput(e.target.value)}
                     placeholder="Boş bırakılırsa otomatik üretilir"
                     data-testid="copy-asset-input"
-                    className="w-full rounded border px-3 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
+                    className="farabi-input w-full rounded px-3 py-1.5 text-sm font-mono tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
+                  <label
+                    htmlFor="copy-notes-input"
+                    className="block text-xs font-semibold mb-1"
+                  >
                     Notlar
                   </label>
                   <input
+                    id="copy-notes-input"
                     type="text"
                     value={notesInput}
                     onChange={(e) => setNotesInput(e.target.value)}
                     data-testid="copy-notes-input"
-                    className="w-full rounded border px-3 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }}
+                    className="farabi-input w-full rounded px-3 py-1.5 text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label
+                  htmlFor="copy-donor-note-input"
+                  className="block text-xs font-semibold mb-1"
+                >
                   Bağışlayan Notu (İsteğe bağlı)
                 </label>
                 <input
+                  id="copy-donor-note-input"
                   type="text"
                   maxLength={120}
                   value={donorNoteInput}
                   onChange={(e) => setDonorNoteInput(e.target.value)}
                   placeholder="Örn. 10-B'den Ayşe K. bağışı veya Anonim — telefon/T.C. yazmayınız"
                   data-testid="copy-donor-note-input"
-                  className="w-full rounded border px-3 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--surface-card)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-primary)",
-                  }}
+                  className="farabi-input w-full rounded px-3 py-1.5 text-sm"
                 />
               </div>
 
@@ -881,36 +846,29 @@ export default function MaterialDetailPage({
                 type="submit"
                 disabled={submittingCopy || units.length === 0}
                 data-testid="add-copy-submit"
-                className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
-                }}
+                className="farabi-btn-primary rounded px-4 py-1.5 text-sm font-semibold cursor-pointer"
               >
                 {submittingCopy ? "Ekleniyor..." : "Nüsha Ekle"}
               </button>
             </form>
           )}
 
-          <div
-            className="overflow-x-auto rounded border"
-            style={{ borderColor: "var(--border-default)" }}
-          >
+          <div className="farabi-sheet overflow-x-auto">
             <table
               data-testid="copies-table"
               className="w-full text-left text-sm border-collapse"
             >
               <thead>
                 <tr
-                  className="border-b text-xs uppercase"
+                  className="border-b text-xs uppercase tracking-wide"
                   style={{
-                    backgroundColor: "var(--surface-subtle)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--text-secondary)",
+                    backgroundColor: "var(--farabi-surface-subtle)",
+                    borderColor: "var(--farabi-border)",
+                    color: "var(--farabi-text-muted)",
                   }}
                 >
                   <th className="px-3 py-2 font-bold">Demirbaş</th>
-                  <th className="px-3 py-2 font-bold">Birim</th>
+                  <th className="px-3 py-2 font-bold">Birim / Raf</th>
                   <th className="px-3 py-2 font-bold">Ödünç Durumu</th>
                   <th className="px-3 py-2 font-bold">Kondisyon</th>
                   {canMutate && (
@@ -924,9 +882,9 @@ export default function MaterialDetailPage({
                     <td
                       colSpan={canMutate ? 5 : 4}
                       className="px-3 py-5 text-center text-sm"
-                      style={{ color: "var(--text-secondary)" }}
+                      style={{ color: "var(--farabi-text-muted)" }}
                     >
-                      Bu materyale ait henüz fiziksel nüsha eklenmemiş.
+                      Bu esere ait fiziksel nüsha henüz eklenmemiş.
                     </td>
                   </tr>
                 ) : (
@@ -934,10 +892,10 @@ export default function MaterialDetailPage({
                     <tr
                       key={copy.id}
                       className="border-t"
-                      style={{ borderColor: "var(--border-default)" }}
+                      style={{ borderColor: "var(--farabi-border)" }}
                     >
                       <td className="px-3 py-2">
-                        <div className="font-mono font-semibold">
+                        <div className="font-mono font-semibold tabular-nums">
                           {copy.assetNumber}
                         </div>
                         {copy.donorNote && (
@@ -957,7 +915,7 @@ export default function MaterialDetailPage({
                         {copy.shelfLocation && (
                           <span
                             data-testid="copy-shelf-badge"
-                            className="inline-block mt-0.5 rounded px-1.5 py-0.5 text-[11px] font-bold font-mono"
+                            className="inline-block mt-0.5 rounded px-1.5 py-0.5 text-[11px] font-bold font-mono tabular-nums"
                             style={{
                               backgroundColor: "var(--farabi-teal-soft)",
                               color: "var(--farabi-teal-text)",
@@ -977,12 +935,7 @@ export default function MaterialDetailPage({
                                   e.target.value,
                                 )
                               }
-                              className="rounded border px-1.5 py-0.5 text-[11px]"
-                              style={{
-                                backgroundColor: "var(--surface-card)",
-                                borderColor: "var(--border-default)",
-                                color: "var(--text-primary)",
-                              }}
+                              className="farabi-input rounded px-1.5 py-0.5 text-[11px]"
                             >
                               <option value="">Rafsız</option>
                               {/* `shelves` has active ones only; the copy may be on another. */}
@@ -1028,12 +981,7 @@ export default function MaterialDetailPage({
                               disabled={restoringCopyId !== null}
                               aria-label={`${copy.assetNumber} bulundu`}
                               data-testid="copy-found-button"
-                              className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                              style={{
-                                backgroundColor: "var(--success-bg)",
-                                borderColor: "var(--success-border)",
-                                color: "var(--success-fg)",
-                              }}
+                              className="farabi-btn-teal rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                             >
                               Bulundu
                             </button>
@@ -1041,12 +989,7 @@ export default function MaterialDetailPage({
                           <button
                             type="button"
                             onClick={() => handleSoftDeleteCopy(copy.id)}
-                            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                            style={{
-                              backgroundColor: "var(--surface-page)",
-                              borderColor: "var(--border-default)",
-                              color: "var(--text-primary)",
-                            }}
+                            className="farabi-btn-secondary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                           >
                             Pasife Al
                           </button>

@@ -124,11 +124,7 @@ export function LoginPage({
 
           <section
             aria-labelledby="login-heading"
-            className="order-1 lg:order-2 lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none rounded-lg border p-6 sm:p-8 lg:p-9 min-w-0"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-            }}
+            className="farabi-sheet order-1 lg:order-2 lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none p-6 sm:p-8 lg:p-9 min-w-0"
           >
             <div
               className="mb-6 pb-5 border-b"
@@ -176,9 +172,9 @@ export function LoginPage({
                 data-testid="user-changed-notice"
                 className="mb-4 rounded border px-3 py-2.5 text-sm space-y-1"
                 style={{
-                  backgroundColor: "var(--warning-bg)",
-                  borderColor: "var(--warning-border)",
-                  color: "var(--warning-fg)",
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  borderColor: "var(--farabi-gold)",
+                  color: "var(--farabi-gold-text)",
                 }}
               >
                 <p className="font-bold">
@@ -198,9 +194,9 @@ export function LoginPage({
                 data-testid="session-expired-notice"
                 className="mb-4 rounded border px-3 py-2.5 text-sm space-y-1"
                 style={{
-                  backgroundColor: "var(--warning-bg)",
-                  borderColor: "var(--warning-border)",
-                  color: "var(--warning-fg)",
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  borderColor: "var(--farabi-gold)",
+                  color: "var(--farabi-gold-text)",
                 }}
               >
                 <p className="font-bold">Oturumunuzun süresi doldu.</p>
@@ -217,9 +213,9 @@ export function LoginPage({
                 data-testid="logout-warning"
                 className="mb-4 rounded border px-3 py-2.5 text-sm space-y-2"
                 style={{
-                  backgroundColor: "var(--warning-bg)",
-                  borderColor: "var(--warning-border)",
-                  color: "var(--warning-fg)",
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  borderColor: "var(--farabi-gold)",
+                  color: "var(--farabi-gold-text)",
                 }}
               >
                 <p className="font-bold">
@@ -237,12 +233,7 @@ export function LoginPage({
                   onClick={() => void handleRetryLogout()}
                   disabled={retryingLogout}
                   data-testid="logout-retry"
-                  className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                  style={{
-                    backgroundColor: "var(--farabi-surface)",
-                    borderColor: "var(--farabi-border-strong)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-btn-secondary px-3 py-1.5 text-xs"
                 >
                   {retryingLogout ? "Deneniyor..." : "Çıkışı Tekrar Dene"}
                 </button>
@@ -287,12 +278,7 @@ export function LoginPage({
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={submitting}
                   data-testid="login-username"
-                  className="w-full rounded border px-3 py-2 text-base"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full px-3 py-2 text-base"
                 />
               </div>
 
@@ -327,12 +313,7 @@ export function LoginPage({
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={submitting}
                   data-testid="login-password"
-                  className="w-full rounded border px-3 py-2 text-base"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full px-3 py-2 text-base"
                 />
               </div>
 
@@ -340,11 +321,7 @@ export function LoginPage({
                 type="submit"
                 disabled={submitting}
                 data-testid="login-submit"
-                className="w-full rounded px-4 py-2.5 text-base font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
+                className="farabi-btn-primary w-full px-4 py-2.5 text-base"
               >
                 {submitting ? "Giriş Yapılıyor..." : "Giriş Yap"}
               </button>
@@ -365,12 +342,7 @@ export function LoginPage({
                     aria-label="Kiosk okul kodu"
                     placeholder="DZC-FARABI-AL"
                     data-testid="kiosk-school-code-input"
-                    className="w-36 rounded border px-2.5 py-2 text-xs font-mono uppercase shrink-0"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-input w-36 px-2.5 py-2 text-xs font-mono tabular-nums uppercase shrink-0"
                   />
                   <button
                     type="button"
@@ -379,12 +351,7 @@ export function LoginPage({
                       const code = kioskSchoolCode.trim() || "DZC-FARABI-AL";
                       void onOpenKiosk(code);
                     }}
-                    className="flex-1 rounded border px-3 py-2 text-xs font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--farabi-bg)",
-                      borderColor: "var(--farabi-border)",
-                      color: "var(--farabi-text)",
-                    }}
+                    className="farabi-btn-secondary flex-1 px-3 py-2 text-xs"
                   >
                     Teneffüs Raf Bulucu (Kiosk)
                   </button>
@@ -393,7 +360,7 @@ export function LoginPage({
                   className="text-[11px]"
                   style={{ color: "var(--farabi-text-muted)" }}
                 >
-                  Giriş yapmadan kitap ve raf konumu arayın (KVKK güvenli).
+                  Giriş yapmadan kitap ve raf konumu arayın.
                 </p>
               </div>
             )}

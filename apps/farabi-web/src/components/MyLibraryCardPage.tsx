@@ -78,7 +78,9 @@ export default function MyLibraryCardPage({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-bold leading-tight">Dijital Kartım</h1>
+          <h1 className="text-xl font-bold font-editorial tracking-tight leading-tight">
+            Dijital Kartım
+          </h1>
           <p
             className="text-xs mt-0.5"
             style={{ color: "var(--farabi-text-muted)" }}
@@ -92,12 +94,7 @@ export default function MyLibraryCardPage({
           onClick={() => void loadCard(true)}
           disabled={loading || refreshing}
           data-testid="card-refresh-button"
-          className="rounded border px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 min-h-[44px] shrink-0"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border-strong)",
-            color: "var(--farabi-text)",
-          }}
+          className="farabi-btn-secondary px-3 py-2 text-xs min-h-[44px] shrink-0 no-print"
         >
           {refreshing ? "Yenileniyor..." : "Kartı Yenile"}
         </button>
@@ -119,7 +116,10 @@ export default function MyLibraryCardPage({
       )}
 
       {loading && !cardState && (
-        <p className="text-sm py-6 text-center" style={{ color: "var(--farabi-text-muted)" }}>
+        <p
+          className="text-sm py-6 text-center"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
           Dijital kartınız yükleniyor...
         </p>
       )}
@@ -129,19 +129,18 @@ export default function MyLibraryCardPage({
           {/* Physical-Ratio Digital Library Card */}
           <article
             data-testid="digital-card-active"
-            className="rounded-xl border overflow-hidden w-full"
+            className="farabi-sheet overflow-hidden w-full"
             style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border-strong)",
+              borderColor: "var(--farabi-border-control)",
             }}
           >
-            {/* Academic Navy Editorial Header Band (fixed dark navy in both themes) */}
+            {/* Theme-Aligned Editorial Header Band (Q2: A) */}
             <header
               className="px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3"
               style={{
-                backgroundColor: "#172b3a",
-                color: "#ffffff",
-                borderBottom: "2px solid #c18b4c",
+                backgroundColor: "var(--farabi-primary)",
+                color: "var(--farabi-on-primary)",
+                borderBottom: "2px solid var(--farabi-gold)",
               }}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -155,21 +154,24 @@ export default function MyLibraryCardPage({
                   <span
                     className="inline-flex h-9 w-9 items-center justify-center rounded-md shrink-0"
                     style={{
-                      backgroundColor: "rgba(255, 255, 255, 0.1)",
-                      border: "1px solid rgba(255, 255, 255, 0.2)",
-                      color: "#ffffff",
+                      backgroundColor: "rgba(255, 255, 255, 0.14)",
+                      border: "1px solid rgba(255, 255, 255, 0.28)",
+                      color: "var(--farabi-on-primary)",
                     }}
                   >
                     <FarabiMarkIcon width={20} height={20} />
                   </span>
                 )}
                 <div className="min-w-0 leading-tight">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-white">
+                  <p
+                    className="text-[11px] font-bold uppercase tracking-wider"
+                    style={{ color: "var(--farabi-on-primary)" }}
+                  >
                     FARABİ KÜTÜPHANE KARTI
                   </p>
                   <p
                     className="text-xs truncate mt-0.5"
-                    style={{ color: "#d6dde4" }}
+                    style={{ color: "var(--farabi-on-primary)" }}
                     title={cardState.student.schoolName}
                   >
                     {cardState.student.schoolName}
@@ -178,10 +180,11 @@ export default function MyLibraryCardPage({
               </div>
               <span
                 data-testid="digital-card-status-badge"
-                className="shrink-0 rounded px-2 py-0.5 text-[11px] font-bold"
+                className="shrink-0 rounded border px-2 py-0.5 text-[11px] font-bold"
                 style={{
-                  backgroundColor: "#e6f2f0",
-                  color: "#23524c",
+                  backgroundColor: "var(--farabi-teal-soft)",
+                  borderColor: "var(--farabi-teal)",
+                  color: "var(--farabi-teal-text)",
                 }}
               >
                 {CARD_STATUS_LABELS_TR.active}
@@ -203,7 +206,7 @@ export default function MyLibraryCardPage({
                   </p>
                   <h2
                     data-testid="digital-card-student-name"
-                    className="text-lg font-bold mt-0.5 leading-snug break-words"
+                    className="font-editorial text-lg font-bold mt-0.5 leading-snug break-words"
                     style={{ color: "var(--farabi-text)" }}
                   >
                     {cardState.student.fullName}
@@ -262,7 +265,7 @@ export default function MyLibraryCardPage({
                   minHeightPx={68}
                   testId="digital-card-barcode-svg"
                   quietZoneTestId="digital-card-quiet-zone"
-                  className="px-4 py-4 rounded-lg"
+                  className="px-4 py-4 rounded"
                 />
 
                 <div
@@ -291,11 +294,7 @@ export default function MyLibraryCardPage({
             onClick={() => setScanFocusOpen(true)}
             data-testid="card-scan-focus-toggle"
             aria-expanded={scanFocusOpen}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-bold cursor-pointer min-h-[48px]"
-            style={{
-              backgroundColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }}
+            className="farabi-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold min-h-[48px] no-print"
           >
             <CardIcon width={18} height={18} />
             <span>Okutma Modu (Büyüt)</span>
@@ -317,14 +316,14 @@ export default function MyLibraryCardPage({
             >
               <div className="w-full max-w-2xl flex flex-col items-center gap-5">
                 <div className="text-center">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
                     {cardState.student.schoolName}
                   </p>
                   <p className="text-xl font-bold text-black mt-1">
                     {cardState.student.fullName}
                   </p>
                   <p className="text-sm font-mono tabular-nums text-slate-700 mt-0.5">
-                    Okul No: {cardState.student.schoolNumber} •{" "}
+                    Okul No: {cardState.student.schoolNumber} ·{" "}
                     {cardState.student.grade}/{cardState.student.section}
                   </p>
                 </div>
@@ -347,7 +346,7 @@ export default function MyLibraryCardPage({
                   type="button"
                   onClick={() => setScanFocusOpen(false)}
                   data-testid="card-scan-focus-close"
-                  className="rounded-lg border-2 border-black bg-black text-white px-8 py-3 text-sm font-bold cursor-pointer min-h-[48px]"
+                  className="rounded border-2 border-black bg-black text-white px-8 py-3 text-sm font-bold cursor-pointer min-h-[48px]"
                 >
                   Kapat
                 </button>
@@ -363,7 +362,7 @@ export default function MyLibraryCardPage({
           <div
             role="alert"
             data-testid="digital-card-inactive-alert"
-            className="rounded-xl border p-5 space-y-2 w-full"
+            className="rounded border p-5 space-y-2 w-full"
             style={{
               backgroundColor:
                 cardState.status === "revoked"
@@ -391,8 +390,8 @@ export default function MyLibraryCardPage({
               </p>
             )}
             {cardState.student && (
-              <p className="text-xs pt-2 opacity-90 tabular-nums">
-                {cardState.student.fullName} • Okul No:{" "}
+              <p className="text-xs pt-2 font-medium tabular-nums">
+                {cardState.student.fullName} · Okul No:{" "}
                 {cardState.student.schoolNumber}
               </p>
             )}

@@ -12,12 +12,6 @@ interface CreateTeacherDialogProps {
   onClose: () => void;
 }
 
-const inputStyle = {
-  backgroundColor: "var(--surface-page)",
-  borderColor: "var(--border-default)",
-  color: "var(--text-primary)",
-};
-
 export function CreateTeacherDialog({
   onCancel,
   onCreated,
@@ -67,7 +61,10 @@ export function CreateTeacherDialog({
       {created ? (
         <TeacherCredentials issued={created} onClose={onClose} />
       ) : (
-        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
+        <form
+          onSubmit={(event) => void handleSubmit(event)}
+          className="space-y-3"
+        >
           <div className="space-y-1">
             <label
               htmlFor="new-teacher-name"
@@ -86,8 +83,7 @@ export function CreateTeacherDialog({
               value={fullName}
               readOnly={saving}
               onChange={(event) => setFullName(event.target.value)}
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={inputStyle}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             />
           </div>
           <div className="space-y-1">
@@ -110,8 +106,7 @@ export function CreateTeacherDialog({
               value={username}
               readOnly={saving}
               onChange={(event) => setUsername(event.target.value)}
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={inputStyle}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             />
             <p
               id="new-teacher-username-hint"
@@ -128,9 +123,9 @@ export function CreateTeacherDialog({
               role="alert"
               className="rounded border p-2.5 text-sm"
               style={{
-                backgroundColor: "var(--alert-bg)",
-                borderColor: "var(--alert-border)",
-                color: "var(--alert-fg)",
+                backgroundColor: "var(--farabi-danger-soft)",
+                borderColor: "var(--farabi-danger)",
+                color: "var(--farabi-danger-text)",
               }}
             >
               {error}
@@ -142,19 +137,14 @@ export function CreateTeacherDialog({
               type="button"
               onClick={onCancel}
               disabled={saving}
-              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
-              style={inputStyle}
+              className="farabi-btn-secondary px-3 py-1.5 text-sm"
             >
               Vazgeç
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--brand-bg)",
-                color: "var(--brand-fg)",
-              }}
+              className="farabi-btn-primary px-3.5 py-1.5 text-sm font-bold"
             >
               {saving ? "Oluşturuluyor..." : "Hesap Oluştur"}
             </button>

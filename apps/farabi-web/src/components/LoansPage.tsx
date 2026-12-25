@@ -8,7 +8,7 @@ import { formatApiError } from "../lib/api-client";
 import { listLoans, renewLoan, returnCopy } from "../lib/circulation-client";
 import { describeBorrower } from "../lib/loan-borrower";
 import { formatDateTr } from "../lib/date-format";
-import { DeskIcon, LoansIcon } from "./Icons";
+import { DeskIcon } from "./Icons";
 import { LostLoanDialog } from "./LostLoanDialog";
 
 const DEFAULT_LIMIT = 25;
@@ -108,7 +108,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
         condition: "good",
       });
       const holdNote = result.promotedReservation
-        ? ` Sıradaki öğrenci (${result.promotedReservation.studentFullName}) için rezerve edildi!`
+        ? ` Sıradaki öğrenci (${result.promotedReservation.studentFullName}) için rezerve edildi.`
         : "";
       setFeedbackMessage(
         `${result.loan.materialTitle} (${result.copy.assetNumber}) iade alındı.${holdNote}`,
@@ -138,8 +138,8 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
         <span
           className="inline-block rounded px-2 py-0.5 text-xs font-bold"
           style={{
-            backgroundColor: "var(--success-bg)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           İade Edildi
@@ -151,9 +151,9 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
         <span
           className="inline-block rounded border px-2 py-0.5 text-xs font-bold"
           style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
+            backgroundColor: "var(--farabi-surface-subtle)",
+            borderColor: "var(--farabi-border-strong)",
+            color: "var(--farabi-text)",
           }}
         >
           Kayıp
@@ -163,10 +163,10 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
     if (loan.isOverdue || loan.status === "overdue") {
       return (
         <span
-          className="inline-block rounded px-2 py-0.5 text-xs font-bold"
+          className="inline-block rounded px-2 py-0.5 text-xs font-bold tabular-nums"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           Gecikmiş ({loan.overdueDays} gün)
@@ -177,8 +177,8 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
       <span
         className="inline-block rounded px-2 py-0.5 text-xs font-bold"
         style={{
-          backgroundColor: "var(--badge-bg)",
-          color: "var(--badge-fg)",
+          backgroundColor: "var(--farabi-primary-soft)",
+          color: "var(--farabi-primary-text)",
         }}
       >
         Aktif
@@ -188,83 +188,61 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
 
   return (
     <section aria-label="Ödünçler" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold">Ödünçler</h1>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Toplam {meta.total} kayıt
-          </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b" style={{ borderColor: "var(--farabi-border)" }}>
+        <h1 className="text-xl font-bold font-editorial tracking-tight">
+          Ödünçler
+        </h1>
+        <p className="text-xs tabular-nums" style={{ color: "var(--farabi-text-muted)" }}>
+          Toplam {meta.total} kayıt
+        </p>
+      </div>
+
+      {/* Filter & search toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Durum filtresi">
+          {STATUS_FILTERS.map((filter) => {
+            const active = statusFilter === filter.id;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                data-testid={`loans-filter-${filter.id}`}
+                aria-pressed={active}
+                onClick={() => {
+                  setStatusFilter(filter.id);
+                  setPage(1);
+                }}
+                className={`${active ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-semibold cursor-pointer`}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
         </div>
-      </div>
 
-      {/* Status filter pills */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Durum filtresi">
-        {STATUS_FILTERS.map((filter) => {
-          const active = statusFilter === filter.id;
-          return (
-            <button
-              key={filter.id}
-              type="button"
-              data-testid={`loans-filter-${filter.id}`}
-              aria-pressed={active}
-              onClick={() => {
-                setStatusFilter(filter.id);
-                setPage(1);
-              }}
-              className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-              style={
-                active
-                  ? {
-                      backgroundColor: "var(--brand-bg)",
-                      borderColor: "var(--brand-bg)",
-                      color: "var(--brand-fg)",
-                    }
-                  : {
-                      backgroundColor: "var(--surface-page)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }
-              }
-            >
-              {filter.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search bar */}
-      <form
-        onSubmit={handleSearchSubmit}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <input
-          ref={searchRef}
-          type="search"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Öğrenci veya öğretmen adı, okul no, kitap başlığı veya demirbaş ara..."
-          aria-label="Ödünç kayıtlarında ara"
-          data-testid="loans-search"
-          className="flex-1 min-w-52 rounded border px-3 py-1.5 text-sm"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
-        />
-        <button
-          type="submit"
-          data-testid="loans-search-submit"
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--surface-subtle)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex flex-wrap items-center gap-2 flex-1 min-w-56 max-w-md"
         >
-          Ara
-        </button>
-      </form>
+          <input
+            ref={searchRef}
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Ad, okul no, eser veya demirbaş ara..."
+            aria-label="Ödünç kayıtlarında ara"
+            data-testid="loans-search"
+            className="farabi-input flex-1 min-w-44 rounded px-3 py-1.5 text-sm"
+          />
+          <button
+            type="submit"
+            data-testid="loans-search-submit"
+            className="farabi-btn-secondary rounded px-3 py-1.5 text-sm font-semibold cursor-pointer"
+          >
+            Ara
+          </button>
+        </form>
+      </div>
 
       {feedbackMessage && (
         <div
@@ -272,9 +250,9 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
           data-testid="loans-feedback"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {feedbackMessage}
@@ -286,34 +264,31 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
         </div>
       )}
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
+      <div className="farabi-sheet overflow-x-auto">
         <table
           data-testid="loans-table"
           className="w-full text-left text-sm border-collapse"
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wide"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
               <th className="px-3 py-2 font-bold">Ödünç Alan</th>
-              <th className="px-3 py-2 font-bold">Materyal & Demirbaş</th>
+              <th className="px-3 py-2 font-bold">Eser ve Demirbaş</th>
               <th className="px-3 py-2 font-bold">Veriliş / Son Teslim</th>
               <th className="px-3 py-2 font-bold">Durum</th>
               <th className="px-3 py-2 font-bold text-right">İşlemler</th>
@@ -325,47 +300,27 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                 <td
                   colSpan={5}
                   className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Ödünç kayıtları yükleniyor...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
-                    <span
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full"
-                      style={{
-                        backgroundColor: "var(--farabi-surface-subtle)",
-                        color: "var(--farabi-text-muted)",
-                      }}
-                    >
-                      <LoansIcon width={20} height={20} />
-                    </span>
+                <td colSpan={5} className="px-4 py-8 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2.5 max-w-sm mx-auto">
                     <p
                       className="text-sm font-semibold"
                       style={{ color: "var(--farabi-text)" }}
                     >
                       Seçili filtreye uygun ödünç kaydı bulunamadı.
                     </p>
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--farabi-text-muted)" }}
-                    >
-                      Yeni ödünç veya iade işlemi başlatmak için dolaşım masasına
-                      geçebilirsiniz.
-                    </p>
                     {onNavigateToCirculation && (
                       <button
                         type="button"
                         onClick={onNavigateToCirculation}
                         data-testid="loans-goto-circulation-btn"
-                        className="mt-2 inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                        style={{
-                          backgroundColor: "var(--farabi-primary)",
-                          color: "var(--farabi-on-primary)",
-                        }}
+                        className="farabi-btn-primary inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         <DeskIcon width={14} height={14} />
                         <span>Dolaşım Masasına Git</span>
@@ -386,9 +341,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                     style={{ borderColor: "var(--farabi-border)" }}
                   >
                     <td className="px-3 py-2.5">
-                      <p className="font-semibold">
-                        {borrower.name}
-                      </p>
+                      <p className="font-semibold">{borrower.name}</p>
                       <p
                         className="text-xs tabular-nums"
                         style={{ color: "var(--farabi-text-muted)" }}
@@ -404,7 +357,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                       >
                         {loan.assetNumber}
                         {loan.renewalCount > 0
-                          ? ` • Uzatma: ${loan.renewalCount}`
+                          ? ` · Uzatma: ${loan.renewalCount}`
                           : ""}
                       </p>
                     </td>
@@ -429,12 +382,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                             disabled={isBusy}
                             onClick={() => handleRenew(loan)}
                             data-testid="loan-renew-button"
-                            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                            style={{
-                              backgroundColor: "var(--surface-page)",
-                              borderColor: "var(--border-default)",
-                              color: "var(--text-primary)",
-                            }}
+                            className="farabi-btn-secondary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                           >
                             Süre Uzat
                           </button>
@@ -443,11 +391,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                             disabled={isBusy}
                             onClick={() => handleReturn(loan)}
                             data-testid="loan-return-button"
-                            className="rounded px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                            style={{
-                              backgroundColor: "var(--brand-bg)",
-                              color: "var(--brand-fg)",
-                            }}
+                            className="farabi-btn-primary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                           >
                             İade Al
                           </button>
@@ -459,12 +403,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                               setLostLoan(loan);
                             }}
                             data-testid="loan-lost-button"
-                            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                            style={{
-                              backgroundColor: "var(--surface-page)",
-                              borderColor: "var(--border-default)",
-                              color: "var(--text-primary)",
-                            }}
+                            className="farabi-btn-secondary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                           >
                             Kayıp
                           </button>
@@ -472,7 +411,7 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
                       ) : (
                         <span
                           className="text-xs"
-                          style={{ color: "var(--text-secondary)" }}
+                          style={{ color: "var(--farabi-text-muted)" }}
                         >
                           —
                         </span>
@@ -487,33 +426,23 @@ export default function LoansPage({ onNavigateToCirculation }: LoansPageProps) {
       </div>
 
       {meta.totalPages > 1 && (
-        <div className="flex items-center justify-between gap-2 text-sm">
+        <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
           >
             Önceki
           </button>
-          <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <span className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
             Sayfa {meta.page} / {meta.totalPages}
           </span>
           <button
             type="button"
             disabled={page >= meta.totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
           >
             Sonraki
           </button>

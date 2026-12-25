@@ -143,8 +143,8 @@ export default function StudentReadingHomePage({
       setProgressEntry(null);
       setSuccessMessage(
         markAsRead
-          ? "Tebrikler! Kitap bitirdiklerim rafına taşındı."
-          : "Okuma ilerlemen güncellendi.",
+          ? "Kitap bitirdiklerim rafına taşındı."
+          : "Okuma ilerlemeniz güncellendi.",
       );
       if (finishedPersonalBook) {
         setShowDonationHint(true);
@@ -174,7 +174,7 @@ export default function StudentReadingHomePage({
       });
       setJournalEntry(null);
       setJournalContent("");
-      setSuccessMessage("Özel günlük notun kaydedildi.");
+      setSuccessMessage("Günlük notunuz kaydedildi.");
       await loadDashboard();
     } catch (err) {
       setErrorMessage(formatApiError(err, "Günlük notu kaydedilemedi."));
@@ -195,7 +195,7 @@ export default function StudentReadingHomePage({
     try {
       await upsertReadingGoal(CURRENT_YEAR, target);
       setEditingGoal(false);
-      setSuccessMessage(`${CURRENT_YEAR} okuma hedefin güncellendi.`);
+      setSuccessMessage(`${CURRENT_YEAR} okuma hedefiniz güncellendi.`);
       await loadDashboard();
     } catch (err) {
       setErrorMessage(formatApiError(err, "Okuma hedefi kaydedilemedi."));
@@ -227,7 +227,7 @@ export default function StudentReadingHomePage({
   if (loading && !dashboard) {
     return (
       <p className="text-sm" style={{ color: "var(--farabi-text-muted)" }}>
-        Okuma alanın yükleniyor...
+        Okuma alanı yükleniyor...
       </p>
     );
   }
@@ -239,21 +239,25 @@ export default function StudentReadingHomePage({
     <section
       aria-label="Okuma Alanım"
       data-testid="student-reading-home"
-      className="space-y-5 min-w-0"
+      className="space-y-4 min-w-0"
     >
       {/* Greeting Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-editorial text-xl sm:text-2xl font-bold leading-snug">
+            <h1 className="font-editorial text-xl sm:text-2xl font-bold tracking-tight leading-snug">
               Hoş geldin, {firstName}
             </h1>
             {dashboard?.topActiveClassThisMonth && (
               <span
                 data-testid="top-active-class-badge"
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
+                className="inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-bold tabular-nums"
                 style={{
                   backgroundColor: "var(--farabi-gold-soft)",
+                  borderColor: "var(--farabi-gold)",
                   color: "var(--farabi-gold-text)",
                 }}
               >
@@ -270,7 +274,7 @@ export default function StudentReadingHomePage({
             className="text-xs sm:text-sm mt-0.5"
             style={{ color: "var(--farabi-text-muted)" }}
           >
-            Kişisel okuma alanın, sayfa ilerlemen ve yalnızca sana özel notların.
+            Okuma ilerlemeniz, yıllık hedefiniz ve kişisel notlarınız.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -278,11 +282,7 @@ export default function StudentReadingHomePage({
             type="button"
             onClick={() => setShowAddBookModal(true)}
             data-testid="reading-add-custom-book-btn"
-            className="inline-flex items-center gap-1.5 rounded px-3 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-            style={{
-              backgroundColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }}
+            className="farabi-btn-primary inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm min-h-[44px] sm:min-h-0"
           >
             <PlusIcon width={16} height={16} />
             <span>Evden Kitap Ekle</span>
@@ -290,12 +290,7 @@ export default function StudentReadingHomePage({
           <button
             type="button"
             onClick={() => onNavigate("my-card")}
-            className="inline-flex items-center gap-1.5 rounded border px-3 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm min-h-[44px] sm:min-h-0"
           >
             <CardIcon width={16} height={16} />
             <span>Dijital Kartım</span>
@@ -307,7 +302,7 @@ export default function StudentReadingHomePage({
         <div
           role="status"
           data-testid="donation-encouragement-banner"
-          className="rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="rounded border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
           style={{
             backgroundColor: "var(--farabi-gold-soft)",
             borderColor: "var(--farabi-gold)",
@@ -315,18 +310,13 @@ export default function StudentReadingHomePage({
           }}
         >
           <p className="text-xs sm:text-sm font-medium">
-            Bu kitabı bitirdin! Okul kütüphanesine bağışlayarak başka
-            arkadaşlarının da okumasını ister misin?
+            Bu kitabı tamamladınız. İsterseniz okul kütüphanesine
+            bağışlayabilirsiniz.
           </p>
           <button
             type="button"
             onClick={() => setShowDonationHint(false)}
-            className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--farabi-surface)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-btn-secondary px-2.5 py-1 text-xs"
           >
             Kapat
           </button>
@@ -336,9 +326,10 @@ export default function StudentReadingHomePage({
       {/* Offline Daily Literary Quote */}
       <blockquote
         data-testid="daily-literary-quote"
-        className="rounded-r border-l-2 px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4"
+        className="rounded-r border border-l-2 px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4"
         style={{
-          backgroundColor: "var(--farabi-surface-subtle)",
+          backgroundColor: "var(--farabi-surface)",
+          borderColor: "var(--farabi-border)",
           borderLeftColor: "var(--farabi-primary)",
           color: "var(--farabi-text)",
         }}
@@ -388,11 +379,7 @@ export default function StudentReadingHomePage({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         <div
           data-testid="reading-monthly-stats"
-          className="rounded-lg border p-4 space-y-1.5"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-          }}
+          className="farabi-sheet p-4 space-y-1.5"
         >
           <p
             className="text-[11px] font-bold uppercase tracking-wider"
@@ -408,18 +395,15 @@ export default function StudentReadingHomePage({
             className="text-xs tabular-nums"
             style={{ color: "var(--farabi-text-muted)" }}
           >
-            Toplamda {dashboard?.statsAllTime.totalBooksRead ?? 0} kitap bitirdin,{" "}
-            {dashboard?.statsAllTime.totalJournalEntries ?? 0} günlük notun var.
+            Toplam {dashboard?.statsAllTime.totalBooksRead ?? 0} kitap
+            tamamlandı, {dashboard?.statsAllTime.totalJournalEntries ?? 0}{" "}
+            günlük notu kayıtlı.
           </p>
         </div>
 
         <div
           data-testid="reading-annual-goal-card"
-          className="rounded-lg border p-4 space-y-2.5"
-          style={{
-            backgroundColor: "var(--farabi-surface-subtle)",
-            borderColor: "var(--farabi-border)",
-          }}
+          className="farabi-sheet p-4 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -440,12 +424,7 @@ export default function StudentReadingHomePage({
                 type="button"
                 onClick={() => setEditingGoal(true)}
                 data-testid="edit-reading-goal-btn"
-                className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary px-2.5 py-1 text-xs"
               >
                 {goal ? "Düzenle" : "Hedef Belirle"}
               </button>
@@ -466,35 +445,21 @@ export default function StudentReadingHomePage({
                 onChange={(e) => setGoalTargetInput(e.target.value)}
                 aria-label="Yıllık kitap hedefi"
                 data-testid="reading-goal-input"
-                className="w-24 rounded border px-2.5 py-1.5 text-sm tabular-nums"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input w-24 px-2.5 py-1.5 text-sm tabular-nums"
               />
               <span className="text-xs">kitap</span>
               <button
                 type="submit"
                 disabled={savingGoal}
                 data-testid="reading-goal-save-btn"
-                className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
+                className="farabi-btn-primary px-3 py-1.5 text-xs"
               >
                 {savingGoal ? "Kaydediliyor..." : "Kaydet"}
               </button>
               <button
                 type="button"
                 onClick={() => setEditingGoal(false)}
-                className="rounded border px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary px-2.5 py-1.5 text-xs"
               >
                 İptal
               </button>
@@ -513,7 +478,7 @@ export default function StudentReadingHomePage({
                 </span>
               </div>
               <div
-                className="h-2.5 w-full rounded-full overflow-hidden"
+                className="h-2 w-full rounded-sm overflow-hidden"
                 style={{ backgroundColor: "var(--farabi-border)" }}
                 role="progressbar"
                 aria-valuenow={goal.progressPercent}
@@ -521,18 +486,21 @@ export default function StudentReadingHomePage({
                 aria-valuemax={100}
               >
                 <div
-                  className="h-full rounded-full"
+                  className="h-full"
                   style={{
                     width: `${goal.progressPercent}%`,
-                    backgroundColor: "var(--farabi-teal)",
+                    backgroundColor: "var(--farabi-teal-solid)",
                   }}
                 />
               </div>
             </div>
           ) : (
-            <p className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
-              Bu yıl {completedThisYear} kitap bitirdin. Kendine yıllık bir
-              okuma hedefi belirle!
+            <p
+              className="text-xs tabular-nums"
+              style={{ color: "var(--farabi-text-muted)" }}
+            >
+              Bu yıl {completedThisYear} kitap tamamlandı. Yıllık okuma
+              hedefinizi belirleyin.
             </p>
           )}
         </div>
@@ -558,44 +526,31 @@ export default function StudentReadingHomePage({
         {!dashboard || dashboard.currentlyReading.length === 0 ? (
           <div
             data-testid="currently-reading-empty"
-            className="rounded-lg border p-6 text-center space-y-3"
-            style={{
-              backgroundColor: "var(--farabi-surface-subtle)",
-              borderColor: "var(--farabi-border)",
-            }}
+            className="farabi-sheet p-5 text-center space-y-2.5"
           >
             <p className="text-sm font-semibold">
-              Şu an okuduğun bir kitap ekli değil.
+              Şu an okunan kayıtlı bir kitap yok.
             </p>
             <p
               className="text-xs max-w-md mx-auto"
               style={{ color: "var(--farabi-text-muted)" }}
             >
-              Okul kütüphanesinden ödünç aldığın kitaplar otomatik olarak burada
-              görünür. İstersen kataloğu keşfedebilir veya evden okuduğun bir
-              kitabı ekleyebilirsin.
+              Okul kütüphanesinden ödünç aldığınız kitaplar otomatik olarak
+              burada listelenir. Katalogdan kitap seçebilir veya evden
+              okuduğunuz bir kitabı ekleyebilirsiniz.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigate("browse")}
-                className="rounded border px-3.5 py-2 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary px-3.5 py-2 text-xs min-h-[44px] sm:min-h-0"
               >
                 Kataloğu Keşfet
               </button>
               <button
                 type="button"
                 onClick={() => setShowAddBookModal(true)}
-                className="rounded px-3.5 py-2 text-xs font-semibold cursor-pointer min-h-[44px] sm:min-h-0"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
+                className="farabi-btn-primary px-3.5 py-2 text-xs min-h-[44px] sm:min-h-0"
               >
                 + Evden Kitap Ekle
               </button>
@@ -607,11 +562,7 @@ export default function StudentReadingHomePage({
               <article
                 key={entry.id}
                 data-testid={`currently-reading-card-${entry.id}`}
-                className="rounded-lg border p-4 flex gap-3.5 min-w-0"
-                style={{
-                  backgroundColor: "var(--farabi-surface)",
-                  borderColor: "var(--farabi-border)",
-                }}
+                className="farabi-sheet p-4 flex gap-3.5 min-w-0"
               >
                 <BookCover
                   title={entry.title}
@@ -657,14 +608,14 @@ export default function StudentReadingHomePage({
                     </div>
                     {entry.effectiveTotalPages !== null && (
                       <div
-                        className="h-2 w-full rounded-full overflow-hidden"
+                        className="h-1.5 w-full rounded-sm overflow-hidden"
                         style={{ backgroundColor: "var(--farabi-border)" }}
                       >
                         <div
-                          className="h-full rounded-full"
+                          className="h-full"
                           style={{
                             width: `${entry.progressPercent ?? 0}%`,
-                            backgroundColor: "var(--farabi-teal)",
+                            backgroundColor: "var(--farabi-teal-solid)",
                           }}
                         />
                       </div>
@@ -677,11 +628,7 @@ export default function StudentReadingHomePage({
                       type="button"
                       onClick={() => openProgressModal(entry)}
                       data-testid="update-progress-btn"
-                      className="rounded px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[40px] sm:min-h-0"
-                      style={{
-                        backgroundColor: "var(--farabi-primary)",
-                        color: "var(--farabi-on-primary)",
-                      }}
+                      className="farabi-btn-primary px-3 py-1.5 text-xs min-h-[40px] sm:min-h-0"
                     >
                       İlerleme Güncelle
                     </button>
@@ -689,12 +636,7 @@ export default function StudentReadingHomePage({
                       type="button"
                       onClick={() => openJournalModal(entry)}
                       data-testid="add-journal-note-btn"
-                      className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[40px] sm:min-h-0"
-                      style={{
-                        backgroundColor: "var(--farabi-surface-subtle)",
-                        borderColor: "var(--farabi-border)",
-                        color: "var(--farabi-text)",
-                      }}
+                      className="farabi-btn-secondary px-3 py-1.5 text-xs min-h-[40px] sm:min-h-0"
                     >
                       Günlük Notu Ekle
                     </button>
@@ -703,12 +645,7 @@ export default function StudentReadingHomePage({
                         type="button"
                         onClick={() => setEditTarget(entry)}
                         data-testid="edit-reading-entry-btn"
-                        className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer min-h-[40px] sm:min-h-0"
-                        style={{
-                          backgroundColor: "var(--farabi-surface)",
-                          borderColor: "var(--farabi-border)",
-                          color: "var(--farabi-text)",
-                        }}
+                        className="farabi-btn-secondary px-3 py-1.5 text-xs min-h-[40px] sm:min-h-0"
                       >
                         Düzenle
                       </button>
@@ -729,11 +666,7 @@ export default function StudentReadingHomePage({
             {dashboard.recentlyReturnedPrompts.map((prompt) => (
               <div
                 key={prompt.schoolMaterialId}
-                className="rounded-lg border p-3.5 flex gap-3 min-w-0"
-                style={{
-                  backgroundColor: "var(--farabi-surface-subtle)",
-                  borderColor: "var(--farabi-border)",
-                }}
+                className="farabi-sheet p-3.5 flex gap-3 min-w-0"
               >
                 <BookCover
                   title={prompt.title}
@@ -751,7 +684,6 @@ export default function StudentReadingHomePage({
                     style={{ color: "var(--farabi-text-muted)" }}
                   >
                     {formatDateTr(prompt.returnedAt)} tarihinde iade edildi
-                    — Bitirdin mi?
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
                     <button
@@ -759,11 +691,7 @@ export default function StudentReadingHomePage({
                       onClick={() =>
                         void handleCompleteReturnedBook(prompt.schoolMaterialId)
                       }
-                      className="rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                      style={{
-                        backgroundColor: "var(--farabi-teal)",
-                        color: "#ffffff",
-                      }}
+                      className="farabi-btn-teal px-3 py-1 text-xs"
                     >
                       Bitirdim
                     </button>
@@ -797,11 +725,7 @@ export default function StudentReadingHomePage({
               type="button"
               onClick={() => setProgressEntry(null)}
               aria-label="Kapat"
-              className="rounded border p-1 cursor-pointer"
-              style={{
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary p-1"
             >
               <CloseIcon width={16} height={16} />
             </button>
@@ -828,12 +752,7 @@ export default function StudentReadingHomePage({
                   onChange={(e) => setProgressPageInput(e.target.value)}
                   id="progress-current-page-input"
                   data-testid="progress-current-page-input"
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full px-3 py-1.5 text-sm tabular-nums"
                 />
               </div>
               <div>
@@ -852,12 +771,7 @@ export default function StudentReadingHomePage({
                   placeholder="İsteğe bağlı"
                   id="progress-total-pages-input"
                   data-testid="progress-total-pages-input"
-                  className="w-full rounded border px-3 py-1.5 text-sm tabular-nums"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full px-3 py-1.5 text-sm tabular-nums"
                 />
               </div>
             </div>
@@ -874,7 +788,7 @@ export default function StudentReadingHomePage({
 
             {markAsRead && (
               <div className="space-y-1">
-                <p className="text-xs font-semibold">Puanın (İsteğe bağlı)</p>
+                <p className="text-xs font-semibold">Puan (İsteğe bağlı)</p>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
@@ -908,11 +822,7 @@ export default function StudentReadingHomePage({
               <button
                 type="button"
                 onClick={() => setProgressEntry(null)}
-                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary px-3 py-1.5 text-xs"
               >
                 Vazgeç
               </button>
@@ -920,11 +830,7 @@ export default function StudentReadingHomePage({
                 type="submit"
                 disabled={savingProgress}
                 data-testid="progress-save-btn"
-                className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
+                className="farabi-btn-primary px-3.5 py-1.5 text-xs"
               >
                 {savingProgress ? "Kaydediliyor..." : "Kaydet"}
               </button>
@@ -948,18 +854,14 @@ export default function StudentReadingHomePage({
                 className="text-xs truncate"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                {journalEntry.title} · Yalnızca sana özel
+                {journalEntry.title} · Yalnızca size özel
               </p>
             </div>
             <button
               type="button"
               onClick={() => setJournalEntry(null)}
               aria-label="Kapat"
-              className="rounded border p-1 cursor-pointer"
-              style={{
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary p-1"
             >
               <CloseIcon width={16} height={16} />
             </button>
@@ -984,12 +886,7 @@ export default function StudentReadingHomePage({
                   }
                   id="journal-type-select"
                   data-testid="journal-type-select"
-                  className="w-full rounded border px-2.5 py-1.5 text-sm"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full px-2.5 py-1.5 text-sm"
                 >
                   <option value="note">Not</option>
                   <option value="quote">Alıntı</option>
@@ -1011,12 +908,7 @@ export default function StudentReadingHomePage({
                   placeholder="İsteğe bağlı"
                   id="journal-page-input"
                   data-testid="journal-page-input"
-                  className="w-full rounded border px-2.5 py-1.5 text-sm tabular-nums"
-                  style={{
-                    backgroundColor: "var(--farabi-bg)",
-                    borderColor: "var(--farabi-border)",
-                    color: "var(--farabi-text)",
-                  }}
+                  className="farabi-input w-full px-2.5 py-1.5 text-sm tabular-nums"
                 />
               </div>
             </div>
@@ -1034,21 +926,16 @@ export default function StudentReadingHomePage({
                 maxLength={1500}
                 value={journalContent}
                 onChange={(e) => setJournalContent(e.target.value)}
-                placeholder="Düşüncelerini veya sevdiğin bir alıntıyı yaz..."
+                placeholder="Notunuzu veya bir alıntıyı yazın..."
                 id="journal-content-input"
                 data-testid="journal-content-input"
-                className="w-full rounded border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--farabi-bg)",
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-input w-full px-3 py-2 text-sm"
               />
               <p
                 className="text-[11px] mt-1"
                 style={{ color: "var(--farabi-text-muted)" }}
               >
-                Bu notlar gizlidir; kütüphaneci dahil başka hiç kimse göremez.
+                Bu notlar gizlidir; yalnızca sizin hesabınızda görünür.
               </p>
             </div>
 
@@ -1056,11 +943,7 @@ export default function StudentReadingHomePage({
               <button
                 type="button"
                 onClick={() => setJournalEntry(null)}
-                className="rounded border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  borderColor: "var(--farabi-border)",
-                  color: "var(--farabi-text)",
-                }}
+                className="farabi-btn-secondary px-3 py-1.5 text-xs"
               >
                 Vazgeç
               </button>
@@ -1068,11 +951,7 @@ export default function StudentReadingHomePage({
                 type="submit"
                 disabled={savingJournal}
                 data-testid="journal-save-btn"
-                className="rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--farabi-primary)",
-                  color: "var(--farabi-on-primary)",
-                }}
+                className="farabi-btn-primary px-3.5 py-1.5 text-xs"
               >
                 {savingJournal ? "Kaydediliyor..." : "Kaydet"}
               </button>

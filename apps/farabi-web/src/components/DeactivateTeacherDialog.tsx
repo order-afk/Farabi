@@ -57,9 +57,9 @@ export function DeactivateTeacherDialog({
           role="alert"
           className="rounded border p-2.5 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {error}
@@ -71,12 +71,7 @@ export function DeactivateTeacherDialog({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
-          style={{
-            backgroundColor: "var(--surface-page)",
-            borderColor: "var(--border-default)",
-            color: "var(--text-primary)",
-          }}
+          className="farabi-btn-secondary px-3 py-1.5 text-sm"
         >
           Vazgeç
         </button>
@@ -84,12 +79,7 @@ export function DeactivateTeacherDialog({
           type="button"
           onClick={() => void handleConfirm()}
           disabled={saving}
-          className="rounded border px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
-          }}
+          className="farabi-btn-danger px-3.5 py-1.5 text-sm font-bold"
         >
           {saving ? "Pasife alınıyor..." : "Pasife Al"}
         </button>

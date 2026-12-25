@@ -102,7 +102,9 @@ export function ThemeToggle({
         }`}
         style={{
           backgroundColor: "var(--farabi-surface)",
-          borderColor: open ? "var(--farabi-primary)" : "var(--farabi-border)",
+          borderColor: open
+            ? "var(--farabi-primary)"
+            : "var(--farabi-border-control)",
           color: "var(--farabi-text)",
         }}
       >
@@ -124,12 +126,11 @@ export function ThemeToggle({
           role="dialog"
           aria-label="Görünüm ve Tema Ayarları"
           data-testid="appearance-popover"
-          className="absolute right-0 mt-1.5 z-50 w-64 max-w-[calc(100vw-2rem)] rounded-lg border p-3.5 space-y-3"
+          className="absolute right-0 mt-1.5 z-50 w-64 max-w-[calc(100vw-2rem)] rounded-md border p-3 space-y-3"
           style={{
             backgroundColor: "var(--farabi-surface)",
-            borderColor: "var(--farabi-border-strong)",
+            borderColor: "var(--farabi-border-control)",
             color: "var(--farabi-text)",
-            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.14)",
           }}
         >
           <div className="space-y-1.5">

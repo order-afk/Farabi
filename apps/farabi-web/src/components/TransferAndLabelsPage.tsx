@@ -181,36 +181,39 @@ export default function TransferAndLabelsPage() {
     : [];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold">Veri Aktarımı &amp; Etiketler</h1>
-        <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-          MEB 6 sütunlu Excel envanter aktarımı ve çevrimdışı A4 barkod/sırt
-          etiketi PDF üretimi.
+    <div className="space-y-4">
+      <div
+        className="border-b pb-3"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
+        <h1 className="text-xl font-bold font-editorial tracking-tight">
+          Veri Aktarımı ve Etiketler
+        </h1>
+        <p
+          className="text-sm mt-0.5"
+          style={{ color: "var(--farabi-text-muted)" }}
+        >
+          MEB 6 sütunlu Excel aktarımı ve A4 barkod/sırt etiketi PDF üretimi.
         </p>
       </div>
 
       {/* Section 1: MEB 6-Column Excel Import */}
       <section
         aria-label="MEB 6 Sütun Excel İçe Aktarım"
-        className="rounded border p-4 space-y-4"
-        style={{
-          backgroundColor: "var(--farabi-surface)",
-          borderColor: "var(--farabi-border)",
-        }}
+        className="farabi-sheet p-4 space-y-3.5"
       >
         <div>
           <h2 className="text-base font-bold">
-            1. MEB 6-Sütun Excel İçe Aktarım
+            1. MEB 6 Sütunlu Excel İçe Aktarım
           </h2>
           <p
             className="text-xs mt-1"
-            style={{ color: "var(--text-secondary)" }}
+            style={{ color: "var(--farabi-text-muted)" }}
           >
             Beklenen başlıklar: <strong>Demirbaş No</strong>,{" "}
             <strong>ISBN</strong>, <strong>Eser Adı</strong>,{" "}
             <strong>Yazar</strong>, <strong>Yayınevi</strong>,{" "}
-            <strong>Yayın Yılı</strong> (en fazla 5 MB ve 2.000 satır).
+            <strong>Yayın Yılı</strong> (en fazla 5 MB, 2.000 satır).
           </p>
         </div>
 
@@ -228,12 +231,7 @@ export default function TransferAndLabelsPage() {
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={handleFileChange}
-              className="w-full rounded border px-2 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-2 py-1.5 text-sm"
             />
           </div>
 
@@ -249,12 +247,7 @@ export default function TransferAndLabelsPage() {
               data-testid="meb-unit-select"
               value={selectedImportUnitId}
               onChange={(e) => setSelectedImportUnitId(e.target.value)}
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             >
               {units.length === 0 ? (
                 <option value="">Aktif birim bulunamadı</option>
@@ -275,11 +268,7 @@ export default function TransferAndLabelsPage() {
             data-testid="meb-preview-btn"
             onClick={handlePreview}
             disabled={previewLoading || !selectedFile}
-            className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--brand-bg)",
-              color: "var(--brand-fg)",
-            }}
+            className="farabi-btn-primary px-4 py-1.5 text-sm"
           >
             {previewLoading ? "Önizleniyor..." : "Önizle"}
           </button>
@@ -290,12 +279,7 @@ export default function TransferAndLabelsPage() {
               data-testid="meb-commit-btn"
               onClick={handleCommit}
               disabled={commitLoading || !selectedImportUnitId}
-              className="rounded border px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: "var(--success-bg)",
-                borderColor: "var(--success-border)",
-                color: "var(--success-fg)",
-              }}
+              className="farabi-btn-teal px-4 py-1.5 text-sm tabular-nums"
             >
               {commitLoading
                 ? "Aktarılıyor..."
@@ -310,9 +294,9 @@ export default function TransferAndLabelsPage() {
             data-testid="meb-import-error"
             className="rounded border p-3 text-sm"
             style={{
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
+              backgroundColor: "var(--farabi-danger-soft)",
+              borderColor: "var(--farabi-danger)",
+              color: "var(--farabi-danger-text)",
             }}
           >
             {importError}
@@ -323,15 +307,15 @@ export default function TransferAndLabelsPage() {
           <div
             role="status"
             data-testid="meb-commit-success"
-            className="rounded border p-3 text-sm"
+            className="rounded border p-3 text-sm tabular-nums"
             style={{
-              backgroundColor: "var(--success-bg)",
-              borderColor: "var(--success-border)",
-              color: "var(--success-fg)",
+              backgroundColor: "var(--farabi-teal-soft)",
+              borderColor: "var(--farabi-teal)",
+              color: "var(--farabi-teal-text)",
             }}
           >
-            İçe aktarım başarıyla tamamlandı: {commitResult.createdCopies} nüsha
-            eklendi ({commitResult.createdMaterials} yeni eser,{" "}
+            İçe aktarım tamamlandı: {commitResult.createdCopies} nüsha eklendi (
+            {commitResult.createdMaterials} yeni eser,{" "}
             {commitResult.reusedMaterials} mevcut eser eşleşti,{" "}
             {commitResult.skippedRows} satır atlandı).
           </div>
@@ -339,32 +323,35 @@ export default function TransferAndLabelsPage() {
 
         {preview && (
           <div className="space-y-3" data-testid="meb-preview-summary">
-            <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <div className="flex flex-wrap gap-2 text-xs font-bold tabular-nums">
               <span
-                className="rounded px-2.5 py-1"
+                className="rounded border px-2.5 py-1"
                 style={{
-                  backgroundColor: "var(--success-bg)",
-                  color: "var(--success-fg)",
+                  backgroundColor: "var(--farabi-teal-soft)",
+                  borderColor: "var(--farabi-teal)",
+                  color: "var(--farabi-teal-text)",
                 }}
                 data-testid="meb-valid-count"
               >
                 Geçerli: {preview.validRows}
               </span>
               <span
-                className="rounded px-2.5 py-1"
+                className="rounded border px-2.5 py-1"
                 style={{
-                  backgroundColor: "var(--badge-bg)",
-                  color: "var(--badge-fg)",
+                  backgroundColor: "var(--farabi-gold-soft)",
+                  borderColor: "var(--farabi-gold)",
+                  color: "var(--farabi-gold-text)",
                 }}
                 data-testid="meb-warning-count"
               >
                 Uyarı: {preview.warningRows}
               </span>
               <span
-                className="rounded px-2.5 py-1"
+                className="rounded border px-2.5 py-1"
                 style={{
-                  backgroundColor: "var(--alert-bg)",
-                  color: "var(--alert-fg)",
+                  backgroundColor: "var(--farabi-danger-soft)",
+                  borderColor: "var(--farabi-danger)",
+                  color: "var(--farabi-danger-text)",
                 }}
                 data-testid="meb-error-count"
               >
@@ -374,18 +361,18 @@ export default function TransferAndLabelsPage() {
 
             {preview.rows.length > PREVIEW_DISPLAY_LIMIT && (
               <p
-                className="text-xs"
-                style={{ color: "var(--text-secondary)" }}
+                className="text-xs tabular-nums"
+                style={{ color: "var(--farabi-text-muted)" }}
               >
                 İlk {PREVIEW_DISPLAY_LIMIT} satır gösteriliyor (toplam{" "}
-                {preview.rows.length} satır). İçe aktarma tüm geçerli satırları
+                {preview.rows.length} satır). İçe aktarım tüm geçerli satırları
                 kapsar.
               </p>
             )}
 
             <div
               className="overflow-x-auto rounded border"
-              style={{ borderColor: "var(--border-default)" }}
+              style={{ borderColor: "var(--farabi-border)" }}
             >
               <table
                 data-testid="meb-preview-table"
@@ -393,20 +380,20 @@ export default function TransferAndLabelsPage() {
               >
                 <thead>
                   <tr
-                    className="border-b uppercase"
+                    className="border-b uppercase tracking-wider"
                     style={{
-                      backgroundColor: "var(--surface-card)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-secondary)",
+                      backgroundColor: "var(--farabi-surface-subtle)",
+                      borderColor: "var(--farabi-border)",
+                      color: "var(--farabi-text-muted)",
                     }}
                   >
-                    <th className="px-2 py-2 font-bold">Satır</th>
-                    <th className="px-2 py-2 font-bold">Durum</th>
-                    <th className="px-2 py-2 font-bold">Demirbaş No</th>
-                    <th className="px-2 py-2 font-bold">ISBN</th>
-                    <th className="px-2 py-2 font-bold">Eser Adı</th>
-                    <th className="px-2 py-2 font-bold">Yazar</th>
-                    <th className="px-2 py-2 font-bold">Açıklama</th>
+                    <th className="px-2.5 py-2 font-bold">Satır</th>
+                    <th className="px-2.5 py-2 font-bold">Durum</th>
+                    <th className="px-2.5 py-2 font-bold">Demirbaş No</th>
+                    <th className="px-2.5 py-2 font-bold">ISBN</th>
+                    <th className="px-2.5 py-2 font-bold">Eser Adı</th>
+                    <th className="px-2.5 py-2 font-bold">Yazar</th>
+                    <th className="px-2.5 py-2 font-bold">Açıklama</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -415,31 +402,41 @@ export default function TransferAndLabelsPage() {
                       key={row.rowNumber}
                       className="border-t"
                       style={{
-                        backgroundColor: "var(--surface-card)",
-                        borderColor: "var(--border-default)",
+                        backgroundColor: "var(--farabi-surface)",
+                        borderColor: "var(--farabi-border)",
                       }}
                     >
-                      <td className="px-2 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5 font-mono tabular-nums">
                         {row.rowNumber}
                       </td>
-                      <td className="px-2 py-1.5 font-semibold">
+                      <td
+                        className="px-2.5 py-1.5 font-semibold"
+                        style={{
+                          color:
+                            row.status === "valid"
+                              ? "var(--farabi-teal-text)"
+                              : row.status === "warning"
+                                ? "var(--farabi-gold-text)"
+                                : "var(--farabi-danger-text)",
+                        }}
+                      >
                         {row.status === "valid"
                           ? "Geçerli"
                           : row.status === "warning"
                             ? "Uyarı"
                             : "Hatalı"}
                       </td>
-                      <td className="px-2 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5 font-mono tabular-nums">
                         {row.assetNumber ?? "Otomatik"}
                       </td>
-                      <td className="px-2 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5 font-mono tabular-nums">
                         {row.isbn ?? "—"}
                       </td>
-                      <td className="px-2 py-1.5">{row.title || "—"}</td>
-                      <td className="px-2 py-1.5">{row.author || "—"}</td>
+                      <td className="px-2.5 py-1.5">{row.title || "—"}</td>
+                      <td className="px-2.5 py-1.5">{row.author || "—"}</td>
                       <td
-                        className="px-2 py-1.5"
-                        style={{ color: "var(--text-secondary)" }}
+                        className="px-2.5 py-1.5"
+                        style={{ color: "var(--farabi-text-muted)" }}
                       >
                         {row.messages.join(" ") || "Sorun yok"}
                       </td>
@@ -455,11 +452,7 @@ export default function TransferAndLabelsPage() {
       {/* Section 2: MEB Inventory Export */}
       <section
         aria-label="MEB Envanter Dışa Aktarım"
-        className="rounded border p-4 space-y-3"
-        style={{
-          backgroundColor: "var(--farabi-surface)",
-          borderColor: "var(--farabi-border)",
-        }}
+        className="farabi-sheet p-4 space-y-3"
       >
         <div>
           <h2 className="text-base font-bold">
@@ -467,10 +460,10 @@ export default function TransferAndLabelsPage() {
           </h2>
           <p
             className="text-xs mt-1"
-            style={{ color: "var(--text-secondary)" }}
+            style={{ color: "var(--farabi-text-muted)" }}
           >
-            Okulunuzdaki tüm aktif fiziksel nüshaları MEB 6 sütun standardında
-            (.xlsx) ve formül enjeksiyonuna karşı korumalı olarak indirin.
+            Okuldaki tüm aktif nüshaları MEB 6 sütunlu Excel (.xlsx) dosyası
+            olarak dışa aktarın.
           </p>
         </div>
 
@@ -479,11 +472,7 @@ export default function TransferAndLabelsPage() {
           data-testid="meb-export-btn"
           onClick={handleExport}
           disabled={exportLoading}
-          className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--brand-bg)",
-            color: "var(--brand-fg)",
-          }}
+          className="farabi-btn-primary px-4 py-1.5 text-sm"
         >
           {exportLoading ? "Hazırlanıyor..." : "MEB Excel İndir (.xlsx)"}
         </button>
@@ -493,9 +482,9 @@ export default function TransferAndLabelsPage() {
             role="status"
             className="rounded border p-2.5 text-xs"
             style={{
-              backgroundColor: "var(--success-bg)",
-              borderColor: "var(--success-border)",
-              color: "var(--success-fg)",
+              backgroundColor: "var(--farabi-teal-soft)",
+              borderColor: "var(--farabi-teal)",
+              color: "var(--farabi-teal-text)",
             }}
           >
             {exportSuccess}
@@ -507,9 +496,9 @@ export default function TransferAndLabelsPage() {
             role="alert"
             className="rounded border p-2.5 text-xs"
             style={{
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
+              backgroundColor: "var(--farabi-danger-soft)",
+              borderColor: "var(--farabi-danger)",
+              color: "var(--farabi-danger-text)",
             }}
           >
             {exportError}
@@ -520,22 +509,18 @@ export default function TransferAndLabelsPage() {
       {/* Section 3: Printable Barcode & Spine Labels PDF */}
       <section
         aria-label="Barkod ve Sırt Etiketi PDF"
-        className="rounded border p-4 space-y-4"
-        style={{
-          backgroundColor: "var(--farabi-surface)",
-          borderColor: "var(--farabi-border)",
-        }}
+        className="farabi-sheet p-4 space-y-3.5"
       >
         <div>
           <h2 className="text-base font-bold">
-            3. Barkod &amp; Sırt Etiketi PDF
+            3. Barkod ve Sırt Etiketi PDF
           </h2>
           <p
             className="text-xs mt-1"
-            style={{ color: "var(--text-secondary)" }}
+            style={{ color: "var(--farabi-text-muted)" }}
           >
-            Tamamen çevrimdışı Türkçe UTF-8 fontlu ve Code 128 barkodlu A4
-            etiket sayfası oluşturun (PDF başına en fazla 200 aktif nüsha).
+            Code 128 barkodlu A4 etiket sayfası oluşturun (PDF başına en fazla
+            200 aktif nüsha).
           </p>
         </div>
 
@@ -552,12 +537,7 @@ export default function TransferAndLabelsPage() {
               data-testid="labels-unit-select"
               value={labelUnitId}
               onChange={(e) => setLabelUnitId(e.target.value)}
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             >
               <option value="">Tüm Aktif Nüshalar (ilk 200)</option>
               {units.map((unit) => (
@@ -582,12 +562,7 @@ export default function TransferAndLabelsPage() {
               onChange={(e) =>
                 setLabelLayout(e.target.value as LabelPdfLayout)
               }
-              className="w-full rounded border px-3 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--surface-card)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-primary)",
-              }}
+              className="farabi-input w-full px-3 py-1.5 text-sm"
             >
               {LABEL_PDF_LAYOUTS.map((layout) => (
                 <option key={layout} value={layout}>
@@ -614,11 +589,7 @@ export default function TransferAndLabelsPage() {
             data-testid="labels-pdf-btn"
             onClick={handleGenerateLabels}
             disabled={labelLoading}
-            className="rounded px-4 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--brand-bg)",
-              color: "var(--brand-fg)",
-            }}
+            className="farabi-btn-primary px-4 py-1.5 text-sm"
           >
             {labelLoading ? "PDF Üretiliyor..." : "Etiket PDF Oluştur"}
           </button>
@@ -629,9 +600,9 @@ export default function TransferAndLabelsPage() {
             role="status"
             className="rounded border p-2.5 text-xs"
             style={{
-              backgroundColor: "var(--success-bg)",
-              borderColor: "var(--success-border)",
-              color: "var(--success-fg)",
+              backgroundColor: "var(--farabi-teal-soft)",
+              borderColor: "var(--farabi-teal)",
+              color: "var(--farabi-teal-text)",
             }}
           >
             {labelSuccess}
@@ -643,9 +614,9 @@ export default function TransferAndLabelsPage() {
             role="alert"
             className="rounded border p-2.5 text-xs"
             style={{
-              backgroundColor: "var(--alert-bg)",
-              borderColor: "var(--alert-border)",
-              color: "var(--alert-fg)",
+              backgroundColor: "var(--farabi-danger-soft)",
+              borderColor: "var(--farabi-danger)",
+              color: "var(--farabi-danger-text)",
             }}
           >
             {labelError}

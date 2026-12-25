@@ -117,12 +117,7 @@ export function PasswordChangeForm({
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             data-testid="change-password-current"
-            className="w-full rounded border px-3 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--farabi-bg)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-input w-full px-3 py-1.5 text-sm"
           />
         </div>
 
@@ -143,12 +138,7 @@ export function PasswordChangeForm({
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             data-testid="change-password-new"
-            className="w-full rounded border px-3 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--farabi-bg)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-input w-full px-3 py-1.5 text-sm"
           />
           <p
             className="text-xs mt-1"
@@ -176,12 +166,7 @@ export function PasswordChangeForm({
             value={confirmNewPassword}
             onChange={(e) => setConfirmNewPassword(e.target.value)}
             data-testid="change-password-confirm"
-            className="w-full rounded border px-3 py-1.5 text-sm"
-            style={{
-              backgroundColor: "var(--farabi-bg)",
-              borderColor: "var(--farabi-border)",
-              color: "var(--farabi-text)",
-            }}
+            className="farabi-input w-full px-3 py-1.5 text-sm"
           />
         </div>
 
@@ -191,12 +176,7 @@ export function PasswordChangeForm({
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="rounded border px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: "var(--farabi-surface)",
-                borderColor: "var(--farabi-border)",
-                color: "var(--farabi-text)",
-              }}
+              className="farabi-btn-secondary px-3 py-1.5 text-sm"
             >
               Vazgeç
             </button>
@@ -205,11 +185,7 @@ export function PasswordChangeForm({
             type="submit"
             disabled={submitting}
             data-testid="change-password-submit"
-            className="rounded px-3.5 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-60"
-            style={{
-              backgroundColor: "var(--farabi-primary)",
-              color: "var(--farabi-on-primary)",
-            }}
+            className="farabi-btn-primary px-3.5 py-1.5 text-sm font-bold"
           >
             {submitting ? "Kaydediliyor..." : "Parolayı Güncelle"}
           </button>

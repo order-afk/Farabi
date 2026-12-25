@@ -12,7 +12,7 @@ import {
   listReservations,
 } from "../lib/circulation-client";
 import { formatDateTimeTr, formatDateTr } from "../lib/date-format";
-import { DeskIcon, ReserveIcon } from "./Icons";
+import { DeskIcon } from "./Icons";
 
 const DEFAULT_LIMIT = 25;
 
@@ -91,8 +91,8 @@ export default function ReservationsPage({
         <span
           className="inline-block rounded px-2 py-0.5 text-xs font-bold"
           style={{
-            backgroundColor: "var(--warning-bg)",
-            color: "var(--warning-fg)",
+            backgroundColor: "var(--farabi-gold-soft)",
+            color: "var(--farabi-gold-text)",
           }}
         >
           {label}
@@ -104,8 +104,8 @@ export default function ReservationsPage({
         <span
           className="inline-block rounded px-2 py-0.5 text-xs font-bold"
           style={{
-            backgroundColor: "var(--success-bg)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {label}
@@ -117,8 +117,8 @@ export default function ReservationsPage({
         <span
           className="inline-block rounded px-2 py-0.5 text-xs font-bold"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {label}
@@ -129,8 +129,8 @@ export default function ReservationsPage({
       <span
         className="inline-block rounded px-2 py-0.5 text-xs font-bold"
         style={{
-          backgroundColor: "var(--badge-bg)",
-          color: "var(--badge-fg)",
+          backgroundColor: "var(--farabi-primary-soft)",
+          color: "var(--farabi-primary-text)",
         }}
       >
         {label}
@@ -140,14 +140,19 @@ export default function ReservationsPage({
 
   return (
     <section aria-label="Rezervasyonlar" className="space-y-4">
-      <div>
-        <h1 className="text-lg font-bold">Rezervasyonlar</h1>
-        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          FIFO bekleme kuyruğu • Toplam {meta.total} kayıt
+      <div
+        className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b"
+        style={{ borderColor: "var(--farabi-border)" }}
+      >
+        <h1 className="text-xl font-bold font-editorial tracking-tight">
+          Rezervasyonlar
+        </h1>
+        <p className="text-xs tabular-nums" style={{ color: "var(--farabi-text-muted)" }}>
+          Bekleme sırası · Toplam {meta.total} kayıt
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Durum filtresi">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Durum filtresi">
         <button
           type="button"
           data-testid="reservations-filter-all"
@@ -156,20 +161,7 @@ export default function ReservationsPage({
             setStatusFilter("all");
             setPage(1);
           }}
-          className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-          style={
-            statusFilter === "all"
-              ? {
-                  backgroundColor: "var(--brand-bg)",
-                  borderColor: "var(--brand-bg)",
-                  color: "var(--brand-fg)",
-                }
-              : {
-                  backgroundColor: "var(--surface-page)",
-                  borderColor: "var(--border-default)",
-                  color: "var(--text-primary)",
-                }
-          }
+          className={`${statusFilter === "all" ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-semibold cursor-pointer`}
         >
           Tümü
         </button>
@@ -185,20 +177,7 @@ export default function ReservationsPage({
                 setStatusFilter(status);
                 setPage(1);
               }}
-              className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer"
-              style={
-                active
-                  ? {
-                      backgroundColor: "var(--brand-bg)",
-                      borderColor: "var(--brand-bg)",
-                      color: "var(--brand-fg)",
-                    }
-                  : {
-                      backgroundColor: "var(--surface-page)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--text-primary)",
-                    }
-              }
+              className={`${active ? "farabi-btn-primary" : "farabi-btn-secondary"} rounded px-3 py-1 text-xs font-semibold cursor-pointer`}
             >
               {RESERVATION_STATUS_LABELS_TR[status]}
             </button>
@@ -211,9 +190,9 @@ export default function ReservationsPage({
           role="status"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--success-bg)",
-            borderColor: "var(--success-border)",
-            color: "var(--success-fg)",
+            backgroundColor: "var(--farabi-teal-soft)",
+            borderColor: "var(--farabi-teal)",
+            color: "var(--farabi-teal-text)",
           }}
         >
           {feedbackMessage}
@@ -225,35 +204,32 @@ export default function ReservationsPage({
           role="alert"
           className="rounded border p-3 text-sm"
           style={{
-            backgroundColor: "var(--alert-bg)",
-            borderColor: "var(--alert-border)",
-            color: "var(--alert-fg)",
+            backgroundColor: "var(--farabi-danger-soft)",
+            borderColor: "var(--farabi-danger)",
+            color: "var(--farabi-danger-text)",
           }}
         >
           {errorMessage}
         </div>
       )}
 
-      <div
-        className="overflow-x-auto rounded border"
-        style={{ borderColor: "var(--border-default)" }}
-      >
+      <div className="farabi-sheet overflow-x-auto">
         <table
           data-testid="reservations-table"
           className="w-full text-left text-sm border-collapse"
         >
           <thead>
             <tr
-              className="border-b text-xs uppercase"
+              className="border-b text-xs uppercase tracking-wide"
               style={{
-                backgroundColor: "var(--surface-subtle)",
-                borderColor: "var(--border-default)",
-                color: "var(--text-secondary)",
+                backgroundColor: "var(--farabi-surface-subtle)",
+                borderColor: "var(--farabi-border)",
+                color: "var(--farabi-text-muted)",
               }}
             >
               <th className="px-3 py-2 font-bold">Sıra / Tarih</th>
               <th className="px-3 py-2 font-bold">Öğrenci</th>
-              <th className="px-3 py-2 font-bold">Materyal</th>
+              <th className="px-3 py-2 font-bold">Eser</th>
               <th className="px-3 py-2 font-bold">Ayrılan Nüsha / Son Alım</th>
               <th className="px-3 py-2 font-bold">Durum</th>
               <th className="px-3 py-2 font-bold text-right">İşlem</th>
@@ -265,47 +241,27 @@ export default function ReservationsPage({
                 <td
                   colSpan={6}
                   className="px-3 py-6 text-center text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--farabi-text-muted)" }}
                 >
                   Rezervasyonlar yükleniyor...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
-                    <span
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full"
-                      style={{
-                        backgroundColor: "var(--farabi-surface-subtle)",
-                        color: "var(--farabi-text-muted)",
-                      }}
-                    >
-                      <ReserveIcon width={20} height={20} />
-                    </span>
+                <td colSpan={6} className="px-4 py-8 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2.5 max-w-sm mx-auto">
                     <p
                       className="text-sm font-semibold"
                       style={{ color: "var(--farabi-text)" }}
                     >
                       Seçili filtreye uygun rezervasyon bulunamadı.
                     </p>
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--farabi-text-muted)" }}
-                    >
-                      İade edilen kitaplar bekleyen sıraya otomatik olarak
-                      ayrılır.
-                    </p>
                     {onNavigateToCirculation && (
                       <button
                         type="button"
                         onClick={onNavigateToCirculation}
                         data-testid="reservations-goto-circulation-btn"
-                        className="mt-2 inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                        style={{
-                          backgroundColor: "var(--farabi-primary)",
-                          color: "var(--farabi-on-primary)",
-                        }}
+                        className="farabi-btn-primary inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         <DeskIcon width={14} height={14} />
                         <span>Dolaşım Masasına Git</span>
@@ -372,19 +328,14 @@ export default function ReservationsPage({
                           disabled={busyId === res.id}
                           onClick={() => handleCancel(res)}
                           data-testid="reservation-cancel-button"
-                          className="rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                          style={{
-                            backgroundColor: "var(--surface-page)",
-                            borderColor: "var(--border-default)",
-                            color: "var(--text-primary)",
-                          }}
+                          className="farabi-btn-secondary rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
                         >
                           İptal Et
                         </button>
                       ) : (
                         <span
                           className="text-xs"
-                          style={{ color: "var(--text-secondary)" }}
+                          style={{ color: "var(--farabi-text-muted)" }}
                         >
                           —
                         </span>
@@ -399,33 +350,23 @@ export default function ReservationsPage({
       </div>
 
       {meta.totalPages > 1 && (
-        <div className="flex items-center justify-between gap-2 text-sm">
+        <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
           >
             Önceki
           </button>
-          <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <span className="text-xs" style={{ color: "var(--farabi-text-muted)" }}>
             Sayfa {meta.page} / {meta.totalPages}
           </span>
           <button
             type="button"
             disabled={page >= meta.totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded border px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--surface-page)",
-              borderColor: "var(--border-default)",
-              color: "var(--text-primary)",
-            }}
+            className="farabi-btn-secondary rounded px-3 py-1 text-xs font-semibold cursor-pointer"
           >
             Sonraki
           </button>
