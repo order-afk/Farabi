@@ -18,6 +18,8 @@ export default defineConfig({
     : "list",
   use: {
     baseURL: webBaseUrl,
+    // Schools are in Türkiye; in UTC, due dates differ from the API's for three hours a day.
+    timezoneId: "Europe/Istanbul",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
