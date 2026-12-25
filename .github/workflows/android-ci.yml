@@ -1,0 +1,70 @@
+name: Android CI
+
+# Not a required check: it does not run for web or API changes.
+on:
+  pull_request:
+    paths:
+      - "apps/farabi-android/**"
+      - ".github/workflows/android-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/farabi-android/**"
+      - ".github/workflows/android-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-lint-build:
+    name: Unit Tests, Lint & Debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/farabi-android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Run unit tests, Android lint and build the debug APK
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+
+      - name: Report APK size
+        run: |
+          echo "Debug APK: $(du -h --apparent-size app/build/outputs/apk/debug/app-debug.apk | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: farabi-android-debug
+          path: apps/farabi-android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload test and lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: farabi-android-reports
+          path: |
+            apps/farabi-android/app/build/test-results/
+            apps/farabi-android/app/build/reports/
+          retention-days: 7
+          if-no-files-found: ignore
