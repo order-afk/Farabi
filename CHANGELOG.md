@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-25
+
+Pre-pilot hardening, teacher circulation, bulk shelf management, ISBN metadata auto-fill, automatic server cover backfill, editorial UI/UX & WCAG AA polish, and kiosk copy-visibility alignment (PR #47–#68).
+
 ### Added
+
+- Added GNU AGPL v3 `LICENSE` (PR #67).
+
+- Added 3D left-spine vector hardcover welcome book with centered Roman numeral page indicator (PR #47, #48).
 
 - One-time `create-school-admin` ops command that creates the first school and its administrator inside the production `farabi-api` container (see `docs/lan-deployment.md`). It refuses to run once any school administrator exists.
 
@@ -29,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **UI/UX Editorial Polish, WCAG AA Contrast & 64 MB VRAM Cleanup (PR #68):** Fixed contrast across all 3 surfaces (`Kağıt`, `Gece`, `AMOLED`) × 8 accents (including `"Bitirdim"`, `ReportsPage` danger text, dark hover/focus tokens, and disabled states); removed heavy CSS filter/shadow overdraw in `styles.css` and `CameraBarcodeScannerModal`; flattened card-in-card nesting in `AppShell`; aligned `MyLibraryCardPage` header with `var(--farabi-primary)`; added 27 form label associations and fixed `<summary>` disclosure semantics; set `socialFeedEnabled` initial client state to `false`; tightened Turkish institutional microcopy (including kiosk shelf headings `"Bu Rafta Mevcut"` and `"Ödünçte"`); added browser `@media print` polish.
 - **Breaking (API):** a new personal book needs a valid ISBN; `POST /api/v1/reading/entries` answers 400 without one. If neither the school nor the online sources know the ISBN, the book can still be typed in and is marked "ISBN doğrulanmadı". Books added earlier without an ISBN stay and can be edited. ISBNs are stored as ISBN-13, and other product barcodes are no longer taken for ISBNs.
 - **Breaking (API):** the ISBN lookup is now `POST /api/v1/reading/isbn-lookup` with `{ "isbn": "…" }`, limited to 20 per minute and user. The old `GET ?code=` form is gone.
 - Fetching a cover by ISBN also refuses addresses that resolve into the local network, and asks Google Books too if a key is set.
@@ -72,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Aligned unauthenticated kiosk copy-visibility filtering across `GET /api/v1/kiosk/:schoolCode/overview`, general `search`, asset-number lookup, and `search?shelf=...` so `lost`, `damaged`, `under_repair`, `withdrawn`, `reserved`, deleted, and non-loanable available copies never inflate shelf or search counts (PR #68).
 - The loans list no longer shows every open loan instead of the search result when the first, slower answer arrives late.
 - The public kiosk answers `400` instead of `500` when its URL contains a NUL byte (`%00`).
 - When PostgreSQL ends a checkout, return, renewal, reservation, copy change, MEB import or student update to resolve a deadlock, the API repeats it up to twice instead of answering `500` at once.
