@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   kioskSearchQuerySchema,
@@ -8,6 +20,7 @@ import {
   type KioskSearchResponse,
   type KioskShelfCopy,
   type KioskShelfResponse,
+  type MaterialShelfSummaryItem,
 } from "@farabi/shared";
 import {
   catalogRecords,
@@ -24,8 +37,6 @@ import { sendCover } from "../catalog/cover-image";
 import {
   coverFields,
   escapeIlikePattern,
-  getCopyCountsByMaterialIds,
-  getShelfSummariesByMaterialIds,
   parseUuidParam,
   searchMatches,
 } from "../inventory-helpers";
@@ -82,6 +93,157 @@ async function resolveKioskSchool(db: FarabiDatabase, rawCode: string) {
   return school;
 }
 
+/**
+ * Shared kiosk copy visibility rules, aligned with shelf-detail (`getShelfCopies`):
+ * only good-condition copies that are either loanable & available or currently on an open loan
+ * are visible in public kiosk counts and listings. Lost, withdrawn, reserved, damaged,
+ * under_repair, deleted, and non-loanable available copies are excluded everywhere.
+ */
+const openLoanExists = sql<boolean>`exists (
+  select 1 from ${loans}
+  where ${loans.copyId} = ${copies.id}
+    and ${loans.schoolId} = ${copies.schoolId}
+    and ${loans.returnedAt} is null
+)`;
+
+const kioskCopyAvailable = and(
+  eq(copies.condition, "good"),
+  eq(copies.loanStatus, "available"),
+  eq(schoolMaterials.isLoanable, true),
+)!;
+
+const kioskCopyOnLoan = and(
+  eq(copies.condition, "good"),
+  eq(copies.loanStatus, "loaned"),
+  openLoanExists,
+)!;
+
+const kioskCopyVisible = or(kioskCopyAvailable, kioskCopyOnLoan)!;
+
+async function getKioskCopyCountsByMaterialIds(
+  db: FarabiDatabase,
+  schoolId: string,
+  schoolMaterialIds: readonly string[],
+): Promise<Map<string, { totalCopies: number; availableCopies: number }>> {
+  const countsMap = new Map<
+    string,
+    { totalCopies: number; availableCopies: number }
+  >();
+  if (schoolMaterialIds.length === 0) {
+    return countsMap;
+  }
+
+  const rows = await db
+    .select({
+      schoolMaterialId: copies.schoolMaterialId,
+      totalCopies: sql<number>`count(*)::int`,
+      availableCopies: sql<number>`count(*) filter (where ${kioskCopyAvailable})::int`,
+    })
+    .from(copies)
+    .innerJoin(
+      schoolMaterials,
+      and(
+        eq(schoolMaterials.id, copies.schoolMaterialId),
+        eq(schoolMaterials.schoolId, copies.schoolId),
+        isNull(schoolMaterials.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(copies.schoolId, schoolId),
+        inArray(copies.schoolMaterialId, [...schoolMaterialIds]),
+        isNull(copies.deletedAt),
+        kioskCopyVisible,
+      ),
+    )
+    .groupBy(copies.schoolMaterialId);
+
+  for (const row of rows) {
+    countsMap.set(row.schoolMaterialId, {
+      totalCopies: Number(row.totalCopies ?? 0),
+      availableCopies: Number(row.availableCopies ?? 0),
+    });
+  }
+
+  return countsMap;
+}
+
+async function getKioskShelfSummariesByMaterialIds(
+  db: FarabiDatabase,
+  schoolId: string,
+  schoolMaterialIds: readonly string[],
+): Promise<Map<string, MaterialShelfSummaryItem[]>> {
+  const map = new Map<string, MaterialShelfSummaryItem[]>();
+  if (schoolMaterialIds.length === 0) {
+    return map;
+  }
+
+  const rows = await db
+    .select({
+      schoolMaterialId: copies.schoolMaterialId,
+      code: shelfLocations.code,
+      label: shelfLocations.label,
+      unitName: libraryUnits.name,
+      sortOrder: shelfLocations.sortOrder,
+      totalCount: sql<number>`count(*)::int`,
+      availableCount: sql<number>`count(*) filter (where ${kioskCopyAvailable})::int`,
+    })
+    .from(copies)
+    .innerJoin(
+      schoolMaterials,
+      and(
+        eq(schoolMaterials.id, copies.schoolMaterialId),
+        eq(schoolMaterials.schoolId, copies.schoolId),
+        isNull(schoolMaterials.deletedAt),
+      ),
+    )
+    .innerJoin(
+      shelfLocations,
+      and(
+        eq(shelfLocations.id, copies.shelfLocationId),
+        eq(shelfLocations.schoolId, copies.schoolId),
+        eq(shelfLocations.isActive, true),
+      ),
+    )
+    .innerJoin(
+      libraryUnits,
+      and(
+        eq(libraryUnits.id, shelfLocations.libraryUnitId),
+        eq(libraryUnits.schoolId, copies.schoolId),
+      ),
+    )
+    .where(
+      and(
+        eq(copies.schoolId, schoolId),
+        inArray(copies.schoolMaterialId, [...schoolMaterialIds]),
+        isNull(copies.deletedAt),
+        kioskCopyVisible,
+      ),
+    )
+    .groupBy(
+      copies.schoolMaterialId,
+      shelfLocations.code,
+      shelfLocations.label,
+      libraryUnits.name,
+      shelfLocations.sortOrder,
+    )
+    .orderBy(shelfLocations.sortOrder, shelfLocations.code);
+
+  for (const row of rows) {
+    const existing = map.get(row.schoolMaterialId) ?? [];
+    existing.push({
+      code: row.code,
+      label: row.label ?? null,
+      unitName: row.unitName,
+      availableCount: Number(row.availableCount ?? 0),
+      totalCount: Number(row.totalCount ?? 0),
+    });
+    map.set(row.schoolMaterialId, existing);
+  }
+
+  return map;
+}
+
 /** Titles found by name, author, Dewey code or ISBN, or by the asset number of one of their copies. */
 async function titleMatches(
   db: FarabiDatabase,
@@ -95,10 +257,19 @@ async function titleMatches(
   const assetMatchRows = await db
     .selectDistinct({ schoolMaterialId: copies.schoolMaterialId })
     .from(copies)
+    .innerJoin(
+      schoolMaterials,
+      and(
+        eq(schoolMaterials.id, copies.schoolMaterialId),
+        eq(schoolMaterials.schoolId, copies.schoolId),
+        isNull(schoolMaterials.deletedAt),
+      ),
+    )
     .where(
       and(
         eq(copies.schoolId, schoolId),
         isNull(copies.deletedAt),
+        kioskCopyVisible,
         eq(copies.assetNumber, q.trim().toUpperCase()),
       ),
     )
@@ -267,7 +438,7 @@ export async function registerKioskRoutes(
           code: shelfLocations.code,
           label: shelfLocations.label,
           unitName: libraryUnits.name,
-          bookCount: sql<number>`count(distinct ${copies.schoolMaterialId}) filter (where ${copies.deletedAt} is null)::int`,
+          bookCount: sql<number>`count(distinct ${copies.id}) filter (where ${and(isNotNull(schoolMaterials.id), kioskCopyVisible)})::int`,
         })
         .from(shelfLocations)
         .innerJoin(
@@ -283,6 +454,16 @@ export async function registerKioskRoutes(
             eq(copies.shelfLocationId, shelfLocations.id),
             eq(copies.schoolId, shelfLocations.schoolId),
             isNull(copies.deletedAt),
+            eq(copies.condition, "good"),
+            inArray(copies.loanStatus, ["available", "loaned"]),
+          ),
+        )
+        .leftJoin(
+          schoolMaterials,
+          and(
+            eq(schoolMaterials.id, copies.schoolMaterialId),
+            eq(schoolMaterials.schoolId, copies.schoolId),
+            isNull(schoolMaterials.deletedAt),
           ),
         )
         .where(
@@ -377,8 +558,8 @@ export async function registerKioskRoutes(
 
       const materialIds = rows.map((r) => r.materialId);
       const [countsMap, shelvesMap] = await Promise.all([
-        getCopyCountsByMaterialIds(db, school.id, materialIds),
-        getShelfSummariesByMaterialIds(db, school.id, materialIds),
+        getKioskCopyCountsByMaterialIds(db, school.id, materialIds),
+        getKioskShelfSummariesByMaterialIds(db, school.id, materialIds),
       ]);
 
       const items: KioskMaterialItem[] = rows.map((row) => {

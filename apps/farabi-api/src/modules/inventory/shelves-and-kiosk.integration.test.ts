@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { kioskShelfResponseSchema } from "@farabi/shared";
+import {
+  kioskOverviewDtoSchema,
+  kioskSearchResponseSchema,
+  kioskShelfResponseSchema,
+} from "@farabi/shared";
 import { buildApp } from "../../app";
 import { loadConfig, type ApiConfig } from "../../config";
 import {
@@ -661,6 +665,316 @@ describe("Physical Shelves, Vector QR Sticker PDF & KVKK-Safe Kiosk (PG16 integr
       expect(limited.available.total).toBe(2);
       expect(limited.onLoan.items).toHaveLength(1);
       expect(limited.onLoan.total).toBe(2);
+    });
+
+    it("matches shelf-overview bookCount with shelf-detail total (available + onLoan)", async () => {
+      const overviewRes = await app.inject({
+        method: "GET",
+        url: `/api/v1/kiosk/${schoolACode}/overview`,
+      });
+      expect(overviewRes.statusCode).toBe(200);
+      const overview = kioskOverviewDtoSchema.parse(overviewRes.json());
+      const shelfB2 = overview.shelves.find((s) => s.code === "B2");
+      expect(shelfB2).toBeDefined();
+
+      const shelf = kioskShelfResponseSchema.parse(
+        (await lookUp("shelf=B2")).json(),
+      );
+      expect(shelfB2!.bookCount).toBe(shelf.available.total + shelf.onLoan.total);
+      expect(shelfB2!.bookCount).toBe(4);
+    });
+  });
+
+  describe("kiosk count consistency when lost and damaged copies exist", () => {
+    const recordIds: string[] = [];
+    const mixedTitle = `Karma Nusha Kitabi ${suffix}`;
+    const onlyUnusableTitle = `Sadece Kayip Hasarli Kitap ${suffix}`;
+    const lostOnlyAsset = `LOST-ONLY-${suffix}`;
+    const damagedOnlyAsset = `DMG-ONLY-${suffix}`;
+    let shelfA1Id = "";
+    let mixedMaterialId = "";
+    let onlyUnusableMaterialId = "";
+
+    beforeAll(async () => {
+      const [shelfA1] = await db
+        .select({ id: shelfLocations.id })
+        .from(shelfLocations)
+        .where(
+          and(
+            eq(shelfLocations.schoolId, schoolAId),
+            eq(shelfLocations.code, "A1"),
+          ),
+        )
+        .limit(1);
+      shelfA1Id = shelfA1!.id;
+
+      const [mixedRecord] = await db
+        .insert(catalogRecords)
+        .values({
+          title: mixedTitle,
+          author: "Sentetik Yazar",
+          materialType: "book",
+        })
+        .returning();
+      recordIds.push(mixedRecord!.id);
+
+      const [mixedMat] = await db
+        .insert(schoolMaterials)
+        .values({
+          schoolId: schoolAId,
+          catalogRecordId: mixedRecord!.id,
+          isLoanable: true,
+        })
+        .returning();
+      mixedMaterialId = mixedMat!.id;
+
+      // 1 available (good), 1 loaned (good + open loan), 1 lost, 1 damaged (available), 1 under_repair, 1 loaned+damaged
+      const [availCopy, loanedCopy, lostCopy, , , loanedDamagedCopy] = await db
+        .insert(copies)
+        .values([
+          {
+            schoolId: schoolAId,
+            unitId: unitAId,
+            shelfLocationId: shelfA1Id,
+            schoolMaterialId: mixedMaterialId,
+            assetNumber: `MIX-AVAIL-${suffix}`,
+            loanStatus: "available",
+            condition: "good",
+          },
+          {
+            schoolId: schoolAId,
+            unitId: unitAId,
+            shelfLocationId: shelfA1Id,
+            schoolMaterialId: mixedMaterialId,
+            assetNumber: `MIX-LOAN-${suffix}`,
+            loanStatus: "loaned",
+            condition: "good",
+          },
+          {
+            schoolId: schoolAId,
+            unitId: unitAId,
+            shelfLocationId: shelfA1Id,
+            schoolMaterialId: mixedMaterialId,
+            assetNumber: `MIX-LOST-${suffix}`,
+            loanStatus: "lost",
+            condition: "good",
+          },
+          {
+            schoolId: schoolAId,
+            unitId: unitAId,
+            shelfLocationId: shelfA1Id,
+            schoolMaterialId: mixedMaterialId,
+            assetNumber: `MIX-DMG-${suffix}`,
+            loanStatus: "available",
+            condition: "damaged",
+          },
+          {
+            schoolId: schoolAId,
+            unitId: unitAId,
+            shelfLocationId: shelfA1Id,
+            schoolMaterialId: mixedMaterialId,
+            assetNumber: `MIX-REP-${suffix}`,
+            loanStatus: "available",
+            condition: "under_repair",
+          },
+          {
+            schoolId: schoolAId,
+            unitId: unitAId,
+            shelfLocationId: shelfA1Id,
+            schoolMaterialId: mixedMaterialId,
+            assetNumber: `MIX-LDMG-${suffix}`,
+            loanStatus: "loaned",
+            condition: "damaged",
+          },
+        ])
+        .returning();
+      expect(availCopy?.id).toBeTruthy();
+
+      await db.insert(loans).values([
+        {
+          schoolId: schoolAId,
+          copyId: loanedCopy!.id,
+          studentId: studentAId,
+          checkedOutBy: adminAUserId,
+          academicYear: "2026-2027",
+          loanedAt: new Date("2027-01-01T09:00:00Z"),
+          dueAt: new Date("2027-01-20T09:00:00Z"),
+        },
+        {
+          schoolId: schoolAId,
+          copyId: lostCopy!.id,
+          studentId: studentAId,
+          checkedOutBy: adminAUserId,
+          academicYear: "2026-2027",
+          loanedAt: new Date("2027-01-01T09:00:00Z"),
+          dueAt: new Date("2027-01-10T09:00:00Z"),
+          returnedAt: new Date("2027-01-12T09:00:00Z"),
+          lostAt: new Date("2027-01-12T09:00:00Z"),
+        },
+        {
+          schoolId: schoolAId,
+          copyId: loanedDamagedCopy!.id,
+          studentId: studentAId,
+          checkedOutBy: adminAUserId,
+          academicYear: "2026-2027",
+          loanedAt: new Date("2027-01-01T09:00:00Z"),
+          dueAt: new Date("2027-01-22T09:00:00Z"),
+        },
+      ]);
+
+      // A title whose ONLY copies are lost and damaged
+      const [onlyRecord] = await db
+        .insert(catalogRecords)
+        .values({
+          title: onlyUnusableTitle,
+          author: "Sentetik Yazar",
+          materialType: "book",
+        })
+        .returning();
+      recordIds.push(onlyRecord!.id);
+
+      const [onlyMat] = await db
+        .insert(schoolMaterials)
+        .values({
+          schoolId: schoolAId,
+          catalogRecordId: onlyRecord!.id,
+          isLoanable: true,
+        })
+        .returning();
+      onlyUnusableMaterialId = onlyMat!.id;
+
+      await db.insert(copies).values([
+        {
+          schoolId: schoolAId,
+          unitId: unitAId,
+          shelfLocationId: shelfA1Id,
+          schoolMaterialId: onlyUnusableMaterialId,
+          assetNumber: lostOnlyAsset,
+          loanStatus: "lost",
+          condition: "good",
+        },
+        {
+          schoolId: schoolAId,
+          unitId: unitAId,
+          shelfLocationId: shelfA1Id,
+          schoolMaterialId: onlyUnusableMaterialId,
+          assetNumber: damagedOnlyAsset,
+          loanStatus: "available",
+          condition: "damaged",
+        },
+      ]);
+    });
+
+    afterAll(async () => {
+      const materialIds = [mixedMaterialId, onlyUnusableMaterialId].filter(
+        Boolean,
+      );
+      if (materialIds.length > 0) {
+        const copyRows = await db
+          .select({ id: copies.id })
+          .from(copies)
+          .where(inArray(copies.schoolMaterialId, materialIds));
+        const copyIds = copyRows.map((c) => c.id);
+        if (copyIds.length > 0) {
+          await db.delete(loans).where(inArray(loans.copyId, copyIds));
+          await db.delete(copies).where(inArray(copies.id, copyIds));
+        }
+        await db
+          .delete(schoolMaterials)
+          .where(inArray(schoolMaterials.id, materialIds));
+      }
+      if (recordIds.length > 0) {
+        await db
+          .delete(catalogRecords)
+          .where(inArray(catalogRecords.id, recordIds));
+      }
+    });
+
+    it("reports identical totals across kiosk overview, general search, and shelf detail", async () => {
+      const [overviewRes, searchMixedRes, shelfDetailRes] = await Promise.all([
+        app.inject({
+          method: "GET",
+          url: `/api/v1/kiosk/${schoolACode}/overview`,
+        }),
+        app.inject({
+          method: "GET",
+          url: `/api/v1/kiosk/${schoolACode}/search?q=${encodeURIComponent(mixedTitle)}`,
+        }),
+        app.inject({
+          method: "GET",
+          url: `/api/v1/kiosk/${schoolACode}/search?shelf=A1`,
+        }),
+      ]);
+
+      expect(overviewRes.statusCode).toBe(200);
+      expect(searchMixedRes.statusCode).toBe(200);
+      expect(shelfDetailRes.statusCode).toBe(200);
+
+      const overview = kioskOverviewDtoSchema.parse(overviewRes.json());
+      const searchMixed = kioskSearchResponseSchema.parse(searchMixedRes.json());
+      const shelfDetail = kioskShelfResponseSchema.parse(shelfDetailRes.json());
+
+      // Shelf detail: 1 available + 1 onLoan = 2 total (lost, damaged, under_repair excluded)
+      expect(shelfDetail.available.total).toBe(1);
+      expect(shelfDetail.onLoan.total).toBe(1);
+
+      // Overview: shelf A1 bookCount === 2 (matches shelf detail total)
+      const shelfA1 = overview.shelves.find((s) => s.code === "A1");
+      expect(shelfA1?.bookCount).toBe(2);
+
+      // General search: availableCopies === 1, totalCopies === 2, shelf A1 summary === 1/2
+      expect(searchMixed.items).toHaveLength(1);
+      const item = searchMixed.items[0]!;
+      expect(item.materialId).toBe(mixedMaterialId);
+      expect(item.availableCopies).toBe(1);
+      expect(item.totalCopies).toBe(2);
+      expect(item.shelves).toEqual([
+        {
+          code: "A1",
+          label: null,
+          unitName: "Ana Kütüphane",
+          availableCount: 1,
+          totalCount: 2,
+        },
+      ]);
+
+      // Zero-PII & zero lost/damaged status exposure across all three responses
+      for (const rawBody of [
+        overviewRes.body,
+        searchMixedRes.body,
+        shelfDetailRes.body,
+      ]) {
+        expect(rawBody).not.toContain("Sentetik Ogrenci");
+        expect(rawBody).not.toContain("studentId");
+        expect(rawBody).not.toContain('"lost"');
+        expect(rawBody).not.toContain('"damaged"');
+        expect(rawBody).not.toContain('"under_repair"');
+      }
+    });
+
+    it("does not inflate counts for a title whose only copies are lost or damaged", async () => {
+      const searchRes = await app.inject({
+        method: "GET",
+        url: `/api/v1/kiosk/${schoolACode}/search?q=${encodeURIComponent(onlyUnusableTitle)}`,
+      });
+      expect(searchRes.statusCode).toBe(200);
+      const parsed = kioskSearchResponseSchema.parse(searchRes.json());
+      expect(parsed.items).toHaveLength(1);
+      expect(parsed.items[0]!.materialId).toBe(onlyUnusableMaterialId);
+      expect(parsed.items[0]!.availableCopies).toBe(0);
+      expect(parsed.items[0]!.totalCopies).toBe(0);
+      expect(parsed.items[0]!.shelves).toEqual([]);
+
+      // Searching by the asset number of a lost or damaged copy must not match in kiosk
+      for (const asset of [lostOnlyAsset, damagedOnlyAsset]) {
+        const assetRes = await app.inject({
+          method: "GET",
+          url: `/api/v1/kiosk/${schoolACode}/search?q=${encodeURIComponent(asset)}`,
+        });
+        expect(assetRes.statusCode).toBe(200);
+        const assetParsed = kioskSearchResponseSchema.parse(assetRes.json());
+        expect(assetParsed.items).toHaveLength(0);
+      }
     });
   });
 
