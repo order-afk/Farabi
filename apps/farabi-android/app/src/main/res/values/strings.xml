@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:locale="tr">
+    <string name="app_name" translatable="false">FARABİ</string>
+    <string name="device_admin_description">Kütüphane tabletini Teneffüs Raf Bulucu ekranına kilitler.</string>
+
+    <!-- Connection -->
+    <string name="connecting">Okul sunucusuna bağlanılıyor…</string>
+    <string name="retry">Tekrar Dene</string>
+    <string name="server_settings">Sunucu Ayarları</string>
+    <string name="auto_retry">Bağlantı kendiliğinden yeniden denenecek.</string>
+    <string name="unreachable_title">Okul sunucusuna ulaşılamıyor</string>
+    <string name="unreachable_message">Tabletin okul ağına bağlı ve sunucunun açık olduğunu kontrol edin.</string>
+    <string name="certificate_title">Güvenli bağlantı kurulamadı</string>
+    <string name="certificate_message">Bu cihaz okul sunucusunun sertifikasına güvenmiyor. Okulun kök sertifikasını (farabi-lan-ca.crt) Android ayarlarından yükleyin. Cihazın tarih ve saatini de kontrol edin.</string>
+    <string name="not_ready_title">Sunucu hazırlanıyor</string>
+    <string name="not_ready_message">Okul sunucusu yanıt veriyor, ancak FARABİ henüz hazır değil. Bu birkaç dakika sürebilir.</string>
+    <string name="not_farabi_title">Bu adreste FARABİ bulunamadı</string>
+    <string name="not_farabi_message">Sunucu adresini ve bağlantı noktasını (ör. 8080 veya 8443) kontrol edin.</string>
+    <string name="kiosk_unavailable_title">Raf bulucu bu okul için açık değil</string>
+    <string name="kiosk_unavailable_message">Okul kodunu kontrol edin. Raf Bulucu (Kiosk) iznini okul yöneticisi FARABİ ayarlarından açabilir.</string>
+    <string name="crashed_title">Sayfa beklenmedik şekilde kapandı</string>
+    <string name="crashed_message">Cihazın belleği dolmuş olabilir. Diğer uygulamaları kapatıp yeniden deneyin.</string>
+    <string name="webview_outdated">Bu cihazın web görüntüleyicisi eski (Chromium %1$d). FARABİ için en az %2$d gerekir; sayfalar bozuk görünebilir veya açılmayabilir. “Android System WebView” bileşenini güncelleyin.</string>
+    <string name="back_again_to_exit">Çıkmak için bir kez daha geri basın.</string>
+
+    <!-- Files -->
+    <string name="file_too_large">Dosya çok büyük: en fazla %1$d MB indirilebilir. Bu dosyayı bir bilgisayardan indirin.</string>
+    <string name="file_failed">Dosya indirilemedi. Boş depolama alanını kontrol edip yeniden deneyin.</string>
+    <string name="file_unsupported">Bu cihazda dosya indirilemiyor. “Android System WebView” bileşenini güncelleyin.</string>
+    <string name="file_save">Kaydet</string>
+    <string name="file_print">Yazdır</string>
+    <string name="file_open">Aç</string>
+    <string name="file_share">Paylaş</string>
+    <string name="file_saved">Dosya kaydedildi.</string>
+    <string name="no_app_for_file">Bu dosyayı açabilecek bir uygulama yok. “Kaydet” ile cihaza kaydedebilirsiniz.</string>
+    <string name="no_file_picker">Bu cihazda dosya seçici bulunamadı.</string>
+    <string name="print_unavailable">Bu cihazda yazdırma hizmeti bulunamadı.</string>
+
+    <!-- Camera -->
+    <string name="camera_denied">Kamera izni verilmedi. İzni Android ayarlarından FARABİ uygulaması için açabilirsiniz.</string>
+    <string name="open_app_settings">Ayarları Aç</string>
+    <string name="cancel">Vazgeç</string>
+
+    <!-- Administrator -->
+    <string name="pin_prompt">Yönetici PIN’i</string>
+    <string name="pin_confirm">Onayla</string>
+    <string name="pin_wrong">PIN yanlış.</string>
+    <string name="pin_locked">Çok fazla yanlış deneme. %1$s sonra yeniden deneyin.</string>
+    <string name="admin_title">Kiosk yönetimi</string>
+    <string name="admin_settings">Kiosk ayarlarını değiştir</string>
+    <string name="admin_exit">Kiosktan çık</string>
+    <string name="admin_give_up_owner">Cihaz sahipliğini kaldır</string>
+    <string name="admin_give_up_owner_message">Tam kilit kapanır ve uygulama normal bir uygulama gibi kaldırılabilir. Yeniden açmak için bilgisayardan ADB komutu gerekir.</string>
+    <string name="admin_give_up_owner_confirm">Sahipliği Kaldır</string>
+
+    <!-- Setup -->
+    <string name="setup_title">FARABİ’ye bağlan</string>
+    <string name="setup_intro">Okulunuzun FARABİ sunucu adresini yazın ya da kurulum karekodunu okutun. Basılı raf etiketlerindeki karekodlar da olur.</string>
+    <string name="setup_server">Okul sunucu adresi (ör. https://192.168.1.50:8443)</string>
+    <string name="setup_http_hint">http:// adresinde kamerayla barkod okunamaz ve şifreler okul ağında şifrelenmeden gider. Kamera için okulun https:// adresini kullanın.</string>
+    <string name="setup_scan">Karekod Okut</string>
+    <string name="setup_mode">Bu cihaz nasıl kullanılacak?</string>
+    <string name="setup_mode_normal">Normal: giriş yaparak tüm FARABİ</string>
+    <string name="setup_mode_kiosk">Kiosk: girişsiz Teneffüs Raf Bulucu</string>
+    <string name="setup_school">Okul kodu (ör. DZC-ORNEK-AL)</string>
+    <string name="setup_pin">Yönetici PIN’i (6–12 rakam)</string>
+    <string name="setup_pin_keep">Yeni yönetici PIN’i (değişmeyecekse boş bırakın)</string>
+    <string name="setup_pin_repeat">PIN’i yeniden yazın</string>
+    <string name="setup_gesture_hint">Bu ayarlara dönmek için ekranın sol üst köşesine art arda 8 kez dokunun. Kiosk modunda PIN sorulur; PIN’i güvenli bir yere not edin.</string>
+    <string name="setup_owner_active">Tam kilit etkin: bu uygulama cihazın sahibi.</string>
+    <string name="setup_owner_missing">Tam kilit kurulu değil. Android’in ekran sabitlemesi kullanılır; bunu herkes kapatabilir. Tam kilit için docs/android-kiosk.md belgesine bakın.</string>
+    <string name="setup_save">Bağlan ve Kaydet</string>
+    <string name="setup_save_untested">Bağlanmadan Kaydet</string>
+    <string name="setup_error_empty">Sunucu adresini yazın.</string>
+    <string name="setup_error_scheme">Adres http:// veya https:// ile başlamalıdır.</string>
+    <string name="setup_error_address">Adres geçersiz. Örnek: https://192.168.1.50:8443</string>
+    <string name="setup_error_loopback">Bu adres yalnızca sunucu bilgisayarının kendisinde çalışır. Sunucunun okul ağındaki IP adresini yazın.</string>
+    <string name="setup_error_cleartext">http:// yalnızca okul ağındaki adresler için kullanılabilir. İnternetteki bir sunucu için https:// yazın.</string>
+    <string name="setup_error_school">Okul kodu 2–64 karakter olmalı; yalnızca İngilizce harf, rakam ve tire içerebilir.</string>
+    <string name="setup_error_pin_format">PIN 6–12 rakam olmalıdır.</string>
+    <string name="setup_error_pin_simple">Bu PIN çok kolay tahmin edilir. Aynı veya ardışık rakamlar kullanmayın.</string>
+    <string name="setup_error_pin_repeat">PIN’ler birbirinden farklı.</string>
+    <string name="setup_error_not_setup_code">Bu karekod bir FARABİ kurulum karekodu değil.</string>
+    <string name="setup_school_scanned">Karekodda yalnızca okul kodu vardı. Sunucu adresini elle yazın.</string>
+
+    <!-- Scanner -->
+    <string name="scan_title">Karekod okut</string>
+    <string name="scan_hint">Kurulum karekodunu veya bir raf etiketinin karekodunu kameraya gösterin.</string>
+    <string name="scan_no_camera">Kamera açılamadı. Adresi elle yazabilirsiniz.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An open book in paper colours. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFDF8"
+        android:pathData="M53,40C46,35 37,34 29,36L29,70C37,68 46,69 53,74Z" />
+    <path
+        android:fillColor="#EFEAE0"
+        android:pathData="M55,40C62,35 71,34 79,36L79,70C71,68 62,69 55,74Z" />
+</vector>

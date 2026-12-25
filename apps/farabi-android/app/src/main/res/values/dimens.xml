@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="content_width">520dp</dimen>
+    <dimen name="admin_corner">72dp</dimen>
+    <dimen name="dialog_margin">24dp</dimen>
+</resources>

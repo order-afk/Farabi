@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lock Task Mode comes with Device Owner; no further policy is needed. -->
+<device-admin>
+    <uses-policies />
+</device-admin>
